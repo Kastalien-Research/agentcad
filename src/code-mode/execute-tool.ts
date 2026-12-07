@@ -59,6 +59,8 @@ export interface ExecuteToolDeps {
    * returns a clear error instead of crashing.
    */
   hubDispatcher?: HubDispatcher;
+  /** Optional recorder for evaluated Hub calls, including dynamically constructed arguments. */
+  onHubDispatch?: (method: string, args: Record<string, unknown>, result: unknown) => void;
 }
 
 export const EXECUTE_TOOL = {
@@ -335,8 +337,11 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
 
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
-    hub[method] = async (hubArgs: Record<string, unknown> = {}) =>
-      unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
+    hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
+      const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
+      deps.onHubDispatch?.(method, hubArgs, result);
+      return result;
+    };
   }
 
   return {

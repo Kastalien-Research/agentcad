@@ -311,6 +311,7 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
         problemId: { type: "string", description: "Problem ID" },
         status: { type: "string", enum: ["open", "in-progress", "resolved", "closed"], description: "New status" },
         resolution: { type: "string", description: "Resolution summary (for resolved/closed)" },
+        output: { type: "object", additionalProperties: true, description: "Structured problem output saved by the celld workspace." },
         intentGeneration: { type: "number", description: "Required when moving to resolved/closed on a celld-backed workspace where you hold a work intent on this problem: the current intent generation from declare_work_intent. A missing or stale value rejects with WORK_INTENT_GENERATION_STALE." },
         command: COMMAND_METADATA_SCHEMA,
       },
@@ -1010,6 +1011,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         targetAgentId: { type: "string", description: "Filter to impacts targeting this agent" },
+        agentId: { type: "string", description: "Durable ID of the calling workspace member" },
         status: { type: "string", enum: ["pending", "acknowledged"], description: "Filter by acknowledgement status" },
       },
       required: ["workspaceId"],
@@ -1054,6 +1056,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         after: { type: "number", description: "Journal sequence to read after (exclusive). Default 0 — read from the start." },
+        agentId: { type: "string", description: "Durable ID of the calling workspace member" },
         limit: { type: "number", description: "Maximum events to return. Default 100." },
       },
       required: ["workspaceId"],

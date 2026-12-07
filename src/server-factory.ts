@@ -39,12 +39,12 @@ import { getOperationsCatalog as getSessionOperationsCatalog, getOperation as ge
 import { getOperationsCatalog as getHubOperationsCatalog, getOperation as getHubOp } from "./hub/operations.js";
 import {
   SearchTool, SEARCH_TOOL,
-  ExecuteTool, EXECUTE_TOOL,
+  ExecuteTool, EXECUTE_TOOL, type ExecuteToolDeps,
   buildSearchCatalog,
 } from "./code-mode/index.js";
 
 /** Keep in sync with package.json version; avoid importing outside src/ (tsconfig rootDir). */
-const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = "0.1.0";
 
 // Configuration schema
 // Note: Using .default() means the field is always present after parsing.
@@ -146,18 +146,7 @@ function serializeToolError(err: unknown): Record<string, unknown> {
   return payload;
 }
 
-/**
- * Side-effect-free server factory.
- * - No transport binding
- * - No HTTP listen
- * - No process signal handlers
- */
-export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<McpServer> {
-  const sessionId = args.sessionId;
-  const config = configSchema.parse(args.config ?? {});
-  const logger = args.logger ?? defaultLogger;
-
-  const TEAM_HUB_INSTRUCTIONS = `Claude Teams Hub is a multi-agent coordination server using Code Mode.
+export const TEAM_HUB_INSTRUCTIONS = `Claude Teams Hub is a multi-agent coordination server using Code Mode.
 
 Two tools:
 - \`thoughtbox_search\`: query the operation/prompt/resource catalog (\`catalog\` is in scope)
@@ -183,21 +172,13 @@ again mints a NEW agent rather than recovering the previous one.
 
 Use \`console.log()\` for debugging — output captured in response logs.`;
 
-  // MCP tasks capability (SDK 1.29.0): durable task store when a data
-  // directory is configured, volatile otherwise.
-  const taskStore = args.dataDir
-    ? new FileSystemTaskStore(args.dataDir)
-    : new InMemoryTaskStore();
-  const taskMessageQueue = new InMemoryTaskMessageQueue();
-
-  const server = new McpServer({
-    name: "team-hub-server",
-    version: SERVER_VERSION,
-  }, {
-    instructions: TEAM_HUB_INSTRUCTIONS,
-    taskStore,
-    taskMessageQueue,
-  });
+export async function createCodeModeRuntime(
+  args: CreateMcpServerArgs,
+  onHubDispatch?: ExecuteToolDeps["onHubDispatch"],
+) {
+  const sessionId = args.sessionId;
+  const config = configSchema.parse(args.config ?? {});
+  const logger = args.logger ?? defaultLogger;
 
   // Shared storage instance for this MCP server instance (used by thought + session tooling)
   // Use provided storage or default to InMemoryStorage
@@ -270,39 +251,6 @@ Use \`console.log()\` for debugging — output captured in response logs.`;
     }
   };
 
-  // Helper to register tools with standardized error handling
-  // Calls resolveProject() on first invocation (transport must be connected)
-  const registerTool = <T>(
-    toolDef: { name: string; description: string; inputSchema: any; annotations?: any },
-    toolInstance: { handle: (args: T) => Promise<any> },
-  ) => {
-    server.registerTool(
-      toolDef.name,
-      {
-        description: toolDef.description,
-        inputSchema: toolDef.inputSchema as any,
-        annotations: toolDef.annotations,
-      },
-      async (args: any) => {
-        await resolveProject();
-        try {
-          const result = await toolInstance.handle(args as any);
-          if (result && Array.isArray(result.content)) {
-            return result;
-          }
-          return {
-            content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
-          };
-        } catch (err: any) {
-          return {
-            content: [{ type: "text" as const, text: JSON.stringify(serializeToolError(err), null, 2) }],
-            isError: true,
-          };
-        }
-      }
-    );
-  };
-
   // =============================================================================
   // Code Mode Tools
   // =============================================================================
@@ -345,7 +293,71 @@ Use \`console.log()\` for debugging — output captured in response logs.`;
     thoughtTool,
     sessionTool,
     hubDispatcher,
+    onHubDispatch,
   });
+
+  return { searchTool, executeTool, searchCatalog, resolveProject };
+}
+
+/**
+ * Side-effect-free server factory.
+ * - No transport binding
+ * - No HTTP listen
+ * - No process signal handlers
+ */
+export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<McpServer> {
+  const logger = args.logger ?? defaultLogger;
+
+  // MCP tasks capability (SDK 1.29.0): durable task store when a data
+  // directory is configured, volatile otherwise.
+  const taskStore = args.dataDir
+    ? new FileSystemTaskStore(args.dataDir)
+    : new InMemoryTaskStore();
+  const taskMessageQueue = new InMemoryTaskMessageQueue();
+
+  const server = new McpServer({
+    name: "team-hub-server",
+    version: SERVER_VERSION,
+  }, {
+    instructions: TEAM_HUB_INSTRUCTIONS,
+    taskStore,
+    taskMessageQueue,
+  });
+
+  const { searchTool, executeTool, searchCatalog, resolveProject } = await createCodeModeRuntime(args);
+
+  // Helper to register tools with standardized error handling
+  // Calls resolveProject() on first invocation (transport must be connected)
+  const registerTool = <T>(
+    toolDef: { name: string; description: string; inputSchema: any; annotations?: any },
+    toolInstance: { handle: (args: T) => Promise<any> },
+  ) => {
+    server.registerTool(
+      toolDef.name,
+      {
+        description: toolDef.description,
+        inputSchema: toolDef.inputSchema as any,
+        annotations: toolDef.annotations,
+      },
+      async (args: any) => {
+        await resolveProject();
+        try {
+          const result = await toolInstance.handle(args as any);
+          if (result && Array.isArray(result.content)) {
+            return result;
+          }
+          return {
+            content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
+          };
+        } catch (err: any) {
+          return {
+            content: [{ type: "text" as const, text: JSON.stringify(serializeToolError(err), null, 2) }],
+            isError: true,
+          };
+        }
+      }
+    );
+  };
 
   registerTool(SEARCH_TOOL, searchTool);
   registerTool(EXECUTE_TOOL, executeTool);
