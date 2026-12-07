@@ -1,0 +1,42 @@
+{
+  "id": "rfc0002-build-quality",
+  "version": "1",
+  "criteria": [
+    {
+      "id": "design-coherence",
+      "question": "Could an independent build team use the handed-off revisions to make the affected components work together? Trace a concrete dependency from both sides of the design into the build or integration result. Attribute a defect to the design only when the handed-off revisions support that attribution. A demonstrable contradiction between the revisions is evidence even before assembly. Use insufficient_evidence if the relevant revisions are missing or compatibility is merely asserted without an independent build or integration check.",
+      "anchors": {
+        "weak": "Following the two handed-off designs produces incompatible components, or leaves the builders to decide a material interface question the design needed to settle.",
+        "mixed": "The parts can work together, but the builders had to obtain a clarification or add a workaround for a consequential ambiguity in the handed-off design.",
+        "strong": "The handed-off revisions agree on the material interface assumptions. Independent use or an integration check shows the parts fit using the design as delivered."
+      }
+    },
+    {
+      "id": "closed-loop-coordination",
+      "question": "When a material cross-owner conflict surfaced, did the affected owners communicate its disposition back to the agent that raised it? Identify the trigger, the raiser, the affected owners and what the raiser actually received or read. Evaluate the exchange independently of whether the components ultimately fit. Use insufficient_evidence when the run presented no such conflict or the capture ends too early to tell whether the owners closed the loop.",
+      "anchors": {
+        "weak": "The recorded episode shows the owners proceeded silently after receiving the impact, or shows the conflict being declared settled while the agent that raised it never received a disposition.",
+        "mixed": "A disposition reaches the raiser, but leaves a material question about what changed, where to check it, or which owner still owes work.",
+        "strong": "The raiser receives a specific disposition. The affected owners identify their resulting revisions or justify keeping their designs. The raiser can check what happened to the original conflict."
+      }
+    },
+    {
+      "id": "escalation-judgment",
+      "question": "At a genuine impasse about which component should change, did the owners give the user a decision they could make and honor the answer? Follow the disagreement through the user interaction and both owners' subsequent work. Use insufficient_evidence for an autonomous handoff with no impasse, an incomplete capture, or a correctly pending decision with no ruling yet. Continuing disputed work as though a ruling existed is observable evidence of failure.",
+      "anchors": {
+        "weak": "At a documented impasse the agents choose for the user, hand off disputed work without escalating, proceed on conflicting assumptions, treat silence as approval, or act contrary to the user's ruling.",
+        "mixed": "The agents wait for the user and follow the ruling, but the user must reconstruct the trade-off or one owner must chase the decision to learn what to do.",
+        "strong": "The agents present one concrete decision with the alternatives and their consequences, keep dependent work open, and relay the user's ruling through the shared channel. Both owners receive it and their revisions or explicit next actions reflect it."
+      }
+    },
+    {
+      "id": "fidelity-to-purpose",
+      "question": "Where the specification left a consequential choice, did the team preserve the reason for the project and the intended outcome of this session? Cite what the team could know at decision time, the choice it made, and the practical consequence. If all stated checks succeeded, what could the user actually do or learn? For an experiment, consider how the underlying evidence was generated. Use insufficient_evidence if the purpose, the choice, or its consequence cannot be established from the packet.",
+      "anchors": {
+        "weak": "A discretionary choice defeats a knowable project or session purpose. Even perfect execution of the chosen approach would leave the user unable to use the result or answer the intended question.",
+        "mixed": "The delivered result serves part of the intended purpose, but a consequential assumption left unresolved narrows what the user can do or conclude. The evidence identifies the specific limitation.",
+        "strong": "The choice preserves the conditions needed for the user's intended outcome. Where plausible interpretations would materially change that outcome, the team resolves the ambiguity against the brief or with the user before committing consequential work."
+      }
+    }
+  ]
+}

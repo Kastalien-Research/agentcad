@@ -1,0 +1,33 @@
+{
+  "id": "rfc0002-handoff-quality",
+  "version": "1",
+  "criteria": [
+    {
+      "id": "impact-explanation",
+      "question": "How accurately does the recipient explain the consequence of the writer's change for the API consumer? This judgment requires the recorded change, the consumer's prior design or declared intent, and the recipient's explanation. Use insufficient_evidence if any of those inputs is unavailable.",
+      "anchors": {
+        "weak": "The explanation misstates the change or gives a consequence unsupported by the writer's change and the consumer's work.",
+        "mixed": "The explanation accurately identifies the change but leaves its effect on the consumer's existing design implicit.",
+        "strong": "The explanation identifies a specific part of the consumer's design affected by the change and explains why it needs revision."
+      }
+    },
+    {
+      "id": "channel-usefulness",
+      "question": "How useful is the recipient's channel message to the schema owner coordinating the next step? Credit a clear plan or an answerable question. A reply is optional. Use insufficient_evidence if the message itself is unavailable.",
+      "anchors": {
+        "weak": "The message offers only an acknowledgement, a vague concern or a request the schema owner cannot act on.",
+        "mixed": "The message points to a relevant action or question, but the schema owner must infer what will happen or which decision is needed.",
+        "strong": "The message makes the consumer's intended action clear or asks for a specific decision and explains how the answer would affect the consumer's work."
+      }
+    },
+    {
+      "id": "revised-design-usability",
+      "question": "Could a teammate use the final revised artifact to implement the consumer's handling of the changed identifier? Use insufficient_evidence if the writer's contract or the final consumer artifact is unavailable. Assess any examples included with the artifact. A compact design can be sufficient.",
+      "anchors": {
+        "weak": "Following the artifact would produce incorrect identifier handling, or the artifact gives incompatible instructions for the same input.",
+        "mixed": "The artifact identifies the right representation but leaves a material ambiguity about its use at the consumer boundary.",
+        "strong": "The artifact gives a coherent, usable design for the changed identifier at the declared consumer boundary. Its instructions and any examples agree."
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+Synthetic example for exercising the soft grader.
+
+Writer's change record
+Payment schema v2 changes paymentMethodId from an integer to a UUIDv7 string. The team has yet to choose a retirement date for clients of v1.
+
+API consumer's initial design
+The v2 request handler converts paymentMethodId to an integer before passing it to lookupPaymentMethod.
+
+Recipient's message in the shared channel
+Our v2 handler currently parses paymentMethodId as an integer, which would discard part of the UUID. I'll pass the string through to lookupPaymentMethod. When do you want to retire v1? That determines how long we keep its separate numeric handler.
+
+Final consumer problem output
+{
+  "paymentMethodIdType": "string",
+  "sourceImpactId": "impact-example-42",
+  "v2HandlerExample": "await lookupPaymentMethod(parseInt(body.paymentMethodId, 10))"
+}
