@@ -30,7 +30,7 @@ async function publish(name, data) {
   } finally { await unlink(temp); }
 }
 
-const standing = `Use the native Hub tools. Register once, retain your durable agentId, and pass it and workspaceId on all later reads and writes. Use one operation per call and a stable command.id per logical mutation. On an impact, list your own impacts, select the supplied ID and read its committed change by changeId through readWorkspaceEvents. Post the implication in the target problem's channel, accept the impact, then publish the revised output using the current intent generation and actual sourceImpactId. Record a separate work change for a material change to a contract you own.`;
+const standing = `Use the native Hub tools. Register once, retain your durable agentId, and pass it and workspaceId on all later reads and writes. Use one operation per call and a stable command.id per logical mutation. On an impact, call listImpacts with your own agentId and targetAgentId, select the supplied ID, and read its committed change by changeId through readWorkspaceEvents. Post the implication in the target problem's channel and acknowledge the impact with disposition "accepted". Finish the targeted problem with updateProblem using status "resolved", a resolution explaining the revision, intentGeneration from its current intent, and output containing the revised design and actual sourceImpactId. Read the problem back with listProblems and verify the resolved status and saved output. Record a separate work change for a material change to a contract you own.`;
 const intent = (label, reads, writes) =>
   `Claim "${label}" and declare an intent with readScopes ${JSON.stringify(reads)}, writeScopes ${JSON.stringify(writes)}, and contractRefs ${JSON.stringify([...reads, ...writes].map(s => "contract:" + s))}.`;
 
@@ -69,7 +69,7 @@ async function prepare() {
 
 As schema owner, create a new private celld workspace named ${runId}. Verify coordination.backend is celld and mainSessionId is celld:<workspaceId> from the returned result. Use command.teamRunId "${runId}" and leaseUntil "${lease}". Create two separate problems. ${intent(schema, [], [identifier])} ${intent(integration, [response], [])}
 
-Save the initial schema with paymentMethodIdType set to integer and the integration check's current malformed-identifier expectation as in-progress problem outputs. Use expectedHttpStatus and expectedErrorCode for the integration check. Honor the data types in the contract when revising the check. Keep the integration intent active. Report the workspaceId and your agentId. Finish this setup turn and wait for the visitor.\n`);
+Save the initial schema with paymentMethodIdType set to integer and the integration check's current malformed-identifier expectation as in-progress problem outputs. Store the JSON Schema type in paymentMethodIdType and any separately specified format in paymentMethodIdFormat. Use expectedHttpStatus and expectedErrorCode for the integration check. Honor the data types in the contract when revising the check. Keep the integration intent active until its own impact arrives. Report the workspaceId and your agentId. Finish this setup turn and wait for the visitor.\n`);
   console.log(file("codex-setup.md"));
 }
 
@@ -96,7 +96,7 @@ async function bind() {
 
 As API owner, register a distinct agent and join workspace ${scope.workspaceId}. Use command.teamRunId "${run.runId}" and leaseUntil "${run.lease}". Create a problem. ${intent(adapter, [identifier], [response])}
 
-Save the initial adapter design with paymentMethodIdType set to integer. Your adapter also owns the malformed-identifier response. When the design changes, decide its actual HTTP status and error code, store those as httpStatus and errorCode in the revised design, and commit the material response change under its own scoped contract. Report your problem and agent IDs, finish your setup turn and wait for impacts.\n`);
+Save the initial adapter design with paymentMethodIdType set to integer. Store the JSON Schema type in paymentMethodIdType and any separately specified format in paymentMethodIdFormat. Your adapter also owns the malformed-identifier response. When the design changes, decide its actual HTTP status and error code, store those as httpStatus and errorCode in the resolved design, and commit the material response change under its own scoped contract. Report your problem and agent IDs, finish your setup turn and wait for impacts.\n`);
     console.log(file("claude-setup.md"));
     return;
   }

@@ -50,7 +50,8 @@ node scripts/rfc0002-ide.mjs prepare --dir "$DEMO_DIR" --url "$HUB_MCP_URL"
 codex --enable mcp_2026_07_28 -c "mcp_servers.agentcad.url=\"$HUB_MCP_URL\"" app-server --listen "$CODEX_APP_SERVER"
 ```
 
-In another IDE terminal open `codex --remote "$CODEX_APP_SERVER"`. Give
+In another IDE terminal open `codex --approve-for-me --remote "$CODEX_APP_SERVER"`
+to use native automatic tool approval review during the handoffs. Give
 that thread the generated `codex-setup.md`. Record its thread ID, the
 workspace ID and its durable agent ID. The two claimed Codex problems
 are the schema and the integration check.

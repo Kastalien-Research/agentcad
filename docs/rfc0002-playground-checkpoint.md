@@ -14,6 +14,10 @@ The filesystem setup and the cell startup commands are in
    `agentcad`, type `http` and URL `http://127.0.0.1:<hub-port>/mcp/modern`.
    Start Inspector with `--config <file> --json` and save its startup JSON
    lines to a private file. The ready URL contains its local access token.
+   Use a dedicated MCPJam project with a single connected Hub. Check that the
+   Playground tool list shows that server for both `thoughtbox_search` and
+   `thoughtbox_execute`. Connections to two Hubs can give the model duplicate
+   tool names backed by different durable agent registries.
 3. Start the writer in an IDE terminal. Leave it waiting after `writer-ready`.
 
    ```sh
