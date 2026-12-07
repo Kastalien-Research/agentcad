@@ -63,6 +63,10 @@ interface RawResponse {
   endpoint: string;
 }
 
+function journalPosition(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 /**
  * One fetch attempt against one endpoint. Anything thrown here — a rejected
  * fetch() call, or a failure reading the response body — is a transport
@@ -219,8 +223,15 @@ export function createCelldClient(options: CelldClientOptions): CellTransport {
       raw => {
         const parsed = parseJsonOrThrow(raw);
         throwIfProtocolMismatch(parsed);
-        if (raw.status === 200) return parsed as CellSnapshot;
-        throw new Error(`celld ${raw.endpoint} responded ${raw.status}: ${raw.text.slice(0, 200)}`);
+        if (raw.status !== 200) throw new Error(`celld ${raw.endpoint} responded ${raw.status}: ${raw.text.slice(0, 200)}`);
+        const snapshot = parsed as Partial<CellSnapshot> | null;
+        if (snapshot?.workspaceId !== workspaceId ||
+            !journalPosition(snapshot.revision) || !journalPosition(snapshot.maxSequence) ||
+            typeof snapshot.state !== 'object' || Array.isArray(snapshot.state) ||
+            (snapshot.state === null && (snapshot.revision !== 0 || snapshot.maxSequence !== 0))) {
+          throw new CelldError(rejection('CELLD_UNAVAILABLE', 'Unreadable celld workspace snapshot', { workspaceId }));
+        }
+        return snapshot as CellSnapshot;
       },
     );
   }
@@ -239,9 +250,12 @@ export function createCelldClient(options: CelldClientOptions): CellTransport {
         if (raw.status !== 200) {
           throw new Error(`celld ${raw.endpoint} responded ${raw.status}: ${raw.text.slice(0, 200)}`);
         }
-        const body = parsed as { events?: unknown[]; count?: number };
-        const rawEvents = Array.isArray(body.events) ? body.events : [];
-        const validated = rawEvents.map((ev, index) => {
+        const body = parsed as { events?: unknown[]; count?: number } | null;
+        if (!Array.isArray(body?.events) || body.count !== body.events.length || body.events.length > limit) {
+          throw new CelldError(rejection('CELLD_UNAVAILABLE', 'Unreadable celld journal page', { workspaceId, after }));
+        }
+        let previous = after;
+        const validated = body.events.map((ev, index) => {
           const result = hubEventV1Schema.safeParse(ev);
           if (!result.success) {
             const sequence =
@@ -256,9 +270,15 @@ export function createCelldClient(options: CelldClientOptions): CellTransport {
               ),
             );
           }
-          return result.data;
+          const row = result.data;
+          if (row.workspaceId !== workspaceId || !Number.isSafeInteger(row.sequence) ||
+              row.sequence !== previous + 1 || !Number.isFinite(Date.parse(row.occurredAt))) {
+            throw new CelldError(rejection('CELLD_UNAVAILABLE', 'Unexpected row in celld journal page', { workspaceId, after, sequence: row.sequence }));
+          }
+          previous = row.sequence;
+          return row;
         });
-        return { events: validated, count: typeof body.count === 'number' ? body.count : validated.length };
+        return { events: validated, count: validated.length };
       },
     );
   }

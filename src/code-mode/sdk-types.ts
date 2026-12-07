@@ -141,7 +141,7 @@ interface TB {
     claimProblem(args: { workspaceId: string; problemId: string; branchId?: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     /** intentGeneration is required when completing (resolved/closed) a problem you hold a work intent on (celld backend) — cite the current generation from declareWorkIntent, else WORK_INTENT_GENERATION_STALE. */
     updateProblem(args: { workspaceId: string; problemId: string; status: "open" | "in-progress" | "resolved" | "closed"; resolution?: string; output?: Record<string, unknown>; intentGeneration?: number; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
-    listProblems(args: { workspaceId: string; status?: "open" | "in-progress" | "resolved" | "closed"; assignedTo?: string }): Promise<unknown>;
+    listProblems(args: { workspaceId: string; agentId?: string; status?: "open" | "in-progress" | "resolved" | "closed"; assignedTo?: string }): Promise<unknown>;
     addDependency(args: { workspaceId: string; problemId: string; dependsOnProblemId: string; agentId?: string }): Promise<unknown>;
     removeDependency(args: { workspaceId: string; problemId: string; dependsOnProblemId: string; agentId?: string }): Promise<unknown>;
     readyProblems(args: { workspaceId: string }): Promise<unknown>;
@@ -156,7 +156,7 @@ interface TB {
     endorseConsensus(args: { workspaceId: string; consensusId: string; agentId?: string }): Promise<unknown>;
     listConsensus(args: { workspaceId: string }): Promise<unknown>;
     postMessage(args: { workspaceId: string; problemId: string; content: string; ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string }; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
-    readChannel(args: { workspaceId: string; problemId: string; since?: string }): Promise<unknown>;
+    readChannel(args: { workspaceId: string; problemId: string; agentId?: string; since?: string }): Promise<unknown>;
     postSystemMessage(args: { workspaceId: string; problemId: string; content: string; ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string } }): Promise<unknown>;
     workspaceStatus(args: { workspaceId: string }): Promise<unknown>;
     workspaceDigest(args: { workspaceId: string }): Promise<unknown>;

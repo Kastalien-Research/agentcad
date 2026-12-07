@@ -1,4 +1,4 @@
-import { McpServer, createMcpHandler, type ServerContext } from "@modelcontextprotocol/server";
+import { McpServer, ProtocolError, createMcpHandler, type ServerContext } from "@modelcontextprotocol/server";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
 import type { Request, Response } from "express";
@@ -45,7 +45,14 @@ export function createModernMcp(createArgs: () => CreateMcpServerArgs, backend?:
     server.server.setRequestHandler("events/list", { params: z.object({}) }, async () => ({
       events: [impactDescriptor],
     }));
-    server.server.setRequestHandler("events/poll", { params: pollSchema }, params => pollImpacts(backend, params));
+    server.server.setRequestHandler("events/poll", { params: pollSchema }, async params => {
+      try {
+        return await pollImpacts(backend, params);
+      } catch (error) {
+        if (error instanceof ProtocolError) throw error;
+        throw new ProtocolError(-32603, "Unable to read the celld workspace journal", { retryable: true });
+      }
+    });
     return server;
   }, { legacy: "reject", responseMode: "json" });
 

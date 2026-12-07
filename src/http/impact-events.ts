@@ -7,6 +7,7 @@ import type { HubEventV1 } from "../celld/contracts.js";
 
 export const EVENTS_EXTENSION = "io.modelcontextprotocol/events";
 const eventName = "impact_detected";
+const unreadable = (message: string) => new ProtocolError(-32603, message, { retryable: true });
 const idSchema = { type: "string", minLength: 1 };
 export const impactDescriptor = {
   name: eventName,
@@ -41,7 +42,7 @@ function occurrence(row: HubEventV1, agentId: string) {
   const impact = row.data.impact;
   if (!impact || typeof impact !== "object" || Array.isArray(impact)
       || typeof impact.targetAgentId !== "string" || typeof impact.impactId !== "string" || !impact.impactId) {
-    throw new Error("Invalid committed impact");
+    throw unreadable("Invalid committed impact");
   }
   if (impact.targetAgentId === agentId) {
     return { eventId: row.eventId, name: eventName, timestamp: row.occurredAt, data: { impactId: impact.impactId } };
@@ -58,12 +59,12 @@ export async function pollImpacts(backend: EventBackend | undefined, params: z.i
   const member = await transport.query(workspaceId, "workspace_status", agentId, {});
   if (member.outcome !== "accepted") {
     if (member.rejection?.code === "NOT_WORKSPACE_MEMBER") throw new ProtocolError(-32024, "Forbidden");
-    throw new ProtocolError(-32603, "Cell membership could not be verified");
+    throw unreadable("Cell membership could not be verified");
   }
   const snapshot = await transport.snapshot(workspaceId);
   const head = snapshot.maxSequence;
   if (snapshot.workspaceId !== workspaceId || !Number.isSafeInteger(head) || head < 0) {
-    throw new ProtocolError(-32603, "Invalid cell journal head");
+    throw unreadable("Invalid cell journal head");
   }
 
   // The binding survives restarts. The sequence is the last safe journal position,
@@ -83,14 +84,10 @@ export async function pollImpacts(backend: EventBackend | undefined, params: z.i
   const floor = params.maxAgeMs === undefined ? undefined : Date.now() - params.maxAgeMs;
   while (position < head) {
     const rows = (await transport.events(workspaceId, position, Math.min(head - position, 256))).events;
-    if (!rows.length) throw new ProtocolError(-32603, "Committed journal could not be read");
+    if (!rows.length) throw unreadable("Committed journal could not be read");
     for (const row of rows) {
-      if (row.workspaceId !== workspaceId || row.sequence <= position || row.sequence > head) {
-        throw new ProtocolError(-32603, "Unexpected cell journal position");
-      }
-      if (row.sequence !== position + 1) {
-        events.length = 0;
-        return page(head, false, true);
+      if (row.workspaceId !== workspaceId || row.sequence !== position + 1 || row.sequence > head) {
+        throw unreadable("Unexpected cell journal position");
       }
       const item = occurrence(row, agentId);
       if (item) {

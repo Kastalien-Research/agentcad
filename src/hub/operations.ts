@@ -35,6 +35,8 @@ const COMMAND_METADATA_SCHEMA = {
   required: ["id"],
 };
 
+const CALLER_AGENT_SCHEMA = { type: "string", description: "Durable ID of the calling workspace member. Supply it on every modern Hub call." };
+
 export interface OperationDefinition {
   name: string;
   title: string;
@@ -301,7 +303,7 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
   {
     name: "update_problem",
     title: "Update Problem",
-    description: "Update problem status or resolution. Status transitions: open → in-progress → resolved → closed.",
+    description: "Update problem status or resolution. On celld, pass the caller's agentId, command.id and current intentGeneration when resolving assigned work. Use the problem's published output fields.",
     category: "problems",
     stage: 2,
     inputSchema: {
@@ -312,6 +314,7 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
         status: { type: "string", enum: ["open", "in-progress", "resolved", "closed"], description: "New status" },
         resolution: { type: "string", description: "Resolution summary (for resolved/closed)" },
         output: { type: "object", additionalProperties: true, description: "Structured problem output saved by the celld workspace." },
+        agentId: CALLER_AGENT_SCHEMA,
         intentGeneration: { type: "number", description: "Required when moving to resolved/closed on a celld-backed workspace where you hold a work intent on this problem: the current intent generation from declare_work_intent. A missing or stale value rejects with WORK_INTENT_GENERATION_STALE." },
         command: COMMAND_METADATA_SCHEMA,
       },
@@ -322,6 +325,9 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
       problemId: "prob-001",
       status: "resolved",
       resolution: "Operations catalog implemented and registered",
+      agentId: "agent-owner",
+      intentGeneration: 1,
+      command: { id: "resolve-operations-catalog" },
     },
   },
   {
@@ -336,6 +342,7 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
         workspaceId: { type: "string", description: "Workspace ID" },
         status: { type: "string", enum: ["open", "in-progress", "resolved", "closed"], description: "Filter by problem status" },
         assignedTo: { type: "string", description: "Filter by assigned agent ID" },
+        agentId: CALLER_AGENT_SCHEMA,
       },
       required: ["workspaceId"],
     },
@@ -603,7 +610,7 @@ const CHANNEL_OPERATIONS: OperationDefinition[] = [
   {
     name: "post_message",
     title: "Post Message",
-    description: "Post a message to a problem's discussion channel.",
+    description: "Post a message to a problem's discussion channel. On celld, supply your agentId and a command.id for this logical message.",
     category: "channels",
     stage: 2,
     inputSchema: {
@@ -612,6 +619,7 @@ const CHANNEL_OPERATIONS: OperationDefinition[] = [
         workspaceId: { type: "string", description: "Workspace ID" },
         problemId: { type: "string", description: "Problem whose channel to post in" },
         content: { type: "string", description: "Message content" },
+        agentId: CALLER_AGENT_SCHEMA,
         ref: {
           type: "object",
           description: "Thought reference for traceability",
@@ -629,6 +637,8 @@ const CHANNEL_OPERATIONS: OperationDefinition[] = [
       workspaceId: "ws-abc123",
       problemId: "prob-001",
       content: "Starting work on gateway operations catalog",
+      agentId: "agent-owner",
+      command: { id: "post-catalog-update" },
     },
   },
   {
@@ -642,6 +652,7 @@ const CHANNEL_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID" },
         problemId: { type: "string", description: "Problem whose channel to read" },
+        agentId: CALLER_AGENT_SCHEMA,
         since: { type: "string", description: "ISO 8601 timestamp — only return messages after this time" },
       },
       required: ["workspaceId", "problemId"],
@@ -1032,6 +1043,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         impactId: { type: "string", description: "Impact to acknowledge, from list_impacts or read_workspace_events" },
+        agentId: CALLER_AGENT_SCHEMA,
         disposition: { type: "string", enum: ["accepted", "not_applicable"], description: "'accepted' if the change affects this work; 'not_applicable' if the match was a false positive" },
         note: { type: "string", description: "Optional context for the reader" },
         command: COMMAND_METADATA_SCHEMA,
@@ -1043,6 +1055,8 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
       impactId: "impact-001",
       disposition: "accepted",
       note: "Rebasing onto the renamed interface before merging",
+      agentId: "agent-owner",
+      command: { id: "acknowledge-renamed-interface" },
     },
   },
   {

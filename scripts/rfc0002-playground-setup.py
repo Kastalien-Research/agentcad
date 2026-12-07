@@ -57,7 +57,7 @@ def prepare(writer: dict, inspector: dict, server: str) -> dict:
     if joined["agentId"] != agent or joined["workspaceId"] != ws:
         raise RuntimeError("Playground did not acquire the expected workspace membership")
     problem = hub("createProblem", {
-        **actor, "title": "API consumer", "description": "Initial design uses integer paymentMethodId.",
+        **actor, "title": "API consumer", "description": "Publish the adapter design with top-level paymentMethodIdType and sourceImpactId. The initial design uses integer paymentMethodId.",
         "command": command("consumer-problem"),
     })["problem"]["id"]
     assigned = {**actor, "problemId": problem}
@@ -68,8 +68,8 @@ def prepare(writer: dict, inspector: dict, server: str) -> dict:
         "leaseUntil": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
         "command": command("consumer-intent"),
     })
-    hub("postMessage", {
-        **assigned, "content": "The API currently validates paymentMethodId as an integer.",
+    hub("updateProblem", {
+        **assigned, "status": "in-progress", "output": {"paymentMethodIdType": "integer", "sourceImpactId": None},
         "command": command("consumer-draft"),
     })
     return {
