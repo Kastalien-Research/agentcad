@@ -188,11 +188,11 @@ interface TB {
     declareWorkIntent(args: { workspaceId: string; problemId: string; readScopes?: string[]; writeScopes?: string[]; contractRefs?: string[]; assumptionIds?: string[]; branchId?: string; leaseUntil: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     /** Matches against every OTHER agent's active, unexpired work intents; the change author is excluded. 'blocking' severity gates that agent's problem completion until acknowledged. */
     recordWorkChange(args: { workspaceId: string; kind: string; summary: string; scopes?: string[]; contractRefs?: string[]; assumptionIds?: string[]; severity: "blocking" | "advisory"; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
-    /** Read-only. */
+    /** Returns { impacts, count, coordination }. Set targetAgentId to scope the results to that recipient. Each impact includes its impactId, changeId, targetProblemId and targetIntentGeneration. */
     listImpacts(args: { workspaceId: string; agentId?: string; targetAgentId?: string; status?: "pending" | "acknowledged" }): Promise<unknown>;
     /** Durable; must precede completing a problem with a pending blocking impact against it. */
     acknowledgeImpact(args: { workspaceId: string; impactId: string; disposition: "accepted" | "not_applicable"; note?: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
-    /** The durable replay authority — SSE is only an ephemeral hint; dedupe by eventId. after defaults to 0, limit defaults to 100. Read-only. */
+    /** Returns { events, count, coordination } from the durable journal. Rows include eventId, sequence, type and data. Page forward with the last sequence; after defaults to 0, limit defaults to 100. */
     readWorkspaceEvents(args: { workspaceId: string; agentId?: string; after?: number; limit?: number }): Promise<unknown>;
   };
 

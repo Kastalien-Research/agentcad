@@ -57,7 +57,12 @@ def prepare(writer: dict, inspector: dict, server: str) -> dict:
     if joined["agentId"] != agent or joined["workspaceId"] != ws:
         raise RuntimeError("Playground did not acquire the expected workspace membership")
     problem = hub("createProblem", {
-        **actor, "title": "API consumer", "description": "Publish the adapter design with top-level paymentMethodIdType and sourceImpactId. The initial design uses integer paymentMethodId.",
+        **actor, "title": "API consumer",
+        "description": (
+            "Publish the adapter design with three top-level fields. paymentMethodIdType is the JSON Schema "
+            "primitive type of paymentMethodId. paymentMethodIdFormat holds any declared format, or null "
+            "when none is declared. sourceImpactId identifies the committed impact behind the revision."
+        ),
         "command": command("consumer-problem"),
     })["problem"]["id"]
     assigned = {**actor, "problemId": problem}
@@ -69,7 +74,8 @@ def prepare(writer: dict, inspector: dict, server: str) -> dict:
         "command": command("consumer-intent"),
     })
     hub("updateProblem", {
-        **assigned, "status": "in-progress", "output": {"paymentMethodIdType": "integer", "sourceImpactId": None},
+        **assigned, "status": "in-progress",
+        "output": {"paymentMethodIdType": "integer", "paymentMethodIdFormat": None, "sourceImpactId": None},
         "command": command("consumer-draft"),
     })
     return {

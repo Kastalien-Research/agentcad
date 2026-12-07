@@ -42,8 +42,10 @@ The filesystem setup and the cell startup commands are in
    and start its own turn. Use its trace to see the recipient call
    `tb.hub.listImpacts` and `tb.hub.readWorkspaceEvents`. Keep the writer
    running until `writer-read-channel` identifies the recipient's actual
-   message. Independently read the resolved problem and verify the top-level
-   `paymentMethodIdType` and `sourceImpactId` against the cell.
+   message. Independently read the resolved problem from the Hub and compare
+   it with the cell. For the default change, `paymentMethodIdType` should be
+   `string`, `paymentMethodIdFormat` should identify UUIDv7, and `sourceImpactId`
+   should equal the delivered impact ID.
 
 Read the cell independently at `/v1/workspaces/<workspaceId>/snapshot` and
 `/v1/workspaces/<workspaceId>/events?after=0&limit=1000`. The poll's event

@@ -67,7 +67,9 @@ export const EXECUTE_TOOL = {
   name: "thoughtbox_execute",
   description: `Run JavaScript using the \`tb\` SDK to chain Thoughtbox operations in a single call.
 
-For a celld impact handoff, submit one Hub operation per invocation and return its result. Include your durable \`agentId\` and \`workspaceId\` on each read and write. Each mutation needs a distinct \`command: {id: "..."}\`. Retry the same action with its original ID and arguments. After acknowledging a blocking impact, finish its target using \`updateProblem\` with \`status: "resolved"\`, a written \`resolution\`, the current \`intentGeneration\` and the draft's top-level \`output\` fields revised from the committed change. Read the stored result through \`listProblems\`.
+For a celld impact handoff, submit one Hub operation per invocation and return its result. Include your durable \`agentId\` and \`workspaceId\` on each read and write. First call \`listImpacts({workspaceId, agentId, targetAgentId: agentId})\`. Match the notified ID in its \`impacts\` array. Then call \`readWorkspaceEvents\` and find the \`work_change_recorded\` row in its \`events\` array whose \`data.change.changeId\` matches the impact's \`changeId\`.
+
+Each mutation needs a distinct \`command: {id: "..."}\`. Retry the same action with its original ID and arguments. After acknowledging a blocking impact, finish its target using \`updateProblem\` with \`status: "resolved"\`, a written \`resolution\`, the current \`intentGeneration\` and the draft's top-level \`output\` fields revised from the committed change. Read the stored result through \`listProblems\`.
 
 **Your code must evaluate to a function.** The string you send is evaluated as a single expression and the result is called with no arguments, so submit \`async () => { ... }\` (normal JavaScript inside) and not bare top-level statements. Minimal working example: \`async () => { const s = await tb.session.list(); return s; }\`.
 
