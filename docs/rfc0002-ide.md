@@ -47,11 +47,12 @@ Put that Node and CLI on each terminal's PATH. You can set `MCPJAM_BIN` and
 export DEMO_DIR="$PWD/.tmp-hubdata/rfc0002/visitor-$(date +%s)"
 export CODEX_APP_SERVER=ws://127.0.0.1:18982
 node scripts/rfc0002-ide.mjs prepare --dir "$DEMO_DIR" --url "$HUB_MCP_URL"
-codex --enable mcp_2026_07_28 -c "mcp_servers.agentcad.url=\"$HUB_MCP_URL\"" app-server --listen "$CODEX_APP_SERVER"
+codex --approve-for-me --enable mcp_2026_07_28 -c "mcp_servers.agentcad.url=\"$HUB_MCP_URL\"" app-server --listen "$CODEX_APP_SERVER"
 ```
 
-In another IDE terminal open `codex --approve-for-me --remote "$CODEX_APP_SERVER"`
-to use native automatic tool approval review during the handoffs. Give
+The app-server command enables native automatic tool approval review.
+In another IDE terminal open `codex --remote "$CODEX_APP_SERVER"`. To reopen a
+loaded thread, use `codex resume --remote "$CODEX_APP_SERVER" "$THREAD_ID"`. Give
 that thread the generated `codex-setup.md`. Record its thread ID, the
 workspace ID and its durable agent ID. The two claimed Codex problems
 are the schema and the integration check.
