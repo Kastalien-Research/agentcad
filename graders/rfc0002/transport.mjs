@@ -76,7 +76,7 @@ export async function connect(ctx, {url = ctx.mcpUrl, label = 'grader', profile 
     const request = {jsonrpc: '2.0', ...(notification ? {} : {id: nextId++}), method, params};
     ctx.record('mcp-request', {client: label, profile, request});
     const response = await fetch(url, {
-      method: 'POST', headers, body: JSON.stringify(request), signal: AbortSignal.timeout(30_000),
+      method: 'POST', headers, body: JSON.stringify(request), redirect: 'error', signal: AbortSignal.timeout(30_000),
     });
     if (!modern && method === 'initialize') sessionId = response.headers.get('mcp-session-id');
     if (notification) {
@@ -156,7 +156,7 @@ export async function connect(ctx, {url = ctx.mcpUrl, label = 'grader', profile 
     async close() {
       if (modern || !sessionId) return;
       const response = await fetch(url, {method: 'DELETE', headers: {'mcp-session-id': sessionId, 'mcp-protocol-version': legacyVersion},
-        signal: AbortSignal.timeout(5000)});
+        redirect: 'error', signal: AbortSignal.timeout(5000)});
       await response.arrayBuffer();
     },
   };

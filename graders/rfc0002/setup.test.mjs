@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { checkDescriptor, checkSchemas, checkSignatures, gradeReadiness } from './setup.mjs';
 import { connect, EXTENSION, VERSION } from './transport.mjs';
 
@@ -65,6 +66,9 @@ test('published types are checked at the individual SDK methods', () => {
     types.replace('Record<string, unknown>', 'unknown'),
     types.replace('agentId?', 'other?'),
   ]) assert.throws(() => checkSignatures(mutation), /published SDK signature/);
+  const privateDeclaration = fileURLToPath(new URL('typescript.d.ts', import.meta.resolve('typescript')));
+  const referenced = types.replace('```ts\n', '```ts\n/// <reference path="' + privateDeclaration + '" />\n');
+  assert.throws(() => checkSignatures(referenced), /File .*typescript\.d\.ts.* not found/);
 });
 
 async function serve(t, handler) {
@@ -74,6 +78,17 @@ async function serve(t, handler) {
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   return 'http://127.0.0.1:' + server.address().port;
 }
+
+test('wire probe keeps its requests at the assigned endpoint', async t => {
+  const paths = [];
+  const url = await serve(t, (req, res) => {
+    paths.push(req.url);
+    if (req.url === '/mcp') res.writeHead(307, {location: '/other'});
+    res.end();
+  });
+  await assert.rejects(connect({record(){}, mcpUrl: url + '/mcp'}));
+  assert.deepEqual(paths, ['/mcp']);
+});
 
 test('wire probe sends the pinned beta metadata, maxEvents and declared routing headers', async t => {
   const requests = [];

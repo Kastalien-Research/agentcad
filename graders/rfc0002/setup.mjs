@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { basename, dirname } from 'node:path';
 import ts from 'typescript';
 import { createRequire } from 'node:module';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
@@ -107,8 +108,21 @@ hub.readWorkspaceEvents({workspaceId: 'w', agentId: 7});
   const path = '/served-rfc0002-sdk.ts';
   const opts = {strict: true, noEmit: true, target: ts.ScriptTarget.ES2022, types: [], skipLibCheck: true};
   const host = ts.createCompilerHost(opts);
-  const read = host.getSourceFile.bind(host);
-  host.getSourceFile = (file, ...args) => file === path ? ts.createSourceFile(path, source, opts.target) : read(file, ...args);
+  // A served declaration can contain imports and triple-slash references.
+  // Resolve only the synthetic source and this verifier's standard TS libs.
+  const libDir = dirname(ts.getDefaultLibFilePath(opts));
+  const isLib = file => dirname(file) === libDir && /^lib(?:\.[a-z\d]+)*\.d\.ts$/.test(basename(file));
+  host.getCurrentDirectory = () => '/';
+  host.realpath = file => file;
+  host.directoryExists = dir => dir === '/' || dir === libDir;
+  host.getDirectories = () => [];
+  host.readDirectory = () => [];
+  host.fileExists = file => file === path || (isLib(file) && ts.sys.fileExists(file));
+  host.readFile = file => file === path ? source : isLib(file) ? ts.sys.readFile(file) : undefined;
+  host.getSourceFile = (file, languageVersion) => {
+    const text = host.readFile(file);
+    return text === undefined ? undefined : ts.createSourceFile(file, text, languageVersion);
+  };
   const program = ts.createProgram([path], opts, host);
   const checker = program.getTypeChecker();
   const probe = program.getSourceFile(path);
@@ -140,12 +154,12 @@ export async function gradeFilesystem(ctx) {
     try {
       const status = await reader.hub('workspaceStatus', {workspaceId: workspace.workspaceId, agentId});
       assert.equal(status.workspace.id, workspace.workspaceId);
-      const dashboard = await fetch(new URL('/dashboard', ctx.filesystemHubUrl), {signal: AbortSignal.timeout(5000)});
+      const dashboard = await fetch(new URL('/dashboard', ctx.filesystemHubUrl), {redirect: 'error', signal: AbortSignal.timeout(5000)});
       assert.ok(dashboard.ok && /text\/html/i.test(dashboard.headers.get('content-type')), 'filesystem dashboard did not load');
       const html = await dashboard.text();
       assert.match(html, /<title[^>]*>[^<]*(hub|dashboard)/i, 'dashboard HTML does not identify the Hub');
       const snapshot = await fetch(new URL('/hub/workspaces/' + encodeURIComponent(workspace.workspaceId) + '/snapshot', ctx.filesystemHubUrl),
-        {signal: AbortSignal.timeout(5000)});
+        {redirect: 'error', signal: AbortSignal.timeout(5000)});
       assert.ok(snapshot.ok, 'filesystem dashboard could not load its workspace');
       const data = await snapshot.json();
       assert.equal(data.workspace?.id, workspace.workspaceId, 'dashboard snapshot did not identify the seeded workspace');
