@@ -11,7 +11,7 @@ const unreadable = (message: string) => new ProtocolError(-32603, message, { ret
 const idSchema = { type: "string", minLength: 1 };
 export const impactDescriptor = {
   name: eventName,
-  description: "Fetch the indicated impact with listImpacts and read its underlying change through readWorkspaceEvents.",
+  description: "Fetch the indicated impact using listImpacts with targetAgentId set to the subscribed agent. Return the full impact list to the model. After inspecting its changeId, make a separate thoughtbox_execute call to readWorkspaceEvents and return the journal page containing that committed change.",
   delivery: ["poll"],
   inputSchema: {
     type: "object", properties: { workspaceId: idSchema, agentId: idSchema },

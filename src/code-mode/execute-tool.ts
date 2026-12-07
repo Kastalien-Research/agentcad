@@ -65,9 +65,9 @@ export interface ExecuteToolDeps {
 
 export const EXECUTE_TOOL = {
   name: "thoughtbox_execute",
-  description: `Run JavaScript using the \`tb\` SDK to chain Thoughtbox operations in a single call.
+  description: `Run JavaScript using the \`tb\` SDK. General queries can chain Thoughtbox operations in one call.
 
-For a celld impact handoff, submit one Hub operation per invocation and return its result. Include your durable \`agentId\` and \`workspaceId\` on each read and write. First call \`listImpacts({workspaceId, agentId, targetAgentId: agentId})\`. Match the notified ID in its \`impacts\` array. Then call \`readWorkspaceEvents\` and find the \`work_change_recorded\` row in its \`events\` array whose \`data.change.changeId\` matches the impact's \`changeId\`.
+For a celld impact handoff, each Hub operation occupies a separate tool call. Include your durable \`agentId\` and \`workspaceId\` on each read and write. Your first tool call should return only the full result of \`tb.hub.listImpacts({workspaceId, agentId, targetAgentId: agentId})\`. Read the indicated impact's matching reasons and \`changeId\` from that response. In your next tool call return the full result of \`tb.hub.readWorkspaceEvents({workspaceId, agentId})\`. Locate the \`work_change_recorded\` row whose \`data.change.changeId\` matches the reference you just received. Page forward if needed. Inspect that response before preparing any mutation.
 
 Each mutation needs a distinct \`command: {id: "..."}\`. Retry the same action with its original ID and arguments. After acknowledging a blocking impact, finish its target using \`updateProblem\` with \`status: "resolved"\`, a written \`resolution\`, the current \`intentGeneration\` and the draft's top-level \`output\` fields revised from the committed change. Read the stored result through \`listProblems\`.
 
