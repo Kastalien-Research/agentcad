@@ -1,4 +1,42 @@
 services:
+  # Docker drops published ports on an internal-only bridge. Only this
+  # verifier-owned process joins a publishable bridge. Each listener forwards
+  # raw bytes to its fixed service, including direct cell-oracle reads.
+  ingress:
+    image: ${NODE_IMAGE:?}
+    command:
+      - node
+      - -e
+      - |
+        const net = require('node:net');
+        const routes = [
+          [18001, 'filesystem-hub', 1731], [18002, 'team-hub', 1731],
+          [18003, 'celld-a', 8080], [18004, 'celld-b', 8080],
+        ];
+        for (const [port, host, targetPort] of routes) {
+          net.createServer(client => {
+            const target = net.connect(targetPort, host);
+            client.on('error', () => target.destroy());
+            target.on('error', () => client.destroy());
+            client.on('close', () => target.destroy());
+            target.on('close', () => client.destroy());
+            client.pipe(target).pipe(client);
+          }).listen(port, 'public-ingress');
+        }
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    ports:
+      - "127.0.0.1:${FS_PORT:?}:18001"
+      - "127.0.0.1:${HUB_PORT:?}:18002"
+      - "127.0.0.1:${CELL_A_PORT:?}:18003"
+      - "127.0.0.1:${CELL_B_PORT:?}:18004"
+    networks:
+      frontend: {aliases: [public-ingress]}
+      hub: {}
+      filesystem: {}
   minio:
     image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
     command: server /data
@@ -33,7 +71,6 @@ services:
       CELLD_TTL_MS: "5000"
       CELLD_WATCH: /var/lib/celld
     volumes: [celld-a-state:/var/lib/celld]
-    ports: ["127.0.0.1:${CELL_A_PORT:?}:8080"]
     depends_on:
       celld-deployer: {condition: service_completed_successfully}
     networks: [storage, hub]
@@ -41,7 +78,6 @@ services:
     <<: *cell
     command: [--bucket, "s3://cells", --endpoint, "http://minio:9000", --region, us-east-1, --listen, "0.0.0.0:8080", --advertise, "celld-b:8080"]
     volumes: [celld-b-state:/var/lib/celld]
-    ports: ["127.0.0.1:${CELL_B_PORT:?}:8080"]
   team-hub: &candidate
     image: ${CANDIDATE_IMAGE:?}
     pull_policy: never
@@ -62,7 +98,6 @@ services:
       HUB_CELLD_REQUEST_TIMEOUT_MS: "10000"
       HUB_CELLD_REQUIRED: "true"
     volumes: [hub-data:/data]
-    ports: ["127.0.0.1:${HUB_PORT:?}:1731"]
     depends_on:
       celld-deployer: {condition: service_completed_successfully}
     networks: [hub]
@@ -75,11 +110,11 @@ services:
       HUB_DATA_DIR: /data
       HUB_CELLD_ENDPOINTS: ""
       HUB_CELLD_REQUIRED: "false"
-    ports: ["127.0.0.1:${FS_PORT:?}:1731"]
     volumes: [filesystem-data:/data]
     depends_on: []
     networks: [filesystem]
 networks:
+  frontend: {}
   storage: {internal: true}
   hub: {internal: true}
   filesystem: {internal: true}

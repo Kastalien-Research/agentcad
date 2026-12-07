@@ -136,7 +136,9 @@ async function openEpisode(ctx, scenario, emit) {
         assert.equal(response?.id, rpc.id, 'mismatched MCP response');
         observe({kind: 'mcp', source: lane.source, instanceId: lane.instanceId, request: rpc, response,
           ...(turnId ? {turnId} : {})});
-        if (rpc.method === 'server/discover' && lane.source === 'mcpjam') {
+        if (rpc.method === 'server/discover' && lane.source === 'mcpjam' &&
+          !Object.hasOwn(clients.mcpjam, 'protocolVersion') &&
+          Object.hasOwn(response.result?.capabilities?.extensions ?? {}, 'io.modelcontextprotocol/events')) {
           clients.mcpjam.protocolVersion = rpc.params?._meta?.['io.modelcontextprotocol/protocolVersion'];
         }
       }
@@ -218,6 +220,11 @@ async function openEpisode(ctx, scenario, emit) {
       } else if (op === 'turn') {
         assert.ok(lane && ['mcpjam', 'recipient'].includes(source), 'unexpected turn source');
         lane.turnId = command.turnId === null ? undefined : present(command.turnId, 'turn ID');
+        // The resumed turn ID may only exist once the real client starts it.
+        if (kind === 'partial' && lane.turnId) {
+          const cut = observations.find(entry => entry.kind === 'interruption' && !entry.resumedTurnId);
+          if (cut && cut.interruptedTurnId !== lane.turnId) cut.resumedTurnId = lane.turnId;
+        }
       } else if (op === 'dispatch') {
         assert.ok(lane && command.original && command.span, 'missing dispatch observation');
         const matches = observations.filter(entry => entry.source === source && entry.kind === 'mcp' &&

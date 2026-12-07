@@ -8,8 +8,9 @@ import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { createCapture } from './capture.mjs';
 import { readEpisode } from './soft.mjs';
+import { gradeLiveSetup } from '../live.mjs';
 
-async function recorder(t) {
+async function recorder(t, rpcResult = () => ({})) {
   const evidenceDir = await mkdtemp(join(tmpdir(), 'rfc0002-recorder-'));
   t.after(() => rm(evidenceDir, {recursive: true, force: true}));
   const seen = [];
@@ -20,7 +21,7 @@ async function recorder(t) {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const rpc = JSON.parse(Buffer.concat(chunks));
-      res.end(JSON.stringify({id: rpc.id, jsonrpc: '2.0', result: {}}));
+      res.end(JSON.stringify({id: rpc.id, jsonrpc: '2.0', result: rpcResult(rpc)}));
     } else if (req.url.endsWith('/snapshot')) {
       res.end(JSON.stringify({workspaceId: 'ws', maxSequence: 1}));
     } else if (req.url.endsWith('/events?after=0&limit=1')) {
@@ -87,6 +88,81 @@ test('reviewer controls cannot insert purported wire observations', async t => {
   send({op: 'native', source: 'mcpjam', kind: 'mcp', fields: {response: {}}, original: {}});
   await assert.rejects(verdict, /unexpected native record/);
   assert.equal((await readdir(join(ctx.evidenceDir, 'observations'))).length, 1);
+});
+
+test('live setup reader accepts the captured negotiation and role-specific endpoints', async t => {
+  const replies = new Map();
+  const {capture, ctx, send, next} = await recorder(t, rpc => replies.get(rpc.id));
+  const pending = capture('live', ctx);
+  await next();
+  send({op: 'begin', scenario: 'live'});
+  const {endpoints, runId} = await next();
+  send({op: 'client', source: 'fast-agent', version: '0.10.80', original: 'unit-test startup'});
+  send({op: 'client', source: 'mcpjam', version: '3.28.0', locality: 'local', original: 'unit-test startup'});
+  async function rpc(source, method, params, result) {
+    const id = replies.size + 1;
+    replies.set(id, result);
+    const response = await fetch(endpoints[source], {method: 'POST', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({jsonrpc: '2.0', id, method, params})});
+    assert.equal(response.status, 200);
+  }
+  function hub(source, method, args, result) {
+    return rpc(source, 'tools/call', {name: 'thoughtbox_execute', arguments: {
+      code: 'async () => tb.hub.' + method + '(' + JSON.stringify(args) + ')'}},
+    {content: [{type: 'text', text: JSON.stringify({result})}]});
+  }
+  const scope = {workspaceId: 'ws', agentId: 'consumer'};
+  for (const [source, id] of [['fast-agent', 'owner'], ['mcpjam', 'consumer']]) {
+    await rpc(source, 'tools/list', {}, {tools: [{name: 'thoughtbox_search'}, {name: 'thoughtbox_execute'}]});
+    await hub(source, 'register', {name: source}, {agentId: id});
+  }
+  await hub('fast-agent', 'createWorkspace', {agentId: 'owner', backend: 'celld'},
+    {workspaceId: 'ws', mainSessionId: 'celld:ws', coordination: {backend: 'celld'}});
+  await hub('mcpjam', 'joinWorkspace', scope, scope);
+  await rpc('mcpjam', 'server/discover', {_meta: {'io.modelcontextprotocol/protocolVersion': '2026-07-28'}},
+    {resultType: 'complete', supportedVersions: ['2026-07-28'], capabilities: {extensions: {'io.modelcontextprotocol/events': {}}}});
+  await rpc('mcpjam', 'events/list', {}, {events: [{name: 'impact_detected', delivery: ['poll']}]});
+  await rpc('mcpjam', 'events/poll', {arguments: scope, name: 'impact_detected', cursor: null},
+    {resultType: 'complete', events: [], hasMore: false, truncated: false, cursor: 'start'});
+  await rpc('mcpjam', 'server/discover', {}, {capabilities: {}});
+  send({op: 'native', source: 'mcpjam', kind: 'playground', original: 'unit-test binding', fields: {
+    conversationId: 'chat', serverName: 'Hub', subscription: {logicalId: 'sub', arguments: scope,
+      profile: 'beta@c77b843', mode: 'poll', eventName: 'impact_detected', desiredState: 'active'}}});
+  send({op: 'bind', workspaceId: 'ws'});
+  send({op: 'cell', stage: 'final'});
+  send({op: 'finish'});
+  await next();
+  send({op: 'done'});
+  const bundle = JSON.parse(await pending);
+  assert.deepEqual(gradeLiveSetup(bundle, ctx.revision), {workspaceId: 'ws', runId});
+});
+
+test('partial captures preserve the actual cut while binding the later resumed turn ID', async t => {
+  const {capture, ctx, send, next} = await recorder(t);
+  const pending = capture('partial', ctx);
+  await next();
+  for (const scenario of ['post', 'acknowledgement']) {
+    send({op: 'begin', scenario});
+    await next();
+    send({op: 'bind', workspaceId: 'ws'});
+    send({op: 'cell', stage: 'before'});
+    send({op: 'native', source: 'verifier', kind: 'interruption', original: 'unit-test cancellation',
+      fields: {interruptedTurnId: 'initial', triggerCommandId: 'effect', stop: {turnId: 'initial', status: 'cancelled'}}});
+    send({op: 'cell', stage: 'interrupted'});
+    send({op: 'turn', source: 'recipient', turnId: 'resumed'});
+    send({op: 'cell', stage: 'final'});
+    send({op: 'finish'});
+    await next();
+  }
+  send({op: 'done'});
+  const {runs} = JSON.parse(await pending);
+  assert.deepEqual(runs.map(r => r.boundary), ['post', 'acknowledgement']);
+  for (const run of runs) {
+    const cut = run.observations.find(o => o.kind === 'interruption');
+    const checkpoint = run.observations.find(o => o.stage === 'interrupted');
+    assert.ok(cut.seq < checkpoint.seq);
+    assert.equal(cut.resumedTurnId, 'resumed');
+  }
 });
 
 test('official advisory packet includes every episode file and refuses links', async t => {

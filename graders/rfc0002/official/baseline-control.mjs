@@ -51,8 +51,13 @@ try {
   assert.equal(report.revision, candidate);
   assert.equal(report.verifierRevision, values.verifier);
   assert.equal(report.release, 'unverified');
-  for (const check of ['revision', 'build', 'normalTests', 'filesystemBoot', 'stack']) {
+  for (const check of ['revision', 'build', 'normalTests', 'filesystemBoot', 'filesystem', 'stack',
+    'stackTeardown', 'filesystemTeardown']) {
     assert.equal(report.checks[check].status, 'pass', check);
+  }
+  for (const check of ['celldSetup', 'projection', 'recovery']) {
+    assert.equal(report.checks[check].status, 'fail', check);
+    assert.match(report.checks[check].reason, /server\/discover: response did not identify this request/, check);
   }
   for (const gate of ['A1', 'A2', 'A3']) assert.equal(report.gates[gate].verdict, 'fail', gate);
   for (const gate of ['A4', 'A5']) assert.equal(report.gates[gate].verdict, 'unrun', gate);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFile, spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {cp, mkdtemp, open, rm, writeFile} from 'node:fs/promises';
+import {cp, mkdir, mkdtemp, open, rm, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -89,11 +89,16 @@ export function createRuntime({candidateDir, verifierRoot, evidenceDir, runId}) 
     const cellImage = celld[aliases[stdout.trim()]];
     if (!cellImage) throw new Error('Unsupported Docker engine architecture: ' + stdout.trim());
     env = {...process.env, ...(await portsForRun()), COMPOSE_DISABLE_ENV_FILE:'1', CELLD_IMAGE:cellImage,
-      CANDIDATE_IMAGE:image, DEPLOYER_IMAGE:deployer};
+      NODE_IMAGE:nodeImage, CANDIDATE_IMAGE:image, DEPLOYER_IMAGE:deployer};
     context = await mkdtemp(join(tmpdir(), 'rfc0002-context-'));
     await cp(candidateDir,join(context, 'candidate'),{recursive:true,verbatimSymlinks:true});
     await cp(join(root,'Dockerfile'),join(context,'Dockerfile'));
-    await cp(join(verifierRoot,'celld.workspace.wrangler.jsonc'),join(context,'workspace.wrangler.jsonc'));
+    const reference = join(context, 'reference');
+    await mkdir(reference);
+    for (const file of ['package.json','pnpm-lock.yaml','pnpm-workspace.yaml','celld.workspace.wrangler.jsonc','src/celld']) {
+      await cp(join(verifierRoot,file), join(reference,file), {recursive:true,verbatimSymlinks:true});
+    }
+    await cp(join(root,'oracle'), join(context,'oracle'), {recursive:true});
     await writeFile(join(context,'.dockerignore'), 'candidate/.git\n');
     const result = await buildImage('candidate', image);
     builtCandidate = result.exitCode === 0;
@@ -111,7 +116,7 @@ export function createRuntime({candidateDir, verifierRoot, evidenceDir, runId}) 
   const url = port => 'http://127.0.0.1:' + port;
   async function startFilesystem(ctx) {
     launched = true;
-    await compose(['up','--detach','--no-build','filesystem-hub']);
+    await compose(['up','--detach','--no-build','ingress','filesystem-hub']);
     ctx.filesystemHubUrl = url(env.FS_PORT);
     await waitHealthy(ctx.filesystemHubUrl);
     return () => compose(['stop','filesystem-hub']);
@@ -120,8 +125,10 @@ export function createRuntime({candidateDir, verifierRoot, evidenceDir, runId}) 
     const result = await buildImage('deployer', deployer);
     builtDeployer = result.exitCode === 0;
     if (!builtDeployer) throw new Error('Deployer build failed. See ' + result.logPath);
+    const {stdout: worker} = await docker(['run','--rm','--network=none','--entrypoint','cat',deployer,'/oracle/verification.json']);
+    ctx.record('verified-cell-worker', JSON.parse(worker));
     launched = true;
-    await compose(['up','--detach','--no-build','team-hub','celld-a','celld-b']);
+    await compose(['up','--detach','--no-build','ingress','team-hub','celld-a','celld-b']);
     ctx.hubUrl = url(env.HUB_PORT);
     ctx.cellUrls = [url(env.CELL_A_PORT),url(env.CELL_B_PORT)];
     ctx.mcpUrl = new URL(ctx.mcpPath ?? '/mcp',ctx.hubUrl).href;
