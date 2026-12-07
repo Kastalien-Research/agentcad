@@ -1,0 +1,7 @@
+[
+  {
+    "name": "agentcad-impact",
+    "description": "Receive targeted AgentCAD impact IDs from the workspace",
+    "command": "node \"${CLAUDE_PLUGIN_ROOT}/ide-watch.mjs\" claude"
+  }
+]

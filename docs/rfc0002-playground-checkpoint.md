@@ -8,7 +8,9 @@ The filesystem setup and the cell startup commands are in
    `HUB_CELLD_REQUIRED=true` and `HUB_CELLD_ENDPOINTS`. To capture the SDK
    calls made by model-generated JavaScript, set `HUB_TRACE_DISPATCH=1` and
    save stderr privately. The log includes the actual Hub arguments and results.
-2. Connect local MCPJam Inspector 3.28.0 to the Hub using a server named
+2. Run `scripts/release-setup "$MODERN_MCP_URL"` against the built Hub. It
+   creates a disposable preflight workspace and checks both celld authority
+   fields. Use another fresh workspace for the handoff. Connect local MCPJam Inspector 3.28.0 to the Hub using a server named
    `agentcad`, type `http` and URL `http://127.0.0.1:<hub-port>/mcp/modern`.
    Start Inspector with `--config <file> --json` and save its startup JSON
    lines to a private file. The ready URL contains its local access token.
@@ -34,7 +36,10 @@ The filesystem setup and the cell startup commands are in
    and a cursor. Keep the conversation open.
 6. Type `commit` in the writer terminal. Watch Playground receive the impact
    and start its own turn. Use its trace to see the recipient call
-   `tb.hub.listImpacts` and `tb.hub.readWorkspaceEvents`.
+   `tb.hub.listImpacts` and `tb.hub.readWorkspaceEvents`. Keep the writer
+   running until `writer-read-channel` identifies the recipient's actual
+   message. Independently read the resolved problem and verify the top-level
+   `paymentMethodIdType` and `sourceImpactId` against the cell.
 
 Read the cell independently at `/v1/workspaces/<workspaceId>/snapshot` and
 `/v1/workspaces/<workspaceId>/events?after=0&limit=1000`. The poll's event
@@ -42,3 +47,6 @@ ID and timestamp must match the committed `impact_detected` row. Its single
 `impactId` must select the recipient's impact, whose `changeId` identifies
 the writer's `work_change_recorded` row in the recipient's read. Retain the
 commit, cell rows, poll, inbox occurrence and Playground turn trace together.
+
+The [IDE and recovery walkthrough](rfc0002-ide.md) covers the two-way demo,
+the fast-agent recipient and the attended compatibility build.

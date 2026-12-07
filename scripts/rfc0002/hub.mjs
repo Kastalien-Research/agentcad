@@ -1,6 +1,19 @@
 const version = "2026-07-28";
 const extension = "io.modelcontextprotocol/events";
 
+export async function readJournal(hub, scope) {
+  const rows = [];
+  for (;;) {
+    const page = await hub("readWorkspaceEvents", { ...scope, after: rows.length, limit: 12 });
+    if (!Array.isArray(page.events) || page.count !== page.events.length) throw new Error("Invalid workspace journal page");
+    for (const row of page.events) {
+      if (row.workspaceId !== scope.workspaceId || row.sequence !== rows.length + 1) throw new Error("Incomplete workspace journal");
+      rows.push(row);
+    }
+    if (page.events.length < 12) return rows;
+  }
+}
+
 // Modern requests carry their own client identity and protocol negotiation.
 export function connectHub(url) {
   let nextId = 1;
