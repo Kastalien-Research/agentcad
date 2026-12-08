@@ -165,7 +165,31 @@ probe and failing lane probe localize the difference to the recorded route.
 Compare the actual path, protocol headers, JSON-RPC request ID and response
 at each hop. Keep lane URLs and transport credentials private. Start fresh
 episodes after preflight.
-With `--mcp-path /mcp/modern/mcp --setup-probe scripts/release-setup --observe`,
-record four fresh episodes covering the gap, both interruptions and the stock
-fast-agent to Playground handoff. Release requires A1–A5 at that same SHA and
-exit zero. Keep the autonomous and attended packets for the separate quality review.
+Record four fresh episodes covering the gap, both interruptions and the stock
+fast-agent to Playground handoff. Give each episode a new workspace and run ID.
+Keep fast-agent's original first poll, including its omitted cursor. Before
+grading, qualify the reviewer pin against both legal bootstrap encodings,
+an unissued resume cursor and a bootstrap that incorrectly returns old events.
+
+For the outage exercise, retain the first direct response from the restored
+workspace after service health returns. If the owner route is temporarily
+unavailable, record elapsed time and every response until the snapshot and
+complete journal are readable, or until the readiness deadline expires.
+Compare against the pre-outage state and journal. A later successful read is
+diagnostic evidence if the pinned verifier failed its first read.
+
+The reviewer runs the frozen release command against the clean candidate
+using the captured inputs. The command below shows the grader interface.
+
+```sh
+node graders/rfc0002/grade.mjs \
+  --mcp-path /mcp/modern/mcp \
+  --setup-probe "$PWD/scripts/release-setup" \
+  --gap "$EVIDENCE/gap.json" \
+  --partial "$EVIDENCE/interrupted-runs.json" \
+  --live "$EVIDENCE/playground.json"
+```
+
+Keep the original sanitized observations, version pins, exit status and
+`report.json`. Release requires A1–A5 at that same SHA and exit zero.
+Keep the autonomous and attended packets for the separate quality review.
