@@ -6,9 +6,18 @@ Set `HUB_MCP_URL` to its modern endpoint. Both `/mcp/modern` and
 
 ## Recover an interrupted fast-agent recipient
 
-Start the [fast-agent writer](rfc0002-playground-checkpoint.md) and save its
-JSON lines in `writer.jsonl`. For a supervised run, give each client its
-own reviewer-provided endpoint. Run the recipient in a second terminal.
+For each gap or interruption run, give the writer and recipient their own
+recorder endpoints. Start the writer in change-only mode and leave it waiting
+for the recipient's empty bootstrap. In this mode the writer commits the change
+and exits. The recipient owns the poll stream throughout the capture.
+
+```sh
+uv run scripts/rfc0002-writer.py --mode change-only --url "$WRITER_URL" | tee "$RUN_DIR/writer.jsonl"
+```
+
+Run setup in a second terminal. For the A3 and A4 captures, follow the
+scenario-specific commands below after setup. For an uninterrupted handoff,
+start the recipient's `run` command.
 
 ```sh
 uv run scripts/rfc0002-recipient.py setup --url "$RECIPIENT_URL" --state "$RUN_DIR/recipient.json" --writer-ready "$RUN_DIR/writer.jsonl"
