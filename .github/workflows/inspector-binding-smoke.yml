@@ -1,0 +1,40 @@
+name: Inspector binding diagnostic
+on:
+  push:
+    branches: [codex/rfc0002-inspector-binding-smoke]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser driver in isolated environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/binding-venv"
+          "$RUNNER_TEMP/binding-venv/bin/pip" install 'playwright==1.57.0'
+      - name: Controlled real Chromium roundtrip
+        run: "$RUNNER_TEMP/binding-venv/bin/python scripts/tests/playground_diagnostic.py fixture"
+      - name: Build the candidate Hub
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm build:local
+      - name: Check pinned native Inspector route in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST=127.0.0.1 PORT=1731 HUB_DATA_DIR="$RUNNER_TEMP/hub" node dist/index.js > "$RUNNER_TEMP/hub.log" 2>&1 &
+          hub_pid=$!
+          until curl -fsS http://127.0.0.1:1731/health >/dev/null; do kill -0 "$hub_pid"; sleep 0.2; done
+          cat > "$RUNNER_TEMP/config.json" <<'JSON'
+          {"mcpServers":{"agentcad":{"type":"http","url":"http://127.0.0.1:1731/mcp/modern","mcpProtocolVersion":"2026-07-28"}}}
+          JSON
+          npx --yes @mcpjam/inspector@3.28.0 --config "$RUNNER_TEMP/config.json" --json > "$RUNNER_TEMP/inspector-private.log" 2>&1 &
+          inspector_pid=$!
+          trap 'kill "$inspector_pid" "$hub_pid" 2>/dev/null || true' EXIT
+          "$RUNNER_TEMP/binding-venv/bin/python" scripts/tests/playground_diagnostic.py native
