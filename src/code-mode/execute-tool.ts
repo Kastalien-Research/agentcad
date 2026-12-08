@@ -523,10 +523,13 @@ export class ExecuteTool {
         durationMs,
       };
     } catch (err) {
+      const failure = err as { message?: string; code?: unknown; retryable?: unknown } | null;
       output = {
         result: null,
         logs,
-        error: (err as { message?: string }).message ?? String(err),
+        error: failure?.message ?? String(err),
+        ...(typeof failure?.code === "string" ? { code: failure.code } : {}),
+        ...(typeof failure?.retryable === "boolean" ? { retryable: failure.retryable } : {}),
         durationMs: Date.now() - start,
       };
     }

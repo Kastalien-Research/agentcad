@@ -16,7 +16,7 @@ from uuid import uuid4
 
 import httpx
 
-from rfc0002.fast_client import open_hub
+from rfc0002.fast_client import HubToolError, open_hub
 from rfc0002.recipient_state import locked_state
 
 EVENT = "impact_detected"
@@ -253,7 +253,8 @@ async def run(args):
                         data = getattr(response, "data", None)
                         if (isinstance(cause, (httpx.TransportError, ConnectionError, TimeoutError))
                             or isinstance(data, dict) and data.get("retryable") is True
-                            or "[CELLD_UNAVAILABLE]" in str(cause)):
+                            or isinstance(cause, HubToolError) and cause.retryable
+                            or not isinstance(cause, HubToolError) and "[CELLD_UNAVAILABLE]" in str(cause)):
                             retryable = True
                             break
                         cause = cause.__cause__

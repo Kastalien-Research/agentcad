@@ -129,14 +129,29 @@ async function attemptOverEndpoints<T>(
 // Response parsing shared by command()/query()/snapshot()
 // =============================================================================
 
-function parseJsonOrThrow(raw: RawResponse): unknown {
+/** HTTP response failures stay on the responding endpoint. The recipient owns replay. */
+function responseError(raw: RawResponse, message: string): Error {
+  const error = new Error(message);
+  if ([500, 502, 503, 504].includes(raw.status)) {
+    Object.assign(error, { code: 'CELLD_HTTP_TRANSIENT', retryable: true, details: { status: raw.status } });
+  }
+  return error;
+}
+
+function parseCellResponse(raw: RawResponse): unknown {
+  let parsed: unknown;
   try {
-    return JSON.parse(raw.text);
+    parsed = JSON.parse(raw.text);
   } catch {
-    throw new Error(
+    throw responseError(raw,
       `celld ${raw.endpoint} returned non-JSON response (status ${raw.status}): ${raw.text.slice(0, 200)}`,
     );
   }
+  throwIfProtocolMismatch(parsed);
+  if (raw.status !== 200) {
+    throw responseError(raw, `celld ${raw.endpoint} responded ${raw.status}: ${raw.text.slice(0, 200)}`);
+  }
+  return parsed;
 }
 
 /**
@@ -152,21 +167,8 @@ function throwIfProtocolMismatch(parsed: unknown): void {
   }
 }
 
-/**
- * Only a 200 is a "here is the command/query result" response — that result
- * is data even when it carries a domain rejection (RFC 0001: rejections
- * persist as receipts without throwing). Any other status that isn't a
- * protocol mismatch means the node responded but didn't process the
- * request, which is a plain (non-CelldError) failure — the node is there,
- * it just refused this envelope.
- */
 function parseCellCommandResponse(raw: RawResponse): CellCommandResult & { events?: unknown[] } {
-  const parsed = parseJsonOrThrow(raw);
-  throwIfProtocolMismatch(parsed);
-  if (raw.status === 200) {
-    return parsed as CellCommandResult & { events?: unknown[] };
-  }
-  throw new Error(`celld ${raw.endpoint} responded ${raw.status}: ${raw.text.slice(0, 200)}`);
+  return parseCellResponse(raw) as CellCommandResult & { events?: unknown[] };
 }
 
 // =============================================================================
@@ -221,10 +223,7 @@ export function createCelldClient(options: CelldClientOptions): CellTransport {
       endpoint => `${endpoint}/v1/workspaces/${encodeURIComponent(workspaceId)}/snapshot`,
       { method: 'GET' },
       raw => {
-        const parsed = parseJsonOrThrow(raw);
-        throwIfProtocolMismatch(parsed);
-        if (raw.status !== 200) throw new Error(`celld ${raw.endpoint} responded ${raw.status}: ${raw.text.slice(0, 200)}`);
-        const snapshot = parsed as Partial<CellSnapshot> | null;
+        const snapshot = parseCellResponse(raw) as Partial<CellSnapshot> | null;
         if (snapshot?.workspaceId !== workspaceId ||
             !journalPosition(snapshot.revision) || !journalPosition(snapshot.maxSequence) ||
             typeof snapshot.state !== 'object' || Array.isArray(snapshot.state) ||
@@ -245,12 +244,7 @@ export function createCelldClient(options: CelldClientOptions): CellTransport {
         `${endpoint}/v1/workspaces/${encodeURIComponent(workspaceId)}/events?after=${after}&limit=${limit}`,
       { method: 'GET' },
       raw => {
-        const parsed = parseJsonOrThrow(raw);
-        throwIfProtocolMismatch(parsed);
-        if (raw.status !== 200) {
-          throw new Error(`celld ${raw.endpoint} responded ${raw.status}: ${raw.text.slice(0, 200)}`);
-        }
-        const body = parsed as { events?: unknown[]; count?: number } | null;
+        const body = parseCellResponse(raw) as { events?: unknown[]; count?: number } | null;
         if (!Array.isArray(body?.events) || body.count !== body.events.length || body.events.length > limit) {
           throw new CelldError(rejection('CELLD_UNAVAILABLE', 'Unreadable celld journal page', { workspaceId, after }));
         }

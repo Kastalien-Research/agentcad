@@ -8,6 +8,15 @@ from fast_agent.context import cleanup_context, initialize_context
 from fast_agent.mcp.mcp_aggregator import MCPAggregator
 
 
+class HubToolError(RuntimeError):
+    def __init__(self, method, body):
+        message = body.get("error") or str(body)
+        super().__init__(f"{method} failed: {message}")
+        self.retryable = body.get("retryable") is True or (
+            "retryable" not in body and isinstance(message, str) and message.startswith("[CELLD_UNAVAILABLE]")
+        )
+
+
 @asynccontextmanager
 async def open_hub(url):
     settings = Settings(
@@ -29,10 +38,15 @@ async def open_hub(url):
                 code = f"async () => await tb.hub.{method}({json.dumps(args)})"
                 reply = await client.call_tool(execute, {"code": code})
                 if reply.is_error:
-                    raise RuntimeError(f"{method} failed: {reply.content}")
+                    text = getattr(next(iter(reply.content), None), "text", "")
+                    try:
+                        body = json.loads(text)
+                    except (ValueError, TypeError):
+                        body = text
+                    raise HubToolError(method, body if isinstance(body, dict) else {"error": str(body)})
                 body = json.loads(reply.content[0].text)
                 if body.get("error") or body.get("truncated") or "result" not in body:
-                    raise RuntimeError(f"{method} failed: {body}")
+                    raise HubToolError(method, body)
                 return body["result"]
 
             yield client, hub
