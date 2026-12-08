@@ -24,17 +24,25 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
           pnpm build:local
-      - name: Check pinned native Inspector route in Chromium
+      - name: Check the tagged native Inspector Events route in Chromium
         shell: bash
         run: |
           set -euo pipefail
           HOST=127.0.0.1 PORT=1731 HUB_DATA_DIR="$RUNNER_TEMP/hub" node dist/index.js > "$RUNNER_TEMP/hub.log" 2>&1 &
           hub_pid=$!
           until curl -fsS http://127.0.0.1:1731/health >/dev/null; do kill -0 "$hub_pid"; sleep 0.2; done
-          cat > "$RUNNER_TEMP/config.json" <<'JSON'
-          {"mcpServers":{"agentcad":{"type":"http","url":"http://127.0.0.1:1731/mcp/modern","mcpProtocolVersion":"2026-07-28"}}}
-          JSON
-          npx --yes @mcpjam/inspector@3.28.0 --config "$RUNNER_TEMP/config.json" --json > "$RUNNER_TEMP/inspector-private.log" 2>&1 &
-          inspector_pid=$!
-          trap 'kill "$inspector_pid" "$hub_pid" 2>/dev/null || true' EXIT
-          "$RUNNER_TEMP/binding-venv/bin/python" scripts/tests/playground_diagnostic.py native
+          work="$RUNNER_TEMP/native-route"
+          mkdir -p "$work"
+          git clone --quiet --depth 1 --branch v3.28.0 https://github.com/MCPJam/inspector.git "$work/source"
+          cp scripts/tests/pinned-inspector-route.mjs "$work/route.mjs"
+          (
+            cd "$work"
+            npm init -y >/dev/null
+            npm install --no-audit --no-fund @mcpjam/sdk@12.2.0 hono@4.13.16 @hono/node-server@2.1.6 @sentry/node@10.75.0 @axiomhq/js@2.0.0
+            "$GITHUB_WORKSPACE/node_modules/.bin/esbuild" route.mjs --bundle --platform=node --format=esm --packages=external --alias:@/shared=./source/mcpjam-inspector/shared --outfile=route-built.mjs
+            node route-built.mjs
+          ) &
+          route_pid=$!
+          trap 'kill "$route_pid" "$hub_pid" 2>/dev/null || true' EXIT
+          while ! curl -fsS http://127.0.0.1:16274/ >/dev/null 2>&1; do kill -0 "$route_pid"; sleep 1; done
+          "$RUNNER_TEMP/binding-venv/bin/python" scripts/tests/playground_diagnostic.py component

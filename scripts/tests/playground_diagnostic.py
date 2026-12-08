@@ -45,6 +45,9 @@ async def main():
         Thread(target=fixture.serve_forever, daemon=True).start()
         origin = f"http://127.0.0.1:{fixture.server_port}"
         token = "local"
+    elif sys.argv[1] == "component":
+        origin = "http://127.0.0.1:16274"
+        token = "isolated-local-test"
     else:
         deadline = time.monotonic() + 120
         url = None
@@ -78,7 +81,7 @@ async def main():
             cdp_port = (profile / "DevToolsActivePort").read_text().splitlines()[0]
             page = context.pages[0]
             await page.goto(origin, wait_until="domcontentloaded")
-            if sys.argv[1] == "native":
+            if sys.argv[1] != "fixture":
                 response = await context.request.post(origin + "/api/mcp/events/list", data={"serverId": "agentcad"},
                     headers={"Origin": origin, "X-MCP-Session-Auth": "Bearer " + token})
                 if not response.ok:
