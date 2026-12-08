@@ -27,27 +27,46 @@ jobs:
           pnpm install --frozen-lockfile
       - name: Pull pinned celld
         run: docker pull "$(scripts/celld-image.sh)"
-      - name: Pull the two pinned MinIO releases
+      - name: Stage exact MinIO revisions for the development diagnostic
         run: |
-          pull_release() {
-            local binary="$1" version="$2" target="minio/$1:$2"
-            for source in "$target" "quay.io/$target" "mirror.gcr.io/$target"; do
-              if docker pull "$source" && docker run --entrypoint "$binary" "$source" --version | grep -F "$version"; then
-                docker image tag "$source" "$target"
-                docker image inspect --format '{{.Id}} {{json .RepoDigests}}' "$target"
-                return 0
-              fi
-            done
-            return 1
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq minisign
+          stage_release() {
+            local binary="$1" version="$2" sha="$3" family="$4"
+            local stage="$RUNNER_TEMP/build-$binary" repo="$RUNNER_TEMP/src-$binary"
+            local address="https://dl.min.io/$family/$binary/release/linux-amd64/archive/$binary.$version"
+            mkdir -p "$stage"
+            if curl --max-time 180 -fsSL "$address" -o "$stage/$binary" && curl --max-time 30 -fsSL "$address.minisig" -o "$stage/$binary.minisig" && minisign -Vqm "$stage/$binary" -x "$stage/$binary.minisig" -P RWTx5Zr1tiHQLwG9keckT0c45M3AGeHD6IvimQHpyRywVWGbP1aVSGav; then
+              echo "Staging signed upstream $binary release in a diagnostic image"
+              chmod +x "$stage/$binary"
+            else
+              echo "Building $binary from its tagged Git revision for this diagnostic"
+              git clone --depth 1 --branch "$version" "https://github.com/minio/$binary.git" "$repo"
+              test "$(git -C "$repo" rev-parse HEAD)" = "$sha"
+              (cd "$repo" && CGO_ENABLED=0 go build -tags kqueue -trimpath -ldflags "$(MINIO_RELEASE=RELEASE MC_RELEASE=RELEASE go run buildscripts/gen-ldflags.go)" -o "$stage/$binary" .)
+            fi
+            "$stage/$binary" --version | grep -F "$version"
+            printf 'FROM busybox:1.37.0\nCOPY %s /usr/bin/%s\nENTRYPOINT ["/usr/bin/%s"]\n' "$binary" "$binary" "$binary" > "$stage/Dockerfile"
+            docker build -t "minio/$binary:$version" "$stage"
           }
-          pull_release minio RELEASE.2025-09-07T16-13-09Z
-          pull_release mc RELEASE.2025-08-13T08-35-41Z
+          stage_release minio RELEASE.2025-09-07T16-13-09Z 07c3a429bfed433e49018cb0f78a52145d4bedeb server
+          stage_release mc RELEASE.2025-08-13T08-35-41Z 7394ce0dd2a80935aded936b09fa12cbb3cb8096 client
+      - uses: astral-sh/setup-uv@v6
+      - name: Stage candidate fast-agent preflight at 8c31709
+        run: |
+          probe="$RUNNER_TEMP/discovery"
+          mkdir -p "$probe/rfc0002"
+          for path in rfc0002-discover.py rfc0002/fast_client.py; do
+            curl -fsSL "https://raw.githubusercontent.com/Kastalien-Research/agentcad/8c31709beb59f7d86f7dc208613aa13e1b95cc67/scripts/$path" -o "$probe/$path"
+          done
+          uv python install 3.13
       - name: Build candidate
         run: pnpm build
       - name: Exercise recovery and classify the first failure
         run: |
           node --input-type=module <<'JS'
           import { randomUUID } from 'node:crypto';
+          import { execFileSync } from 'node:child_process';
           import { appendFileSync, mkdtempSync, existsSync, readFileSync } from 'node:fs';
           import { join } from 'node:path';
           import { setTimeout as delay } from 'node:timers/promises';
@@ -69,6 +88,14 @@ jobs:
           let result = 'stack-start-failed';
           try {
             stop = await startStack(ctx);
+            try {
+              execFileSync('uv', ['run', '--python', '3.13', join(process.env.RUNNER_TEMP, 'discovery/rfc0002-discover.py'), '--url', ctx.mcpUrl, '--bootstrap'], { stdio: 'pipe', timeout: 300000 });
+              console.log('Native writer celld bootstrap passed.');
+            } catch (err) {
+              console.log('Native writer celld bootstrap failed.');
+              const diagnostic = String(err.stderr).split('\n').find(line => /^[A-Za-z.]+(?:Error|Exception):/.test(line));
+              if (diagnostic && /^[\w .:-]+$/.test(diagnostic) && diagnostic.length < 220) console.log(diagnostic);
+            }
             result = 'recovery-failed';
             await gradeRecovery(ctx);
             result = 'passed';
