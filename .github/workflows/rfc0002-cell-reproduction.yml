@@ -1,0 +1,104 @@
+name: RFC 0002 automatic recovery diagnostic
+on:
+  push:
+    branches:
+      - codex/rfc0002-cell-reproduction
+    paths:
+      - .github/workflows/rfc0002-cell-reproduction.yml
+permissions:
+  contents: read
+jobs:
+  recovery:
+    name: Run the pinned A3 server exercise
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1cbc2229a0af955cfd877c8380d2afca45dec385
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install with pinned pnpm
+        run: |
+          corepack enable
+          test "$(pnpm --version)" = '11.18.0'
+          pnpm install --frozen-lockfile
+      - name: Pull pinned celld
+        run: docker pull "$(scripts/celld-image.sh)"
+      - name: Pull pinned MinIO
+        run: docker pull minio/minio:RELEASE.2025-09-07T16-13-09Z
+      - name: Pull pinned MinIO client
+        run: docker pull minio/mc:RELEASE.2025-08-13T08-35-41Z
+      - name: Build candidate
+        run: pnpm build
+      - name: Exercise recovery and classify the first failure
+        run: |
+          node --input-type=module <<'JS'
+          import { randomUUID } from 'node:crypto';
+          import { appendFileSync, mkdtempSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { setTimeout as delay } from 'node:timers/promises';
+          import { startStack } from './graders/rfc0002/runtime.mjs';
+          import { gradeRecovery } from './graders/rfc0002/recovery.mjs';
+
+          let restored = false;
+          let snapshotUrl;
+          const ctx = {
+            runId: randomUUID(), repoRoot: process.cwd(),
+            evidenceDir: mkdtempSync(join(process.env.RUNNER_TEMP, 'rfc0002-')),
+            mcpPath: '/mcp/modern/mcp',
+            record(label, data) {
+              if (label === 'restored') restored = true;
+              if (label === 'celld-read' && data.url.endsWith('/snapshot')) snapshotUrl = data.url;
+            },
+          };
+          let stop;
+          let result = 'stack-start-failed';
+          try {
+            stop = await startStack(ctx);
+            result = 'recovery-failed';
+            await gradeRecovery(ctx);
+            result = 'passed';
+          } catch (err) {
+            if (restored && err.message.includes('celld oracle HTTP 500') && err.message.includes('/snapshot') && snapshotUrl) {
+              result = 'restored-snapshot-persisted';
+              const started = Date.now();
+              for (let i = 0; i < 30; i++) {
+                try {
+                  const response = await fetch(snapshotUrl, { signal: AbortSignal.timeout(3000) });
+                  const status = response.status;
+                  await response.body?.cancel();
+                  console.log('Post-failure snapshot HTTP', status, 'at ms', Date.now() - started);
+                  if (status === 200) {
+                    result = 'restored-snapshot-transient';
+                    break;
+                  }
+                } catch {
+                  console.log('Post-failure snapshot unavailable at ms', Date.now() - started);
+                }
+                await delay(500);
+              }
+            }
+          } finally {
+            if (stop) await stop();
+          }
+          appendFileSync(process.env.GITHUB_ENV, 'RFC0002_DIAGNOSTIC=' + result + '\n');
+          console.log(result);
+          JS
+      - name: Stack started
+        run: test "$RFC0002_DIAGNOSTIC" != stack-start-failed
+      - name: Restored snapshot succeeded on the first read
+        run: |
+          case "$RFC0002_DIAGNOSTIC" in
+            restored-snapshot-*) exit 1 ;;
+          esac
+      - name: Snapshot later available after initial HTTP 500
+        if: always() && env.RFC0002_DIAGNOSTIC == 'restored-snapshot-transient'
+        run: echo 'Observed HTTP 200 during follow-up on this runner.'
+      - name: Snapshot still unavailable after initial HTTP 500
+        if: always() && env.RFC0002_DIAGNOSTIC == 'restored-snapshot-persisted'
+        run: echo 'No HTTP 200 during bounded follow-up on this runner.'
+      - name: Automatic server recovery passed
+        run: test "$RFC0002_DIAGNOSTIC" = passed
