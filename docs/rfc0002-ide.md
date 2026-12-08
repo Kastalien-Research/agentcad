@@ -165,8 +165,9 @@ probe and failing lane probe localize the difference to the recorded route.
 Compare the actual path, protocol headers, JSON-RPC request ID and response
 at each hop. Keep lane URLs and transport credentials private. Start fresh
 episodes after preflight.
-Record four fresh episodes covering the gap, both interruptions and the stock
-fast-agent to Playground handoff. Give each episode a new workspace and run ID.
+Launch the independent recorder with its `--observe` mode, modern MCP path
+and candidate setup probe. Record four fresh episodes covering the gap,
+both interruptions and the stock fast-agent to Playground handoff. Give each episode a new workspace and run ID.
 Keep fast-agent's original first poll, including its omitted cursor. Before
 grading, qualify the reviewer pin against both legal bootstrap encodings,
 an unissued resume cursor and a bootstrap that incorrectly returns old events.
