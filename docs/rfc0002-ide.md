@@ -163,8 +163,18 @@ at the reachable Hub's `/health` URL and require a nonzero exit. The probe
 uses the writer's actual client and performs only discovery. A passing direct
 probe and failing lane probe localize the difference to the recorded route.
 Compare the actual path, protocol headers, JSON-RPC request ID and response
-at each hop. Keep lane URLs and transport credentials private. Start fresh
-episodes after preflight.
+at each hop. Once both discovery checks pass, run the following positive
+control on a disposable celld-backed reviewer lane. It registers a new
+identity, creates and verifies a celld workspace, and checks that its scoped
+first poll returns a usable cursor and an empty page.
+
+```sh
+uv run scripts/rfc0002-discover.py --bootstrap --url "$PREFLIGHT_WRITER_LANE"
+```
+
+Require `bootstrap-complete` on celld. On a filesystem-only control, the
+same command must fail before announcing `bootstrap-complete`. Keep lane
+URLs and credentials private. Start fresh episodes after preflight.
 Launch the independent recorder with its `--observe` mode, modern MCP path
 and candidate setup probe. Record four fresh episodes covering the gap,
 both interruptions and the stock fast-agent to Playground handoff. Give each episode a new workspace and run ID.
