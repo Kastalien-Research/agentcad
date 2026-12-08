@@ -27,17 +27,28 @@ jobs:
           pnpm install --frozen-lockfile
       - name: Pull pinned celld
         run: docker pull "$(scripts/celld-image.sh)"
-      - name: Pull pinned MinIO
-        run: docker pull minio/minio:RELEASE.2025-09-07T16-13-09Z
-      - name: Pull pinned MinIO client
-        run: docker pull minio/mc:RELEASE.2025-08-13T08-35-41Z
+      - name: Pull the two pinned MinIO releases
+        run: |
+          pull_release() {
+            local binary="$1" version="$2" target="minio/$1:$2"
+            for source in "$target" "quay.io/$target" "mirror.gcr.io/$target"; do
+              if docker pull "$source" && docker run --entrypoint "$binary" "$source" --version | grep -F "$version"; then
+                docker image tag "$source" "$target"
+                docker image inspect --format '{{.Id}} {{json .RepoDigests}}' "$target"
+                return 0
+              fi
+            done
+            return 1
+          }
+          pull_release minio RELEASE.2025-09-07T16-13-09Z
+          pull_release mc RELEASE.2025-08-13T08-35-41Z
       - name: Build candidate
         run: pnpm build
       - name: Exercise recovery and classify the first failure
         run: |
           node --input-type=module <<'JS'
           import { randomUUID } from 'node:crypto';
-          import { appendFileSync, mkdtempSync } from 'node:fs';
+          import { appendFileSync, mkdtempSync, existsSync, readFileSync } from 'node:fs';
           import { join } from 'node:path';
           import { setTimeout as delay } from 'node:timers/promises';
           import { startStack } from './graders/rfc0002/runtime.mjs';
@@ -69,7 +80,12 @@ jobs:
                 try {
                   const response = await fetch(snapshotUrl, { signal: AbortSignal.timeout(3000) });
                   const status = response.status;
-                  await response.body?.cancel();
+                  if (status === 500) {
+                    const body = (await response.text()).toLowerCase();
+                    for (const marker of ['lease', 'owner', 'retryable', 'routing', 'sqlite', 'timeout', 'unreachable']) {
+                      if (body.includes(marker)) console.log('Snapshot error marker', marker);
+                    }
+                  } else await response.body?.cancel();
                   console.log('Post-failure snapshot HTTP', status, 'at ms', Date.now() - started);
                   if (status === 200) {
                     result = 'restored-snapshot-transient';
@@ -83,6 +99,13 @@ jobs:
             }
           } finally {
             if (stop) await stop();
+            const log = join(ctx.evidenceDir, 'compose-logs-end.txt');
+            if (existsSync(log)) {
+              const lines = readFileSync(log, 'utf8').split('\n').filter(line => /celld-[ab]-1/.test(line));
+              for (const marker of ['DurableObjectRoutingError', 'lease', 'owner', 'ECONNREFUSED', 'retryable', 'SQLite', 'storage not confirmed', 'snapshot', 'timeout', 'unreachable']) {
+                console.log('celld log marker count', marker, lines.filter(line => line.toLowerCase().includes(marker.toLowerCase())).length);
+              }
+            }
           }
           appendFileSync(process.env.GITHUB_ENV, 'RFC0002_DIAGNOSTIC=' + result + '\n');
           console.log(result);
