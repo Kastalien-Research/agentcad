@@ -11,6 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 8c31709beb59f7d86f7dc208613aa13e1b95cc67
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -36,3 +37,11 @@ jobs:
             echo 'Invalid endpoint unexpectedly passed native discovery'
             exit 1
           fi
+      - name: Refuse a celld bootstrap on the filesystem-only control
+        run: |
+          if uv run --python 3.13 scripts/rfc0002-discover.py --bootstrap --url http://127.0.0.1:1731/mcp/modern > "$RUNNER_TEMP/bootstrap.log" 2>&1; then
+            echo 'Filesystem-only control unexpectedly completed a celld bootstrap'
+            exit 1
+          fi
+          grep -F 'discovery-complete' "$RUNNER_TEMP/bootstrap.log"
+          if grep -Fq 'bootstrap-complete' "$RUNNER_TEMP/bootstrap.log"; then exit 1; fi
