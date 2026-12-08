@@ -2,7 +2,7 @@
 # requires-python = ">=3.13"
 # dependencies = ["fast-agent-mcp==0.10.80"]
 # ///
-"""Run the schema owner for the fast-agent to Playground checkpoint."""
+"""Run the fast-agent schema owner for a payment contract handoff."""
 
 import argparse
 import asyncio
@@ -14,7 +14,7 @@ from uuid import uuid4
 from rfc0002.fast_client import open_hub
 
 
-async def run(url: str, run_id: str, summary: str, timeout: float) -> None:
+async def run(url: str, run_id: str, summary: str, timeout: float, *, mode: str = "playground") -> None:
     scope = "contracts/payments"
     contract = "contract:" + scope
 
@@ -47,11 +47,12 @@ async def run(url: str, run_id: str, summary: str, timeout: float) -> None:
             **actor, "problemId": problem, "readScopes": [], "writeScopes": [scope],
             "contractRefs": [contract], "leaseUntil": lease, "command": command("owner-intent"),
         })
-        bootstrap = await client.poll_events("hub", "impact_detected", actor)
-        if bootstrap.events or bootstrap.truncated or bootstrap.has_more or not bootstrap.cursor:
-            raise RuntimeError("Writer bootstrap did not return an empty page at the journal head")
+        if mode == "playground":
+            bootstrap = await client.poll_events("hub", "impact_detected", actor)
+            if bootstrap.events or bootstrap.truncated or bootstrap.has_more or not bootstrap.cursor:
+                raise RuntimeError("Writer bootstrap did not return an empty page at the journal head")
         report("writer-ready", **actor, problemId=problem, scope=scope, contractRef=contract)
-        print("Type commit once Playground has joined and completed its empty scoped poll.", file=sys.stderr, flush=True)
+        print("Type commit once the recipient has joined and completed its empty scoped poll.", file=sys.stderr, flush=True)
         if (await asyncio.to_thread(sys.stdin.readline)).strip() != "commit":
             raise RuntimeError("Change was not authorized at the recipient checkpoint")
         changed = await hub("recordWorkChange", {
@@ -60,11 +61,13 @@ async def run(url: str, run_id: str, summary: str, timeout: float) -> None:
             "scopes": [scope], "contractRefs": [contract], "command": command("change"),
         })
         report("change-committed", changeId=changed["change"]["changeId"], impactIds=changed["impactIds"])
-        polled = await client.poll_events("hub", "impact_detected", actor, cursor=bootstrap.cursor)
-        report("writer-poll", page=polled.model_dump(mode="json", by_alias=True, exclude_none=True))
         impact_ids = set(changed["impactIds"])
         if not impact_ids:
             raise RuntimeError("The change committed without a targeted impact")
+        if mode == "change-only":
+            return
+        polled = await client.poll_events("hub", "impact_detected", actor, cursor=bootstrap.cursor)
+        report("writer-poll", page=polled.model_dump(mode="json", by_alias=True, exclude_none=True))
         impacts = (await hub("listImpacts", actor))["impacts"]
         targets = {i["impactId"]: i for i in impacts if i["impactId"] in impact_ids}
         if targets.keys() != impact_ids:
@@ -90,5 +93,8 @@ if __name__ == "__main__":
     parser.add_argument("--run-id", default="checkpoint-" + str(uuid4()))
     parser.add_argument("--summary", default="paymentMethodId changes from integer to UUIDv7 string")
     parser.add_argument("--channel-timeout", type=float, default=240, help="Seconds to await the recipient explanation")
+    parser.add_argument("--mode", choices=("playground", "change-only"), default="playground",
+                        help="playground observes writer-scoped delivery and reads the recipient channel; "
+                             "change-only commits the change and exits for recipient recovery runs")
     args = parser.parse_args()
-    asyncio.run(run(args.url, args.run_id, args.summary, args.channel_timeout))
+    asyncio.run(run(args.url, args.run_id, args.summary, args.channel_timeout, mode=args.mode))
