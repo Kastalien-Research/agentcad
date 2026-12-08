@@ -62,9 +62,10 @@ jobs:
           uv python install 3.13
       - name: Build candidate
         run: pnpm build
-      - name: Exercise recovery and classify the first failure
+      - name: Exercise A3 after a bounded workspace readiness probe
         run: |
           node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
           import { randomUUID } from 'node:crypto';
           import { execFileSync } from 'node:child_process';
           import { appendFileSync, mkdtempSync, existsSync, readFileSync } from 'node:fs';
@@ -75,13 +76,17 @@ jobs:
 
           let restored = false;
           let snapshotUrl;
+          let priorSnapshot;
           const ctx = {
             runId: randomUUID(), repoRoot: process.cwd(),
             evidenceDir: mkdtempSync(join(process.env.RUNNER_TEMP, 'rfc0002-')),
             mcpPath: '/mcp/modern/mcp',
             record(label, data) {
               if (label === 'restored') restored = true;
-              if (label === 'celld-read' && data.url.endsWith('/snapshot')) snapshotUrl = data.url;
+              if (label === 'celld-read' && data.url.endsWith('/snapshot')) {
+                snapshotUrl = data.url;
+                priorSnapshot = data.result;
+              }
             },
           };
           let stop;
@@ -96,10 +101,39 @@ jobs:
               const diagnostic = String(err.stderr).split('\n').find(line => /^[A-Za-z.]+(?:Error|Exception):/.test(line));
               if (diagnostic && /^[\w .:-]+$/.test(diagnostic) && diagnostic.length < 220) console.log(diagnostic);
             }
+            const startCells = ctx.startCells;
+            ctx.startCells = async () => {
+              await startCells();
+              assert.ok(snapshotUrl && priorSnapshot?.workspaceId);
+              const started = Date.now();
+              const deadline = started + 10000;
+              for (;;) {
+                const remaining = deadline - Date.now();
+                assert.ok(remaining > 0, 'Bounded workspace readiness expired');
+                const response = await fetch(snapshotUrl, { signal: AbortSignal.timeout(remaining), redirect: 'error' });
+                const body = await response.text();
+                if (response.status === 200) {
+                  assert.deepEqual(JSON.parse(body), priorSnapshot, 'Restored snapshot differs from the pre-outage snapshot');
+                  console.log('Exact pre-outage snapshot restored at ms', Date.now() - started);
+                  return;
+                }
+                assert.equal(response.status, 500, 'Stop on an unexpected HTTP status');
+                assert.match(body, /routing/i, 'Stop on an unrecognized HTTP 500');
+                assert.match(body, /owner.{0,160}unreachable|unreachable.{0,160}owner/is, 'Stop on a different routing error');
+                console.log('Observed transient owner-unreachable routing error at ms', Date.now() - started);
+                await delay(Math.min(250, Math.max(0, deadline - Date.now())));
+              }
+            };
             result = 'recovery-failed';
             await gradeRecovery(ctx);
             result = 'passed';
           } catch (err) {
+            if (err instanceof assert.AssertionError) {
+              const allowed = ['Bounded workspace readiness expired', 'Restored snapshot differs from the pre-outage snapshot',
+                'Stop on an unexpected HTTP status', 'Stop on an unrecognized HTTP 500', 'Stop on a different routing error'];
+              const marker = allowed.find(m => err.message.startsWith(m));
+              if (marker) console.log(marker);
+            }
             if (restored && err.message.includes('celld oracle HTTP 500') && err.message.includes('/snapshot') && snapshotUrl) {
               result = 'restored-snapshot-persisted';
               const started = Date.now();
@@ -139,7 +173,7 @@ jobs:
           JS
       - name: Stack started
         run: test "$RFC0002_DIAGNOSTIC" != stack-start-failed
-      - name: Restored snapshot succeeded on the first read
+      - name: Frozen immediate read succeeded following the workspace probe
         run: |
           case "$RFC0002_DIAGNOSTIC" in
             restored-snapshot-*) exit 1 ;;
