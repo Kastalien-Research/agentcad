@@ -1,0 +1,38 @@
+name: Native fast-agent discovery diagnostic
+on:
+  push:
+    branches: [codex/rfc0002-native-discovery-check]
+permissions:
+  contents: read
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: astral-sh/setup-uv@v6
+      - run: corepack enable && pnpm install --frozen-lockfile && pnpm build
+      - name: Start an isolated Hub
+        run: |
+          export HOST=127.0.0.1 PORT=1731 HUB_DATA_DIR="$RUNNER_TEMP/hub" THOUGHTBOX_STORAGE=fs
+          mkdir -p "$HUB_DATA_DIR"
+          node dist/index.js > "$RUNNER_TEMP/hub.log" 2>&1 &
+          curl --silent --show-error --fail --retry-connrefused --retry 10 http://127.0.0.1:1731/health
+      - name: Install the pinned client
+        run: uv sync --python 3.13 --script scripts/rfc0002-discover.py
+      - name: Native discovery on the modern endpoint
+        run: uv run --python 3.13 scripts/rfc0002-discover.py --url http://127.0.0.1:1731/mcp/modern
+      - name: Native discovery on the recorder-style endpoint spelling
+        run: uv run --python 3.13 scripts/rfc0002-discover.py --url http://127.0.0.1:1731/mcp/modern/mcp
+      - name: Reject a reachable endpoint without modern discovery
+        run: |
+          curl --fail --silent http://127.0.0.1:1731/health > /dev/null
+          if uv run --python 3.13 scripts/rfc0002-discover.py --url http://127.0.0.1:1731/health; then
+            echo 'Invalid endpoint unexpectedly passed native discovery'
+            exit 1
+          fi
