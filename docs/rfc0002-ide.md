@@ -149,6 +149,22 @@ then the builder's source, to confirm which component owns the mapping.
 
 Submit the full candidate Git SHA and `scripts/release-setup`. The reviewer
 uses an independently approved verifier and its own Docker and evidence store.
+Preflight discovery before opening any evidence episode. Run the pinned native
+writer's connection procedure against the direct modern Hub and a disposable
+writer lane issued by the same recorder configuration.
+
+```sh
+uv run scripts/rfc0002-discover.py --url "$MODERN_MCP_URL"
+uv run scripts/rfc0002-discover.py --url "$PREFLIGHT_WRITER_LANE"
+```
+
+Both should print `discovery-complete`. As a negative control, point the probe
+at the reachable Hub's `/health` URL and require a nonzero exit. The probe
+uses the writer's actual client and performs only discovery. A passing direct
+probe and failing lane probe localize the difference to the recorded route.
+Compare the actual path, protocol headers, JSON-RPC request ID and response
+at each hop. Keep lane URLs and transport credentials private. Start fresh
+episodes after preflight.
 With `--mcp-path /mcp/modern/mcp --setup-probe scripts/release-setup --observe`,
 record four fresh episodes covering the gap, both interruptions and the stock
 fast-agent to Playground handoff. Release requires A1–A5 at that same SHA and
