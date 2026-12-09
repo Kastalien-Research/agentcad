@@ -27,7 +27,9 @@ async def open_hub(url):
     try:
         async with MCPAggregator(server_names=["hub"], context=context) as client:
             names = [t.name for t in (await client.list_tools()).tools]
-            execute = next(name for name in names if name.endswith("thoughtbox_execute"))
+            execute = next((name for name in names if name.endswith("thoughtbox_execute")), None)
+            if execute is None:
+                raise RuntimeError("Hub did not advertise thoughtbox_execute")
             if not any(name.endswith("thoughtbox_search") for name in names):
                 raise RuntimeError("Hub did not advertise thoughtbox_search")
             descriptors = (await client.list_events("hub")).events

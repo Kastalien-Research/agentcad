@@ -1,0 +1,188 @@
+name: RFC 0002 automatic recovery diagnostic
+on:
+  push:
+    branches:
+      - codex/rfc0002-cell-reproduction
+    paths:
+      - .github/workflows/rfc0002-cell-reproduction.yml
+permissions:
+  contents: read
+jobs:
+  recovery:
+    name: Run the pinned A3 server exercise
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1cbc2229a0af955cfd877c8380d2afca45dec385
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install with pinned pnpm
+        run: |
+          corepack enable
+          test "$(pnpm --version)" = '11.18.0'
+          pnpm install --frozen-lockfile
+      - name: Pull pinned celld
+        run: docker pull "$(scripts/celld-image.sh)"
+      - name: Stage exact MinIO revisions for the development diagnostic
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq minisign
+          stage_release() {
+            local binary="$1" version="$2" sha="$3" family="$4"
+            local stage="$RUNNER_TEMP/build-$binary" repo="$RUNNER_TEMP/src-$binary"
+            local address="https://dl.min.io/$family/$binary/release/linux-amd64/archive/$binary.$version"
+            mkdir -p "$stage"
+            if curl --max-time 180 -fsSL "$address" -o "$stage/$binary" && curl --max-time 30 -fsSL "$address.minisig" -o "$stage/$binary.minisig" && minisign -Vqm "$stage/$binary" -x "$stage/$binary.minisig" -P RWTx5Zr1tiHQLwG9keckT0c45M3AGeHD6IvimQHpyRywVWGbP1aVSGav; then
+              echo "Staging signed upstream $binary release in a diagnostic image"
+              chmod +x "$stage/$binary"
+            else
+              echo "Building $binary from its tagged Git revision for this diagnostic"
+              git clone --depth 1 --branch "$version" "https://github.com/minio/$binary.git" "$repo"
+              test "$(git -C "$repo" rev-parse HEAD)" = "$sha"
+              (cd "$repo" && CGO_ENABLED=0 go build -tags kqueue -trimpath -ldflags "$(MINIO_RELEASE=RELEASE MC_RELEASE=RELEASE go run buildscripts/gen-ldflags.go)" -o "$stage/$binary" .)
+            fi
+            "$stage/$binary" --version | grep -F "$version"
+            printf 'FROM busybox:1.37.0\nCOPY %s /usr/bin/%s\nENTRYPOINT ["/usr/bin/%s"]\n' "$binary" "$binary" "$binary" > "$stage/Dockerfile"
+            docker build -t "minio/$binary:$version" "$stage"
+          }
+          stage_release minio RELEASE.2025-09-07T16-13-09Z 07c3a429bfed433e49018cb0f78a52145d4bedeb server
+          stage_release mc RELEASE.2025-08-13T08-35-41Z 7394ce0dd2a80935aded936b09fa12cbb3cb8096 client
+      - uses: astral-sh/setup-uv@v6
+      - name: Stage candidate fast-agent preflight at 8c31709
+        run: |
+          probe="$RUNNER_TEMP/discovery"
+          mkdir -p "$probe/rfc0002"
+          for path in rfc0002-discover.py rfc0002/fast_client.py; do
+            curl -fsSL "https://raw.githubusercontent.com/Kastalien-Research/agentcad/8c31709beb59f7d86f7dc208613aa13e1b95cc67/scripts/$path" -o "$probe/$path"
+          done
+          uv python install 3.13
+      - name: Build candidate
+        run: pnpm build
+      - name: Exercise A3 after a bounded workspace readiness probe
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { randomUUID } from 'node:crypto';
+          import { execFileSync } from 'node:child_process';
+          import { appendFileSync, mkdtempSync, existsSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { setTimeout as delay } from 'node:timers/promises';
+          import { startStack } from './graders/rfc0002/runtime.mjs';
+          import { gradeRecovery } from './graders/rfc0002/recovery.mjs';
+
+          let restored = false;
+          let snapshotUrl;
+          let priorSnapshot;
+          const ctx = {
+            runId: randomUUID(), repoRoot: process.cwd(),
+            evidenceDir: mkdtempSync(join(process.env.RUNNER_TEMP, 'rfc0002-')),
+            mcpPath: '/mcp/modern/mcp',
+            record(label, data) {
+              if (label === 'restored') restored = true;
+              if (label === 'celld-read' && data.url.endsWith('/snapshot')) {
+                snapshotUrl = data.url;
+                priorSnapshot = data.result;
+              }
+            },
+          };
+          let stop;
+          let result = 'stack-start-failed';
+          try {
+            stop = await startStack(ctx);
+            try {
+              execFileSync('uv', ['run', '--python', '3.13', join(process.env.RUNNER_TEMP, 'discovery/rfc0002-discover.py'), '--url', ctx.mcpUrl, '--bootstrap'], { stdio: 'pipe', timeout: 300000 });
+              console.log('Native writer celld bootstrap passed.');
+            } catch (err) {
+              console.log('Native writer celld bootstrap failed.');
+              const diagnostic = String(err.stderr).split('\n').find(line => /^[A-Za-z.]+(?:Error|Exception):/.test(line));
+              if (diagnostic && /^[\w .:-]+$/.test(diagnostic) && diagnostic.length < 220) console.log(diagnostic);
+            }
+            const startCells = ctx.startCells;
+            ctx.startCells = async () => {
+              await startCells();
+              assert.ok(snapshotUrl && priorSnapshot?.workspaceId);
+              const started = Date.now();
+              const deadline = started + 10000;
+              for (;;) {
+                const remaining = deadline - Date.now();
+                assert.ok(remaining > 0, 'Bounded workspace readiness expired');
+                const response = await fetch(snapshotUrl, { signal: AbortSignal.timeout(remaining), redirect: 'error' });
+                const body = await response.text();
+                if (response.status === 200) {
+                  assert.deepEqual(JSON.parse(body), priorSnapshot, 'Restored snapshot differs from the pre-outage snapshot');
+                  console.log('Exact pre-outage snapshot restored at ms', Date.now() - started);
+                  return;
+                }
+                assert.equal(response.status, 500, 'Stop on an unexpected HTTP status');
+                assert.match(body, /routing/i, 'Stop on an unrecognized HTTP 500');
+                assert.match(body, /owner.{0,160}unreachable|unreachable.{0,160}owner/is, 'Stop on a different routing error');
+                console.log('Observed transient owner-unreachable routing error at ms', Date.now() - started);
+                await delay(Math.min(250, Math.max(0, deadline - Date.now())));
+              }
+            };
+            result = 'recovery-failed';
+            await gradeRecovery(ctx);
+            result = 'passed';
+          } catch (err) {
+            if (err instanceof assert.AssertionError) {
+              const allowed = ['Bounded workspace readiness expired', 'Restored snapshot differs from the pre-outage snapshot',
+                'Stop on an unexpected HTTP status', 'Stop on an unrecognized HTTP 500', 'Stop on a different routing error'];
+              const marker = allowed.find(m => err.message.startsWith(m));
+              if (marker) console.log(marker);
+            }
+            if (restored && err.message.includes('celld oracle HTTP 500') && err.message.includes('/snapshot') && snapshotUrl) {
+              result = 'restored-snapshot-persisted';
+              const started = Date.now();
+              for (let i = 0; i < 30; i++) {
+                try {
+                  const response = await fetch(snapshotUrl, { signal: AbortSignal.timeout(3000) });
+                  const status = response.status;
+                  if (status === 500) {
+                    const body = (await response.text()).toLowerCase();
+                    for (const marker of ['lease', 'owner', 'retryable', 'routing', 'sqlite', 'timeout', 'unreachable']) {
+                      if (body.includes(marker)) console.log('Snapshot error marker', marker);
+                    }
+                  } else await response.body?.cancel();
+                  console.log('Post-failure snapshot HTTP', status, 'at ms', Date.now() - started);
+                  if (status === 200) {
+                    result = 'restored-snapshot-transient';
+                    break;
+                  }
+                } catch {
+                  console.log('Post-failure snapshot unavailable at ms', Date.now() - started);
+                }
+                await delay(500);
+              }
+            }
+          } finally {
+            if (stop) await stop();
+            const log = join(ctx.evidenceDir, 'compose-logs-end.txt');
+            if (existsSync(log)) {
+              const lines = readFileSync(log, 'utf8').split('\n').filter(line => /celld-[ab]-1/.test(line));
+              for (const marker of ['DurableObjectRoutingError', 'lease', 'owner', 'ECONNREFUSED', 'retryable', 'SQLite', 'storage not confirmed', 'snapshot', 'timeout', 'unreachable']) {
+                console.log('celld log marker count', marker, lines.filter(line => line.toLowerCase().includes(marker.toLowerCase())).length);
+              }
+            }
+          }
+          appendFileSync(process.env.GITHUB_ENV, 'RFC0002_DIAGNOSTIC=' + result + '\n');
+          console.log(result);
+          JS
+      - name: Stack started
+        run: test "$RFC0002_DIAGNOSTIC" != stack-start-failed
+      - name: Frozen immediate read succeeded following the workspace probe
+        run: |
+          case "$RFC0002_DIAGNOSTIC" in
+            restored-snapshot-*) exit 1 ;;
+          esac
+      - name: Snapshot later available after initial HTTP 500
+        if: always() && env.RFC0002_DIAGNOSTIC == 'restored-snapshot-transient'
+        run: echo 'Observed HTTP 200 during follow-up on this runner.'
+      - name: Snapshot still unavailable after initial HTTP 500
+        if: always() && env.RFC0002_DIAGNOSTIC == 'restored-snapshot-persisted'
+        run: echo 'No HTTP 200 during bounded follow-up on this runner.'
+      - name: Automatic server recovery passed
+        run: test "$RFC0002_DIAGNOSTIC" = passed

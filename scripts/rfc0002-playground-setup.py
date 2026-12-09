@@ -27,13 +27,13 @@ def prepare(writer: dict, inspector: dict, server: str) -> dict:
 
     def request(route: str, **fields) -> dict:
         body = json.dumps({"serverId": server, **fields}).encode()
-        req = Request(origin + "/api/mcp/tools/" + route, data=body, headers=headers)
+        req = Request(origin + "/api/mcp/" + route, data=body, headers=headers)
         with urlopen(req, timeout=60) as response:
             return json.load(response)
 
     def hub(method: str, args: dict) -> dict:
         code = f"async () => await tb.hub.{method}({json.dumps(args)})"
-        response = request("execute", toolName="thoughtbox_execute", parameters={"code": code})
+        response = request("tools/execute", toolName="thoughtbox_execute", parameters={"code": code})
         if response.get("status") != "completed" or response["result"].get("isError"):
             raise RuntimeError(f"{method} failed: {response}")
         outcome = json.loads(response["result"]["content"][0]["text"])
@@ -41,9 +41,14 @@ def prepare(writer: dict, inspector: dict, server: str) -> dict:
             raise RuntimeError(f"{method} failed: {outcome}")
         return outcome["result"]
 
-    tools = {tool["name"] for tool in request("list")["tools"]}
+    tools = {tool["name"] for tool in request("tools/list")["tools"]}
     if not {"thoughtbox_search", "thoughtbox_execute"} <= tools:
         raise RuntimeError("The connected Inspector could not discover the Hub tools")
+    catalog = request("events/list")
+    if catalog.get("protocolVersion") != "2026-07-28" or not catalog["support"].get("beta"):
+        raise RuntimeError("Inspector did not negotiate the pinned beta Events protocol")
+    if not any(event["name"] == "impact_detected" and event["delivery"] == ["poll"] for event in catalog["events"]):
+        raise RuntimeError("Inspector did not discover the impact_detected Poll event")
     run_id, ws = writer["runId"], writer["workspaceId"]
 
     def command(action: str) -> dict:
