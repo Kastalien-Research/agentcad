@@ -14,6 +14,10 @@ The filesystem setup and the cell startup commands are in
    `agentcad`, type `http` and URL `http://127.0.0.1:<hub-port>/mcp/modern`.
    Start Inspector with `--config <file> --json` and save its startup JSON
    lines to a private file. The ready URL contains its local access token.
+   Open the ready URL in a dedicated local Chromium session with loopback
+   debugging enabled, for example `chromium --user-data-dir="$RUN_DIR/chromium"
+   --remote-debugging-address=127.0.0.1 --remote-debugging-port=9223`.
+   Use one Inspector tab and set `INSPECTOR_ORIGIN` to its HTTP origin.
    Use a dedicated MCPJam project with a single connected Hub. Check that the
    Playground tool list shows that server for both `thoughtbox_search` and
    `thoughtbox_execute`. Connections to two Hubs can give the model duplicate
@@ -30,14 +34,34 @@ The filesystem setup and the cell startup commands are in
 
    ```sh
    python3 scripts/rfc0002-playground-setup.py \
-     --writer-ready "$RUN_DIR/writer.jsonl" --inspector-ready "$RUN_DIR/inspector.jsonl"
+     --writer-ready "$RUN_DIR/writer.jsonl" --inspector-ready "$RUN_DIR/inspector.jsonl" \
+     | tee "$RUN_DIR/consumer-ready.json"
    ```
 
 5. Select the stock **MCPJam** client template and a tool-capable model.
    In **Events → Connect event**, choose `impact_detected`. Paste the printed
-   workspace ID, agent ID and standing instructions. Choose **Poll** and
-   connect. Check that the scoped first `events/poll` returned an empty array
-   and a cursor. Keep the conversation open.
+   workspace ID, agent ID and standing instructions. Choose **Poll**. Before
+   pressing **Connect**, arm the setup helper from another terminal.
+
+   ```sh
+   uv run scripts/rfc0002-bind-playground.py \
+     --cdp-url http://127.0.0.1:9223 --inspector-origin "$INSPECTOR_ORIGIN" \
+     --consumer-ready "$RUN_DIR/consumer-ready.json"
+   ```
+
+   At `ready-for-connect`, press **Connect** once and leave Playground open.
+   The helper observes the stock form submission and provisions the poll record
+   through Inspector’s local API with `profile: "beta@c77b843"` during that
+   gesture. It forwards the original form submission unchanged. Inspector 3.28.0
+   reuses the record for the same project, server, event, arguments, mode and
+   host. The helper fails if the two native responses return different IDs or
+   fields. A new workspace avoids reusing an earlier unprofiled record.
+
+   Before releasing the writer, the independent recorder must see the open
+   conversation bound to that subscription ID, the pinned profile in its native
+   view and a completed recipient bootstrap with an empty array and a cursor.
+   Retain the timing of the Connect interaction, both Inspector requests and
+   the original MCP exchanges. Leave the recipient untouched after the click.
 6. Type `commit` in the writer terminal. Watch Playground receive the impact
    and start its own turn. Use its trace to see the recipient call
    `tb.hub.listImpacts` and `tb.hub.readWorkspaceEvents`. Keep the writer
