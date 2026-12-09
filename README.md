@@ -65,15 +65,17 @@ unset the server logs a loud warning and falls back to `~/.team-hub`, and an
 unpinned data directory is the easiest way to lose an agent identity or a
 workspace between sessions.
 
-**With Docker**, which also brings up the optional celld workspace backend
-(see [Operations at a glance](#operations-at-a-glance)):
+**With Docker**, install the workspace dependencies on the host, then start
+the Hub and the optional celld workspace backend from the repository root.
 
 ```bash
-scripts/stage-esbuild.sh                                   # once per checkout update
+pnpm install --frozen-lockfile
 CELLD_IMAGE="$(scripts/celld-image.sh)" docker compose up -d --build
 ```
 
-Hub data lives in the `team-hub-data` volume at `/data` inside the
+The celld deployer mounts the checkout's `node_modules` to resolve the
+workspace worker's imports. Its image build installs the pinned Linux esbuild
+binary. Hub data lives in the `team-hub-data` volume at `/data` inside the
 container. The hub starts even if the celld services are down.
 
 Either way, confirm it is up:
