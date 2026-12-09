@@ -174,13 +174,30 @@ uv run scripts/rfc0002-discover.py --bootstrap --url "$PREFLIGHT_WRITER_LANE"
 
 Require `bootstrap-complete` on celld. On a filesystem-only control, the
 same command must fail before announcing `bootstrap-complete`. Keep lane
-URLs and credentials private. Start fresh episodes after preflight.
-Launch the independent recorder with its `--observe` mode, modern MCP path
-and candidate setup probe. Record four fresh episodes covering the gap,
-both interruptions and the stock fast-agent to Playground handoff. Give each episode a new workspace and run ID.
-Keep fast-agent's original first poll, including its omitted cursor. Before
-grading, qualify the reviewer pin against both legal bootstrap encodings,
-an unissued resume cursor and a bootstrap that incorrectly returns old events.
+URLs and credentials private. Before grading, qualify the reviewer pin
+against both legal bootstrap encodings, an unissued resume cursor and a
+bootstrap that incorrectly returns old events.
+
+From a clean reviewer checkout at the independently approved `VERIFIER_SHA`,
+fetch the submitted `CANDIDATE_SHA` into that checkout's Git object database.
+Use full 40-character commit SHAs. Set `EVIDENCE_ROOT` to an absolute path
+outside the checkout and create it as a private, reviewer-owned directory.
+The setup probe path is relative to the candidate tree.
+[Reviewer setup](../graders/rfc0002/official/README.md)
+
+```sh
+install -d -m 700 "$EVIDENCE_ROOT"
+node graders/rfc0002/official/grade.mjs \
+  --verifier "$VERIFIER_SHA" --candidate "$CANDIDATE_SHA" \
+  --evidence-dir "$EVIDENCE_ROOT" --mcp-path /mcp/modern/mcp \
+  --setup-probe scripts/release-setup --observe
+```
+
+During this run, follow the recorder prompts for four fresh episodes covering
+the gap, both interruptions and the stock fast-agent to Playground handoff.
+Give each episode a new workspace and run ID. Keep fast-agent's original first
+poll, including its omitted cursor.
+[Episode capture instructions](../graders/rfc0002/official/observing.md)
 
 For the outage exercise, retain the first direct response from the restored
 workspace after service health returns. If the owner route is temporarily
@@ -189,18 +206,9 @@ complete journal are readable, or until the readiness deadline expires.
 Compare against the pre-outage state and journal. A later successful read is
 diagnostic evidence if the pinned verifier failed its first read.
 
-The reviewer runs the frozen release command against the clean candidate
-using the captured inputs. The command below shows the grader interface.
-
-```sh
-node graders/rfc0002/grade.mjs \
-  --mcp-path /mcp/modern/mcp \
-  --setup-probe "$PWD/scripts/release-setup" \
-  --gap "$EVIDENCE/gap.json" \
-  --partial "$EVIDENCE/interrupted-runs.json" \
-  --live "$EVIDENCE/playground.json"
-```
-
-Keep the original sanitized observations, version pins, exit status and
-`report.json`. Release requires A1–A5 at that same SHA and exit zero.
+Retain the original observations in the reviewer's private evidence directory.
+Accept the release when the official command exits zero and its `report.json`
+records A1–A5 passing for the submitted candidate and approved verifier SHAs.
 Keep the autonomous and attended packets for the separate quality review.
+
+To replay saved captures during development, follow the [local grader instructions](../graders/rfc0002/README.md).
