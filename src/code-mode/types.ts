@@ -13,6 +13,8 @@ export interface CodeModeResult {
   logs: string[];
   /** Error message if execution failed */
   error?: string;
+  code?: string;
+  retryable?: boolean;
   /** True if the result was truncated due to size limits */
   truncated?: boolean;
   /** Wall-clock execution time in milliseconds */

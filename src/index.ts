@@ -30,6 +30,8 @@ import { createBackendRegistry } from "./celld/backend-registry.js";
 import { createRoutedHubHandler } from "./celld/routed-handler.js";
 import { createHubReadModel } from "./celld/read-model.js";
 import { createEventStreamSurface } from "./http/event-stream.js";
+import { createModernMcp } from "./http/modern-mcp.js";
+import type { EventBackend } from "./http/impact-events.js";
 import { DASHBOARD_HTML } from "./http/dashboard.js";
 import { thoughtEmitter } from "./events/thought-emitter.js";
 
@@ -199,12 +201,14 @@ async function startHttpServer() {
   }
   let sharedHubHandler = filesystemHubHandler;
   let hubReadModel = createHubReadModel({ hubStorage });
+  let eventBackend: EventBackend | undefined;
   if (celldEndpoints.length > 0) {
     const celldTransport = createCelldClient({
       endpoints: celldEndpoints,
       timeoutMs: parseInt(process.env.HUB_CELLD_REQUEST_TIMEOUT_MS || "10000", 10),
     });
     const backendRegistry = createBackendRegistry(dataDir);
+    eventBackend = { registry: backendRegistry, transport: celldTransport };
     sharedHubHandler = createRoutedHubHandler({
       inner: filesystemHubHandler,
       transport: celldTransport,
@@ -218,6 +222,21 @@ async function startHttpServer() {
     });
     console.error(`[celld] Workspace routing enabled via ${celldEndpoints.join(", ")}`);
   }
+
+  const toolArgs = () => ({
+    storage: factory.getStorage(),
+    hubStorage,
+    hubThoughtStore: localHubThoughtStore,
+    hubHandler: sharedHubHandler,
+    dataDir,
+    workspaceId: LOCAL_WORKSPACE_ID,
+    onHubEvent: broadcastHubEvent,
+    config: { disableThoughtLogging: (process.env.DISABLE_THOUGHT_LOGGING || "").toLowerCase() === "true" },
+  });
+  const modern = createModernMcp(toolArgs, eventBackend);
+  // fast-agent 0.10.80 appends /mcp to an HTTP base URL without a query.
+  // Both spellings reach the same modern endpoint and shared Hub.
+  app.all(["/mcp/modern", "/mcp/modern/mcp"], modern.handle);
 
   app.all("/mcp", async (req: Request, res: Response) => {
     const mcpSessionId = req.headers["mcp-session-id"] as string | undefined;
@@ -237,20 +256,7 @@ async function startHttpServer() {
 
       const sessionId = mcpSessionId || crypto.randomUUID();
 
-      const server = await createMcpServer({
-        sessionId,
-        storage: factory.getStorage(),
-        hubStorage,
-        hubThoughtStore: localHubThoughtStore,
-        hubHandler: sharedHubHandler,
-        dataDir,
-        workspaceId: LOCAL_WORKSPACE_ID,
-        onHubEvent: broadcastHubEvent,
-        config: {
-          disableThoughtLogging:
-            (process.env.DISABLE_THOUGHT_LOGGING || "").toLowerCase() === "true",
-        },
-      });
+      const server = await createMcpServer({ sessionId, ...toolArgs() });
 
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => sessionId,
@@ -299,7 +305,7 @@ async function startHttpServer() {
       workspaceId: LOCAL_WORKSPACE_ID,
       dataDir,
       tools: ["thoughtbox_search", "thoughtbox_execute"],
-      endpoints: ["/mcp", "/hub/api", "/events", "/dashboard", "/health", "/info"],
+      endpoints: ["/mcp", "/mcp/modern", "/hub/api", "/events", "/dashboard", "/health", "/info"],
     })
   );
 
@@ -316,11 +322,12 @@ async function startHttpServer() {
   createHubApiSurface(sharedHubHandler, hubReadModel).mount(app);
   eventStream.mount(app);
 
-  const httpServer = app.listen(port, () => {
+  const httpServer = app.listen(port, host, () => {
     console.log(`Claude Teams Hub MCP Server listening on port ${port}`);
   });
 
   const shutdown = async () => {
+    await modern.close();
     for (const entry of sessions.values()) {
       try {
         entry.transport.close();

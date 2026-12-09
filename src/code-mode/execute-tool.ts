@@ -59,11 +59,17 @@ export interface ExecuteToolDeps {
    * returns a clear error instead of crashing.
    */
   hubDispatcher?: HubDispatcher;
+  /** Optional recorder for evaluated Hub calls, including dynamically constructed arguments. */
+  onHubDispatch?: (method: string, args: Record<string, unknown>, result: unknown) => void;
 }
 
 export const EXECUTE_TOOL = {
   name: "thoughtbox_execute",
-  description: `Run JavaScript using the \`tb\` SDK to chain Thoughtbox operations in a single call.
+  description: `Run JavaScript using the \`tb\` SDK. General queries can chain Thoughtbox operations in one call.
+
+For a celld impact handoff, each Hub operation occupies a separate tool call. Include your durable \`agentId\` and \`workspaceId\` on each read and write. Your first tool call should return only the full result of \`tb.hub.listImpacts({workspaceId, agentId, targetAgentId: agentId})\`. Read the indicated impact's matching reasons and \`changeId\` from that response. In your next tool call return the full result of \`tb.hub.readWorkspaceEvents({workspaceId, agentId})\`. Locate the \`work_change_recorded\` row whose \`data.change.changeId\` matches the reference you just received. Page forward if needed. Inspect that response before preparing any mutation.
+
+Each mutation needs a distinct \`command: {id: "..."}\`. Retry the same action with its original ID and arguments. After acknowledging a blocking impact, finish its target using \`updateProblem\` with \`status: "resolved"\`, a written \`resolution\`, the current \`intentGeneration\` and the draft's top-level \`output\` fields revised from the committed change. Read the stored result through \`listProblems\`.
 
 **Your code must evaluate to a function.** The string you send is evaluated as a single expression and the result is called with no arguments, so submit \`async () => { ... }\` (normal JavaScript inside) and not bare top-level statements. Minimal working example: \`async () => { const s = await tb.session.list(); return s; }\`.
 
@@ -335,8 +341,11 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
 
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
-    hub[method] = async (hubArgs: Record<string, unknown> = {}) =>
-      unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
+    hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
+      const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
+      deps.onHubDispatch?.(method, hubArgs, result);
+      return result;
+    };
   }
 
   return {
@@ -514,10 +523,13 @@ export class ExecuteTool {
         durationMs,
       };
     } catch (err) {
+      const failure = err as { message?: string; code?: unknown; retryable?: unknown } | null;
       output = {
         result: null,
         logs,
-        error: (err as { message?: string }).message ?? String(err),
+        error: failure?.message ?? String(err),
+        ...(typeof failure?.code === "string" ? { code: failure.code } : {}),
+        ...(typeof failure?.retryable === "boolean" ? { retryable: failure.retryable } : {}),
         durationMs: Date.now() - start,
       };
     }
