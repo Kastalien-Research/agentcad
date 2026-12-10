@@ -19,7 +19,9 @@ CELLD_IMAGE="$(scripts/celld-image.sh)" docker compose up -d --build
 curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:1731/health
 ```
 
-The clients and the plugin connect to `http://127.0.0.1:1731/mcp/modern`.
+The MCP connection gives each client the shared workspace tools. The plugin
+delivers wake-ups to the session bound in step 3. Both use
+`http://127.0.0.1:1731/mcp/modern`.
 Open the [dashboard](http://127.0.0.1:1731/dashboard) to watch their work.
 
 ### 2. Start the agent sessions
@@ -31,7 +33,11 @@ The impact plugin uses MCPJam CLI 7.1.0. Put it and a supported Node version
 npm install -g @mcpjam/cli@7.1.0
 ```
 
-**Codex.** Use a build with background plugin hooks and `queue --remote`.
+**Codex.** A desktop session on a stdio-only app-server can use the shared
+Hub tools. For automatic wake-ups, the watcher needs a WebSocket connection
+to the app-server that owns the thread. The commands below open a terminal
+session on that server.
+Use a build with background plugin hooks and `queue --remote`.
 Install the plugin once from the AgentCAD checkout. If the `SessionStart`
 hook is marked for review, open `/hooks` in Codex and trust it.
 
@@ -78,7 +84,8 @@ claude --plugin-dir /absolute/path/to/agentcad/plugins/agentcad-impact \
 3. Write the bindings at the paths printed in step 2. For each file, replace
    the placeholders with the actual IDs and rename the completed file into
    place. The Codex binding identifies the loaded thread on its owning
-   app-server. An app-server client gets this ID as `thread.id` from `thread/start`.
+   app-server. Ask Codex to read `CODEX_THREAD_ID` in its shell, or take
+   `thread.id` from `thread/start` if driving the app-server directly.
 
 **Codex binding**
 
@@ -122,8 +129,9 @@ demonstrates a handoff in each direction. [Payment contract handoff](examples/pa
 
 ## Shared workspace without automatic handoffs
 
-For a filesystem-backed task board, channels, and proposals, run the Hub
-directly from the checkout. Pin `HUB_DATA_DIR` so agents and workspaces persist.
+Use `/mcp` on the running Docker Hub for shared workspace tools. You can also
+run a filesystem-backed task board, channels, and proposals directly from the
+checkout. Pin `HUB_DATA_DIR` so agents and workspaces persist.
 
 ```sh
 pnpm install --frozen-lockfile
