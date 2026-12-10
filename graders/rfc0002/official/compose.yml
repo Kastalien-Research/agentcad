@@ -1,0 +1,126 @@
+services:
+  # Docker drops published ports on an internal-only bridge. Only this
+  # verifier-owned process joins a publishable bridge. Each listener forwards
+  # raw bytes to its fixed service, including direct cell-oracle reads.
+  ingress:
+    image: ${NODE_IMAGE:?}
+    command:
+      - node
+      - -e
+      - |
+        const net = require('node:net');
+        const routes = [
+          [18001, 'filesystem-hub', 1731], [18002, 'team-hub', 1731],
+          [18003, 'celld-a', 8080], [18004, 'celld-b', 8080],
+        ];
+        for (const [port, host, targetPort] of routes) {
+          net.createServer(client => {
+            const target = net.connect(targetPort, host);
+            client.on('error', () => target.destroy());
+            target.on('error', () => client.destroy());
+            client.on('close', () => target.destroy());
+            target.on('close', () => client.destroy());
+            client.pipe(target).pipe(client);
+          }).listen(port, 'public-ingress');
+        }
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    ports:
+      - "127.0.0.1:${FS_PORT:?}:18001"
+      - "127.0.0.1:${HUB_PORT:?}:18002"
+      - "127.0.0.1:${CELL_A_PORT:?}:18003"
+      - "127.0.0.1:${CELL_B_PORT:?}:18004"
+    networks:
+      frontend: {aliases: [public-ingress]}
+      hub: {}
+      filesystem: {}
+  minio:
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: celldcanary
+      MINIO_ROOT_PASSWORD: celldcanary-local-1
+    volumes: [minio-data:/data]
+    networks: [storage]
+  mc-init:
+    image: minio/mc@sha256:a7fe349ef4bd8521fb8497f55c6042871b2ae640607cf99d9bede5e9bdf11727
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["until mc alias set m http://minio:9000 celldcanary celldcanary-local-1; do sleep 0.5; done; mc mb -p m/cells"]
+    depends_on: [minio]
+    networks: [storage]
+  celld-deployer:
+    image: ${DEPLOYER_IMAGE:?}
+    pull_policy: never
+    command: [deploy, --config, /project/workspace.wrangler.jsonc, --bucket, "s3://cells", --endpoint, "http://minio:9000", --region, us-east-1]
+    environment: &aws
+      AWS_ACCESS_KEY_ID: celldcanary
+      AWS_SECRET_ACCESS_KEY: celldcanary-local-1
+    depends_on:
+      mc-init: {condition: service_completed_successfully}
+    networks: [storage]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+  celld-a: &cell
+    image: ${CELLD_IMAGE:?}
+    command: [--bucket, "s3://cells", --endpoint, "http://minio:9000", --region, us-east-1, --listen, "0.0.0.0:8080", --advertise, "celld-a:8080"]
+    environment:
+      <<: *aws
+      CELLD_TTL_MS: "5000"
+      CELLD_WATCH: /var/lib/celld
+    volumes: [celld-a-state:/var/lib/celld]
+    depends_on:
+      celld-deployer: {condition: service_completed_successfully}
+    networks: [storage, hub]
+  celld-b:
+    <<: *cell
+    command: [--bucket, "s3://cells", --endpoint, "http://minio:9000", --region, us-east-1, --listen, "0.0.0.0:8080", --advertise, "celld-b:8080"]
+    volumes: [celld-b-state:/var/lib/celld]
+  team-hub: &candidate
+    image: ${CANDIDATE_IMAGE:?}
+    pull_policy: never
+    command: [node, dist/index.js]
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 2g
+    tmpfs: [/tmp]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "1731"
+      THOUGHTBOX_STORAGE: fs
+      HUB_DATA_DIR: /data
+      HUB_CELLD_ENDPOINTS: "http://celld-a:8080,http://celld-b:8080"
+      HUB_CELLD_REQUEST_TIMEOUT_MS: "10000"
+      HUB_CELLD_REQUIRED: "true"
+    volumes: [hub-data:/data]
+    depends_on:
+      celld-deployer: {condition: service_completed_successfully}
+    networks: [hub]
+  filesystem-hub:
+    <<: *candidate
+    environment:
+      HOST: 0.0.0.0
+      PORT: "1731"
+      THOUGHTBOX_STORAGE: fs
+      HUB_DATA_DIR: /data
+      HUB_CELLD_ENDPOINTS: ""
+      HUB_CELLD_REQUIRED: "false"
+    volumes: [filesystem-data:/data]
+    depends_on: []
+    networks: [filesystem]
+networks:
+  frontend: {}
+  storage: {internal: true}
+  hub: {internal: true}
+  filesystem: {internal: true}
+volumes:
+  minio-data: {}
+  celld-a-state: {}
+  celld-b-state: {}
+  hub-data: {}
+  filesystem-data: {}

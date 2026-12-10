@@ -1,6 +1,8 @@
 # RFC 0002 invariant graders
 
-Run the release command from the Hub checkout with the repository's pinned pnpm and installed dependencies. It returns zero only when A1 through A5 pass against the implementation revision. Running it before implementation yields a nonzero result and a report showing the outstanding evidence.
+For acceptance of agent-built changes, use the [reviewer-controlled verifier](official/README.md). It runs the submitted Git revision inside Docker and owns the observations and verdict.
+
+For development, run the local grading command from the Hub checkout with the repository's pinned pnpm and installed dependencies. It returns zero only when A1 through A5 pass against the implementation revision. Running it before implementation yields a nonzero result and a report showing the outstanding evidence.
 
 ```sh
 node graders/rfc0002/grade.mjs \

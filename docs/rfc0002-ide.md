@@ -6,9 +6,18 @@ Set `HUB_MCP_URL` to its modern endpoint. Both `/mcp/modern` and
 
 ## Recover an interrupted fast-agent recipient
 
-Start the [fast-agent writer](rfc0002-playground-checkpoint.md) and save its
-JSON lines in `writer.jsonl`. For a supervised run, give each client its
-own reviewer-provided endpoint. Run the recipient in a second terminal.
+For each gap or interruption run, give the writer and recipient their own
+recorder endpoints. Start the writer in change-only mode and leave it waiting
+for the recipient's empty bootstrap. In this mode the writer commits the change
+and exits. The recipient owns the poll stream throughout the capture.
+
+```sh
+uv run scripts/rfc0002-writer.py --mode change-only --url "$WRITER_URL" | tee "$RUN_DIR/writer.jsonl"
+```
+
+Run setup in a second terminal. For the A3 and A4 captures, follow the
+scenario-specific commands below after setup. For an uninterrupted handoff,
+start the recipient's `run` command.
 
 ```sh
 uv run scripts/rfc0002-recipient.py setup --url "$RECIPIENT_URL" --state "$RUN_DIR/recipient.json" --writer-ready "$RUN_DIR/writer.jsonl"
@@ -140,7 +149,66 @@ then the builder's source, to confirm which component owns the mapping.
 
 Submit the full candidate Git SHA and `scripts/release-setup`. The reviewer
 uses an independently approved verifier and its own Docker and evidence store.
-With `--mcp-path /mcp/modern/mcp --setup-probe scripts/release-setup --observe`,
-record four fresh episodes covering the gap, both interruptions and the stock
-fast-agent to Playground handoff. Release requires A1–A5 at that same SHA and
-exit zero. Keep the autonomous and attended packets for the separate quality review.
+Preflight discovery before opening any evidence episode. Run the pinned native
+writer's connection procedure against the direct modern Hub and a disposable
+writer lane issued by the same recorder configuration.
+
+```sh
+uv run scripts/rfc0002-discover.py --url "$MODERN_MCP_URL"
+uv run scripts/rfc0002-discover.py --url "$PREFLIGHT_WRITER_LANE"
+```
+
+Both should print `discovery-complete`. As a negative control, point the probe
+at the reachable Hub's `/health` URL and require a nonzero exit. The probe
+uses the writer's actual client and performs only discovery. A passing direct
+probe and failing lane probe localize the difference to the recorded route.
+Compare the actual path, protocol headers, JSON-RPC request ID and response
+at each hop. Once both discovery checks pass, run the following positive
+control on a disposable celld-backed reviewer lane. It registers a new
+identity, creates and verifies a celld workspace, and checks that its scoped
+first poll returns a usable cursor and an empty page.
+
+```sh
+uv run scripts/rfc0002-discover.py --bootstrap --url "$PREFLIGHT_WRITER_LANE"
+```
+
+Require `bootstrap-complete` on celld. On a filesystem-only control, the
+same command must fail before announcing `bootstrap-complete`. Keep lane
+URLs and credentials private. Before grading, qualify the reviewer pin
+against both legal bootstrap encodings, an unissued resume cursor and a
+bootstrap that incorrectly returns old events.
+
+From a clean reviewer checkout at the independently approved `VERIFIER_SHA`,
+fetch the submitted `CANDIDATE_SHA` into that checkout's Git object database.
+Use full 40-character commit SHAs. Set `EVIDENCE_ROOT` to an absolute path
+outside the checkout and create it as a private, reviewer-owned directory.
+The setup probe path is relative to the candidate tree.
+[Reviewer setup](../graders/rfc0002/official/README.md)
+
+```sh
+install -d -m 700 "$EVIDENCE_ROOT"
+node graders/rfc0002/official/grade.mjs \
+  --verifier "$VERIFIER_SHA" --candidate "$CANDIDATE_SHA" \
+  --evidence-dir "$EVIDENCE_ROOT" --mcp-path /mcp/modern/mcp \
+  --setup-probe scripts/release-setup --observe
+```
+
+During this run, follow the recorder prompts for four fresh episodes covering
+the gap, both interruptions and the stock fast-agent to Playground handoff.
+Give each episode a new workspace and run ID. Keep fast-agent's original first
+poll, including its omitted cursor.
+[Episode capture instructions](../graders/rfc0002/official/observing.md)
+
+For the outage exercise, retain the first direct response from the restored
+workspace after service health returns. If the owner route is temporarily
+unavailable, record elapsed time and every response until the snapshot and
+complete journal are readable, or until the readiness deadline expires.
+Compare against the pre-outage state and journal. A later successful read is
+diagnostic evidence if the pinned verifier failed its first read.
+
+Retain the original observations in the reviewer's private evidence directory.
+Accept the release when the official command exits zero and its `report.json`
+records A1–A5 passing for the submitted candidate and approved verifier SHAs.
+Keep the autonomous and attended packets for the separate quality review.
+
+To replay saved captures during development, follow the [local grader instructions](../graders/rfc0002/README.md).

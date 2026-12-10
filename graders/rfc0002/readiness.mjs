@@ -56,6 +56,8 @@ async function withRelay(ctx, work) {
   assert.equal(upstream.protocol, 'http:', 'readiness controls require the disposable local Hub');
   const server = createServer(async (incoming, clientResponse) => {
     try {
+      assert.ok(incoming.url.startsWith('/') && !incoming.url.startsWith('//') && !incoming.url.includes('\\'),
+        'setup relay requires a path on the assigned Hub');
       const chunks = [];
       for await (const chunk of incoming) chunks.push(chunk);
       const body = Buffer.concat(chunks);
@@ -63,6 +65,10 @@ async function withRelay(ctx, work) {
       const proxy = request({hostname: upstream.hostname, port: upstream.port, method: incoming.method,
         path: incoming.url, headers}, async response => {
         try {
+          if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
+            response.destroy();
+            throw new Error('setup relay received a redirect from the assigned Hub');
+          }
           const isRpc = incoming.url.split('?')[0] === new URL(ctx.mcpUrl).pathname && incoming.method === 'POST';
           const isToolReply = isRpc && field && JSON.parse(body).method === 'tools/call';
           if (!isToolReply) {

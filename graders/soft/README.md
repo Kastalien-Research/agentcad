@@ -50,6 +50,8 @@ The judge rates each criterion `weak`, `mixed`, `strong`, or `insufficient_evide
 
 ## Review the RFC 0002 build
 
+For a reviewer-controlled build assessment, use the [official evidence and soft-grading procedure](../rfc0002/official/observing.md). It binds an episode to the hard-grader run and loads its rubric from the pinned verifier.
+
 Use the [post-build quality rubric](rubrics/rfc0002-build-quality.json) on an observed design and build episode. Label the candidate revision and scenario. Supply the evidence available for that episode, including enough context to identify who knew what and when.
 
 | Axis | Evidence to collect |
