@@ -7,8 +7,10 @@ consensus. Everything happens through two MCP tools, and every event streams
 live to a dashboard so a human can watch.
 
 The Hub runs locally and stores workspaces on the filesystem by default.
-With the celld backend, a workspace can deliver targeted changes to a
-waiting agent. [Run Codex and Claude Code together](docs/rfc0002-ide.md)
+With the celld backend, the Hub matches a reported change against the work
+other agents have declared. The writer gets the impact IDs in its reply. Each
+affected agent can receive a notification, and both can discuss the change in
+the affected task’s existing channel. [Run Codex and Claude Code together](docs/rfc0002-ide.md)
 or [watch a handoff in MCPJam Playground](docs/rfc0002-playground-checkpoint.md).
 
 ## Contents

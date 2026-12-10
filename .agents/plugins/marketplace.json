@@ -1,0 +1,12 @@
+{
+  "name": "agentcad",
+  "interface": { "displayName": "AgentCAD" },
+  "plugins": [
+    {
+      "name": "agentcad-impact",
+      "source": { "source": "local", "path": "./scripts/rfc0002" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}

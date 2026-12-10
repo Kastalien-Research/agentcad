@@ -7,7 +7,11 @@ import { bindCodex } from "./codex-session.mjs";
 import { connectHub } from "./hub.mjs";
 
 const host = process.argv[2];
-const bindingFile = process.argv[3] ?? process.env.AGENTCAD_CLAUDE_BINDING;
+const sessionHook = host === "codex" && process.argv[3] === "--session-hook";
+const bindingFile = sessionHook
+  ? process.env.AGENTCAD_CODEX_BINDING
+  : process.argv[3] ?? process.env.AGENTCAD_CLAUDE_BINDING;
+if (sessionHook && !bindingFile) process.exit(0);
 const name = "impact_detected";
 let watcher, codex, stopping = false;
 function trace(stage, fields = {}) {
@@ -17,7 +21,7 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
   process.once(signal, () => { stopping = true; watcher?.kill("SIGTERM"); codex?.close(); });
 }
 async function readBinding() {
-  const deadline = Date.now() + 900_000;
+  const deadline = sessionHook ? Infinity : Date.now() + 900_000;
   while (!stopping && Date.now() < deadline) {
     try {
       return JSON.parse(readFileSync(bindingFile, "utf8"));
@@ -31,7 +35,11 @@ async function readBinding() {
 
 try {
   if (!["claude", "codex"].includes(host) || !bindingFile) throw new Error("Usage: node ide-watch.mjs claude|codex <binding.json>");
+  const hookThread = sessionHook ? JSON.parse(readFileSync(0, "utf8")).session_id : undefined;
+  if (sessionHook && !hookThread) throw new Error("Codex SessionStart did not supply a session_id");
   const binding = await readBinding();
+  // Several threads can share an app-server environment. Only the bound thread watches.
+  if (sessionHook && hookThread !== binding.threadId) process.exit(0);
   const { url, workspaceId, agentId } = binding;
   if (![workspaceId, agentId, url].every(value => typeof value === "string" && value.trim())) throw new Error("Invalid recipient binding");
   const [major, minor, patch] = process.versions.node.split(".").map(Number);

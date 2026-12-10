@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/ide-watch.mjs\" codex --session-hook",
+            "async": true,
+            "timeout": 2147483647
+          }
+        ]
+      }
+    ]
+  }
+}
