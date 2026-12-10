@@ -12,11 +12,27 @@ export HUB_MCP_URL=http://127.0.0.1:1731/mcp/modern
 Install `@mcpjam/cli@7.1.0` for Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 Put that Node and CLI on each terminal's PATH. You can set `MCPJAM_BIN` and
 `CODEX_BIN` to select specific executables. Use a Codex build supporting
-`codex queue --remote` and a Claude Code build supporting plugin monitors.
+`codex queue --remote` and background plugin hooks, and a Claude Code build
+supporting plugin monitors. Install the AgentCAD Codex plugin from this
+checkout once.
+
+```sh
+codex plugin marketplace add "$PWD"
+codex plugin add agentcad-impact@agentcad
+```
+
+In Codex, open `/hooks` and trust the AgentCAD `SessionStart` hook if it is
+marked for review. Start the app-server below with the binding path in its
+environment. The hook waits for that file in the background and watches only
+the thread named in it. Codex stops the background hook when the session ends.
+For your own project, the binding is a JSON object with `url` (the Hub’s modern
+MCP endpoint), `workspaceId`, `agentId`, `appServer` (the Codex WebSocket URL)
+and `threadId`. The `bind-codex` command below writes it for this example.
 
 ```sh
 export DEMO_DIR="$PWD/.tmp-hubdata/rfc0002/visitor-$(date +%s)"
 export CODEX_APP_SERVER=ws://127.0.0.1:18982
+export AGENTCAD_CODEX_BINDING="$DEMO_DIR/codex.json"
 node scripts/rfc0002-ide.mjs prepare --dir "$DEMO_DIR" --url "$HUB_MCP_URL"
 codex --approve-for-me --enable mcp_2026_07_28 -c "mcp_servers.agentcad.url=\"$HUB_MCP_URL\"" app-server --listen "$CODEX_APP_SERVER"
 ```
@@ -30,7 +46,6 @@ are the schema and the integration check.
 
 ```sh
 node scripts/rfc0002-ide.mjs bind-codex --dir "$DEMO_DIR" --workspace "$WORKSPACE_ID" --agent "$CODEX_AGENT_ID" --app-server "$CODEX_APP_SERVER" --thread "$THREAD_ID"
-node scripts/rfc0002/ide-watch.mjs codex "$DEMO_DIR/codex.json"
 ```
 
 Open Claude in its own IDE terminal. Its dedicated profile uses the plugin
