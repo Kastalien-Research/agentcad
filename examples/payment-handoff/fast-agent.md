@@ -3,7 +3,7 @@
 This example uses the fast-agent MCP client for both roles. The recipient saves
 its cursor and unfinished work so it can continue after a restart. Start the Hub
 with celld and run the commands from the AgentCAD checkout using `uv` and Python
-3.13 or newer. [Docker quick start](../../README.md#1-run-the-hub)
+3.13 or newer. [Docker quick start](../../README.md#run-the-hub-separately)
 
 ```sh
 export HUB_MCP_URL=http://127.0.0.1:1731/mcp/modern

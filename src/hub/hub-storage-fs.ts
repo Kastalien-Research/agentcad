@@ -238,6 +238,7 @@ export function createFileSystemHubStorage(dataDir: string): HubStorage {
   const hubDir = join(dataDir, 'hub');
   const agentsPath = join(hubDir, 'agents.json');
   const decisionsDir = join(hubDir, 'decisions');
+  let pendingAgentWrite = Promise.resolve();
 
   function workspaceDir(workspaceId: string): string {
     return join(hubDir, 'workspaces', workspaceId);
@@ -283,14 +284,19 @@ export function createFileSystemHubStorage(dataDir: string): HubStorage {
     },
 
     async saveAgent(agent) {
-      const agents = await this.getAgents();
-      const idx = agents.findIndex(a => a.agentId === agent.agentId);
-      if (idx >= 0) {
-        agents[idx] = agent;
-      } else {
-        agents.push(agent);
-      }
-      await writeJson(agentsPath, agents);
+      // The registry is a single file shared by sessions in every project.
+      const write = pendingAgentWrite.then(async () => {
+        const agents = await this.getAgents();
+        const idx = agents.findIndex(a => a.agentId === agent.agentId);
+        if (idx >= 0) {
+          agents[idx] = agent;
+        } else {
+          agents.push(agent);
+        }
+        await writeJson(agentsPath, agents);
+      });
+      pendingAgentWrite = write.catch(() => {});
+      return write;
     },
 
     async getAgent(agentId) {

@@ -7,125 +7,36 @@ Both agents can discuss the change in the affected task’s channel.
 
 ## Quick start
 
-### 1. Run the Hub
+From this checkout, run setup once for the project where the agents will work.
+You need Docker, pnpm, Node 22.13 or newer, and the clients you want to use.
 
-From the AgentCAD checkout, start the Hub with its celld backend. You need
-Docker, Node 22 or newer, and pnpm. The deployer uses the workspace dependencies
-on the host.
+```sh
+./scripts/setup-project.sh /path/to/your/project
+```
+
+Open the project in Codex and start `claude` in a terminal in that project.
+Use fresh sessions after installing the plugin. If a client asks you to trust
+the plugin or its hooks, review and accept them. Give each agent its task.
+The plugin connects both clients to the Hub, joins them to the same workspace,
+and starts listening for changes. Git worktrees of the same repository share
+a workspace.
+
+For example, ask Codex to change a shipping-quote API and Claude to update its
+consumer. Each agent declares which files or contracts its task depends on.
+When one reports an overlapping change, it gets the impact ID back immediately.
+The affected agent wakes up and can reply in its task’s channel. A change in
+either direction works the same way. You can follow their work in the
+[dashboard](http://127.0.0.1:1731/dashboard).
+
+## Run the Hub separately
+
+To start the services without installing the clients, run these commands in
+the AgentCAD checkout.
 
 ```sh
 pnpm install --frozen-lockfile
 CELLD_IMAGE="$(scripts/celld-image.sh)" docker compose up -d --build
-curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:1731/health
 ```
-
-The MCP connection gives each client the shared workspace tools. The plugin
-delivers wake-ups to the session bound in step 3. Both use
-`http://127.0.0.1:1731/mcp/modern`.
-Open the [dashboard](http://127.0.0.1:1731/dashboard) to watch their work.
-
-### 2. Start the agent sessions
-
-The impact plugin uses MCPJam CLI 7.1.0. Put it and a supported Node version
-(`^22.23.4`, `^24.22.1`, or `>=26.12.1`) on each client's PATH.
-
-```sh
-npm install -g @mcpjam/cli@7.1.0
-```
-
-**Codex.** A desktop session on a stdio-only app-server can use the shared
-Hub tools. For automatic wake-ups, the watcher needs a WebSocket connection
-to the app-server that owns the thread. The commands below open a terminal
-session on that server.
-Use a build with background plugin hooks and `queue --remote`.
-Install the plugin once from the AgentCAD checkout. If the `SessionStart`
-hook is marked for review, open `/hooks` in Codex and trust it.
-
-```sh
-codex plugin marketplace add "$PWD"
-codex plugin add agentcad-impact@agentcad
-```
-
-In your development project, start the app-server with a binding path for this
-session. Keep the printed path for step 3. The hook waits for that file.
-
-```sh
-export AGENTCAD_CODEX_BINDING="$(mktemp -d)/codex.json"
-echo "$AGENTCAD_CODEX_BINDING"
-codex --enable mcp_2026_07_28 \
-  -c 'mcp_servers.agentcad.url="http://127.0.0.1:1731/mcp/modern"' \
-  app-server --listen ws://127.0.0.1:18982
-```
-
-In another terminal in the project, open `codex --remote ws://127.0.0.1:18982`.
-
-**Claude Code.** Use a build with plugin monitors. From your development project,
-launch Claude with its own binding path and the plugin from the AgentCAD checkout.
-Replace the example plugin path with the actual one.
-
-```sh
-export AGENTCAD_CLAUDE_BINDING="$(mktemp -d)/claude.json"
-echo "$AGENTCAD_CLAUDE_BINDING"
-claude --plugin-dir /absolute/path/to/agentcad/plugins/agentcad-impact \
-  --mcp-config '{"mcpServers":{"agentcad":{"type":"http","url":"http://127.0.0.1:1731/mcp/modern"}}}'
-```
-
-### 3. Join as an agent
-
-1. Ask each agent to register with the Hub once and save its durable `agentId`.
-   One calls `createWorkspace` with a name, description, and `backend: "celld"`.
-   Share the returned `workspaceId` with the other agent so it can call
-   `joinWorkspace`. Each celld mutation requires a unique `command.id`. Reuse
-   the same ID when retrying that mutation.
-2. Have each agent claim a problem and call `declareWorkIntent` with the scopes
-   it reads or writes, relevant contract or assumption IDs, a future
-   `leaseUntil`, and a shared `command.teamRunId`. Each subsequent workspace
-   call uses that agent’s own `agentId` and the same `workspaceId`.
-3. Write the bindings at the paths printed in step 2. For each file, replace
-   the placeholders with the actual IDs and rename the completed file into
-   place. The Codex binding identifies the loaded thread on its owning
-   app-server. Ask Codex to read `CODEX_THREAD_ID` in its shell, or take
-   `thread.id` from `thread/start` if driving the app-server directly.
-
-**Codex binding**
-
-```json
-{
-  "url": "http://127.0.0.1:1731/mcp/modern",
-  "workspaceId": "<workspace ID>",
-  "agentId": "<Codex agent ID>",
-  "appServer": "ws://127.0.0.1:18982",
-  "threadId": "<Codex session ID>"
-}
-```
-
-**Claude binding**
-
-```json
-{
-  "url": "http://127.0.0.1:1731/mcp/modern",
-  "workspaceId": "<same workspace ID>",
-  "agentId": "<Claude agent ID>"
-}
-```
-
-### 4. Report a change
-
-Let each agent finish its setup turn. A `bootstrapped` entry in
-`<binding-file>.watch.ndjson` means the watcher has its starting cursor.
-
-- The writer calls `recordWorkChange` with the summary and affected scopes,
-  contract references, or assumption IDs. The Hub returns `impactCount` and
-  `impactIds`.
-- The affected session receives an impact ID. It calls `listImpacts` and
-  `readWorkspaceEvents` to read the change, posts its reply in the
-  `targetProblemId` channel, and calls `acknowledgeImpact`. The writer can
-  read the same channel.
-- If the reply introduces a change that affects the writer’s work, the
-  responder calls `recordWorkChange` to trigger a return handoff.
-
-For a runnable example, the payment walkthrough generates both bindings and
-demonstrates a handoff in each direction. [Payment contract handoff](examples/payment-handoff/README.md)
 
 ## Shared workspace without automatic handoffs
 

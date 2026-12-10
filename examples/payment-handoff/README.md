@@ -5,8 +5,17 @@ owns the API adapter that consumes the identifier. Changing the identifier from
 an integer to a UUIDv7 string wakes Claude. When Claude records its revised
 error response, that change wakes the original Codex thread.
 
-Start the Hub with celld, put Node and MCPJam on the client PATH, and install the
-Codex impact plugin. [Quick start](../../README.md#quick-start)
+This walkthrough uses explicit session bindings so you can inspect the watcher
+traces. Start the Hub with celld and use MCPJam CLI 7.1.0 with Node
+`^22.23.4`, `^24.22.1`, or `>=26.12.1`. Install the Codex impact plugin from
+the AgentCAD checkout and trust its startup hooks in Codex if prompted.
+[Run the Hub](../../README.md#run-the-hub-separately)
+
+```sh
+npm install -g @mcpjam/cli@7.1.0
+codex plugin marketplace add "$PWD"
+codex plugin add agentcad-impact@agentcad
+```
 
 ## Prepare the example
 

@@ -28,12 +28,19 @@ These variables configure the server.
 | `HUB_CELLD_REQUIRED` | unset | Set to `true` to require configured celld endpoints at startup. |
 | `HUB_CELLD_REQUEST_TIMEOUT_MS` | `10000` | Per-request timeout to celld. |
 
-The impact plugin uses `MCPJAM_BIN` and `CODEX_BIN` when set, otherwise it
-looks for `mcpjam` and `codex` on PATH. It writes a trace beside its binding as
-`<binding-file>.watch.ndjson`. Use the trace to see a stopped watcher or failed
-delivery. To catch up on earlier impacts, call `listImpacts` with `workspaceId`,
-your `agentId`, your `targetAgentId`, and `status: "pending"`.
-[Plugin setup](../../README.md#2-start-the-agent-sessions)
+Project setup stores the workspace, each native session’s Hub agent ID, and its
+last impact cursor in `$XDG_STATE_HOME/agentcad` (default
+`~/.local/state/agentcad`). Startup hooks reuse these when a session resumes.
+The plugin polls `/mcp/modern` for impacts targeting that agent. Claude receives
+them through its monitor and Codex through its local thread queue. Both clients
+use `/mcp` for calls to the Hub. To inspect pending work, call `listImpacts`
+with the workspace ID, your agent ID as `targetAgentId`, and `status: "pending"`.
+[Project setup](../../README.md#quick-start)
+
+The payment walkthrough supplies explicit binding files. In that mode,
+`MCPJAM_BIN` and `CODEX_BIN` override the executable paths and the watcher
+writes a trace beside its binding in `<binding-file>.watch.ndjson`.
+[Payment walkthrough](../../examples/payment-handoff/README.md)
 
 ## Storage
 

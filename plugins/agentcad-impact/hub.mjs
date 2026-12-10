@@ -33,10 +33,18 @@ export function connectHub(url) {
       } } }),
       signal: AbortSignal.timeout(30_000),
     });
-    if (!response.ok) throw new Error(`${method} returned HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(`${method} returned HTTP ${response.status}`);
+      error.retryable = response.status === 429 || response.status >= 500;
+      throw error;
+    }
     const message = await response.json();
     if (message.id !== id || message.jsonrpc !== "2.0") throw new Error(`Unexpected ${method} response`);
-    if (message.error) throw new Error(`${method}: ${message.error.message}`);
+    if (message.error) {
+      const error = new Error(`${method}: ${message.error.message}`);
+      error.retryable = message.error.data?.retryable === true;
+      throw error;
+    }
     if (message.result?.resultType !== "complete") throw new Error(`Incomplete ${method} response`);
     return message.result;
   }

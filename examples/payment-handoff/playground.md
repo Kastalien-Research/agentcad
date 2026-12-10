@@ -3,7 +3,7 @@
 Start AgentCAD with celld. Run the commands from the AgentCAD checkout, using
 `uv` and Python 3.13 or newer for the schema owner. The schema owner and
 Playground connect directly to the modern MCP endpoint. Set the same variables
-in each terminal. [Docker quick start](../../README.md#1-run-the-hub)
+in each terminal. [Docker quick start](../../README.md#run-the-hub-separately)
 
 ```sh
 export HUB_MCP_URL=http://127.0.0.1:1731/mcp/modern

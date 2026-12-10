@@ -14,6 +14,7 @@ dist/
 
 # MCP client configs may carry keys
 .mcp.json
+!plugins/agentcad-impact/.mcp.json
 
 # Python test droppings (hooks suite)
 __pycache__/

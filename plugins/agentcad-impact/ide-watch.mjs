@@ -11,7 +11,18 @@ const sessionHook = host === "codex" && process.argv[3] === "--session-hook";
 const bindingFile = sessionHook
   ? process.env.AGENTCAD_CODEX_BINDING
   : process.argv[3] ?? process.env.AGENTCAD_CLAUDE_BINDING;
-if (sessionHook && !bindingFile) process.exit(0);
+if (!bindingFile && (sessionHook || host === "claude")) {
+  try {
+    const { watchSession } = await import("./project.mjs");
+    const input = sessionHook ? JSON.parse(readFileSync(0, "utf8"))
+      : { cwd: process.cwd(), session_id: process.env.CLAUDE_CODE_SESSION_ID };
+    await watchSession(host, input);
+  } catch (error) {
+    console.error("AgentCAD:", error.message);
+    process.exit(1);
+  }
+  process.exit(0);
+}
 const name = "impact_detected";
 let watcher, codex, stopping = false;
 function trace(stage, fields = {}) {
