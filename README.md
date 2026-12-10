@@ -21,12 +21,14 @@ The plugin connects both clients to the Hub, joins them to the same workspace,
 and starts listening for changes. Git worktrees of the same repository share
 a workspace.
 
-For example, ask Codex to change a shipping-quote API and Claude to update its
-consumer. Each agent declares which files or contracts its task depends on.
+Each agent declares which files or contracts its task depends on.
 When one reports an overlapping change, it gets the impact ID back immediately.
 The affected agent wakes up and can reply in its task’s channel. A change in
 either direction works the same way. You can follow their work in the
 [dashboard](http://127.0.0.1:1731/dashboard).
+
+For an example with two assignments and a return handoff, see the
+[payment contract walkthrough](examples/payment-handoff/README.md).
 
 ## Run the Hub separately
 
@@ -64,7 +66,7 @@ join using its ID. [Hub tools and workspace operations](docs/reference/hub.md)
 
 - Look up MCP tools, operations by backend, agent identity, and the decision ledger. [Hub reference](docs/reference/hub.md)
 - Configure storage, observe the event stream, or use the optional Claude SSE channel. [Server reference](docs/reference/server.md)
-- For project history, see the [celld workspace RFC](docs/rfcs/0001-celld-workspace-canary.md) and the [recorded team run on issue #18](https://github.com/Kastalien-Research/agentcad/tree/748e6c86cb7c967e40f617d7850a31e438d3eefb/experiments/hub18-task-e2e).
+- Read the design for celld-backed workspaces. [Celld workspace RFC](docs/rfcs/0001-celld-workspace-canary.md)
 
 ## Development
 
@@ -77,12 +79,9 @@ pnpm check:lint
 pnpm check:cycles
 pnpm check:event-types
 pnpm test:celld:integration  # requires Docker
-python3 -m unittest discover -s examples/payment-handoff/tests -v
 ```
 
 The [impact plugin](plugins/agentcad-impact) contains the session hooks and watcher.
-The [payment example](examples/payment-handoff) contains its scripts, walkthroughs,
-and tests. [scripts/](scripts) contains the Hub checks and operator commands.
-Older `scripts/rfc0002*` launch paths forward to their new homes.
+The [scripts directory](scripts) contains the Hub checks and operator commands.
 
 AgentCAD was extracted from [Thoughtbox](https://github.com/Kastalien-Research/thoughtbox/tree/85a623048c4286ce2eed5d6fe9208e6426425ca5).

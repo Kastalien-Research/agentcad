@@ -1,18 +1,9 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 const version = "2026-07-28";
 const extension = "io.modelcontextprotocol/events";
 
-export async function readJournal(hub, scope) {
-  const rows = [];
-  for (;;) {
-    const page = await hub("readWorkspaceEvents", { ...scope, after: rows.length, limit: 12 });
-    if (!Array.isArray(page.events) || page.count !== page.events.length) throw new Error("Invalid workspace journal page");
-    for (const row of page.events) {
-      if (row.workspaceId !== scope.workspaceId || row.sequence !== rows.length + 1) throw new Error("Incomplete workspace journal");
-      rows.push(row);
-    }
-    if (page.events.length < 12) return rows;
-  }
-}
+const impactEvent = "impact_detected";
 
 // Modern requests carry their own client identity and protocol negotiation.
 export function connectHub(url) {
@@ -28,7 +19,7 @@ export function connectHub(url) {
       },
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params: { ...params, _meta: {
         "io.modelcontextprotocol/protocolVersion": version,
-        "io.modelcontextprotocol/clientInfo": { name: "agentcad-demo", version: "1" },
+        "io.modelcontextprotocol/clientInfo": { name: "agentcad-impact", version: "0.2.1" },
         "io.modelcontextprotocol/clientCapabilities": { extensions: { [extension]: {} } },
       } } }),
       signal: AbortSignal.timeout(30_000),
@@ -49,37 +40,41 @@ export function connectHub(url) {
     return message.result;
   }
 
-  async function list(method, key) {
-    const all = [], cursors = new Set();
-    let cursor;
-    do {
-      const result = await rpc(method, cursor ? { cursor } : {});
-      if (!Array.isArray(result[key])) throw new Error(`Invalid ${method} result`);
-      all.push(...result[key]);
-      cursor = result.nextCursor;
-      if (cursor != null && (typeof cursor !== "string" || !cursor || cursors.has(cursor))) {
-        throw new Error(`Invalid ${method} cursor`);
-      }
-      cursors.add(cursor);
-    } while (cursor);
-    return all;
+  async function initialImpactCursor(scope) {
+    const first = await rpc("events/poll", { name: impactEvent, arguments: scope, cursor: null });
+    if (!first.cursor || first.truncated || first.hasMore || first.events?.length !== 0) {
+      throw new Error("Invalid initial impact cursor.");
+    }
+    return first.cursor;
   }
 
-  async function discover() {
-    const info = await rpc("server/discover");
-    if (!info.supportedVersions?.includes(version) || !info.capabilities?.extensions?.[extension]) {
-      throw new Error("server/discover is missing the modern Events capability");
+  async function* impactPages(scope, cursor) {
+    for (;;) {
+      let page;
+      try {
+        page = await rpc("events/poll", { name: impactEvent, arguments: scope, cursor, maxEvents: 1 });
+      } catch (error) {
+        if (!error.retryable && error.name !== "TimeoutError" && !(error instanceof TypeError && error.cause)) throw error;
+        await delay(2000);
+        continue;
+      }
+
+      if (!Array.isArray(page.events) || !page.cursor || page.truncated || (page.events.length && page.cursor === cursor)) {
+        throw new Error("Invalid impact event page. The saved cursor was retained.");
+      }
+      if (page.cursor !== cursor) {
+        const impactIds = page.events.map(occurrence => {
+          const id = occurrence.data?.impactId;
+          if (occurrence.name !== impactEvent || !occurrence.eventId || typeof id !== "string" || !id.trim()) {
+            throw new Error("Invalid impact occurrence.");
+          }
+          return id;
+        });
+        yield { previousCursor: cursor, cursor: page.cursor, impactIds };
+        cursor = page.cursor;
+      }
+      if (!page.hasMore) await delay(Math.min(30_000, Math.max(250, page.nextPollMs || 1000)));
     }
-    const tools = await list("tools/list", "tools");
-    for (const name of ["thoughtbox_search", "thoughtbox_execute"]) {
-      if (!tools.some(tool => tool.name === name)) throw new Error(`Missing Hub tool ${name}`);
-    }
-    const event = (await list("events/list", "events")).find(spec => spec.name === "impact_detected");
-    if (event?.delivery?.length !== 1 || event.delivery[0] !== "poll" ||
-        !["workspaceId", "agentId"].every(key => event.inputSchema?.required?.includes(key))) {
-      throw new Error("Missing scoped impact_detected poll capability");
-    }
-    return version;
   }
 
   async function hub(method, args) {
@@ -95,5 +90,5 @@ export function connectHub(url) {
     return value.result;
   }
 
-  return { discover, hub, rpc };
+  return { hub, rpc, initialImpactCursor, impactPages };
 }

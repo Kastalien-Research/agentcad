@@ -12,7 +12,6 @@ import { connectHub } from "./hub.mjs";
 const exec = promisify(execFile);
 const require = createRequire(import.meta.url);
 const defaultHub = "http://127.0.0.1:1731/mcp/modern";
-const event = "impact_detected";
 
 function openDatabase(file) {
   const { DatabaseSync } = require("node:sqlite");
@@ -91,7 +90,7 @@ const session = (db, host, id) => db.prepare("SELECT agent_id, cursor FROM sessi
 
 async function joinSession(db, host, id) {
   const project = db.prepare("SELECT * FROM project WHERE id = 1").get();
-  const { hub, rpc } = connectHub(project.url);
+  const { hub, initialImpactCursor } = connectHub(project.url);
   const command = key => ({ id: project.run_id + "-" + key, teamRunId: project.run_id });
 
   // Save the registering actor and creator before any workspace mutation.
@@ -122,9 +121,8 @@ async function joinSession(db, host, id) {
       const scope = { agentId, workspaceId };
       if (agentId !== creatorId) await hub("joinWorkspace", { ...scope, command: command("join-" + agentId) });
       // Establish the recipient's cursor before giving the model its assignment context.
-      const first = await rpc("events/poll", { name: event, arguments: scope, cursor: null });
-      if (!first.cursor || first.truncated || first.hasMore || first.events?.length !== 0) throw new Error("Invalid initial impact cursor.");
-      db.prepare("UPDATE sessions SET cursor = ? WHERE host = ? AND session_id = ?").run(first.cursor, host, id);
+      const cursor = await initialImpactCursor(scope);
+      db.prepare("UPDATE sessions SET cursor = ? WHERE host = ? AND session_id = ?").run(cursor, host, id);
     }
     return { workspaceId, agentId, teamRunId: project.run_id };
   });
@@ -146,6 +144,19 @@ function explicitBinding(host) {
   return host === "codex" ? process.env.AGENTCAD_CODEX_BINDING : process.env.AGENTCAD_CLAUDE_BINDING;
 }
 
+export async function notifySession(target, impactIds) {
+  for (const impactId of impactIds) {
+    const notice = JSON.stringify({ impactId });
+    if (target.host === "claude") {
+      await new Promise((resolve, reject) => process.stdout.write(notice + "\n", error => error ? reject(error) : resolve()));
+    } else {
+      const remote = target.appServer ? ["--remote", target.appServer] : [];
+      await exec(process.env.CODEX_BIN || target.codexBin || "codex",
+        ["queue", ...remote, "--thread", target.threadId, "--message", notice], { timeout: 30_000 });
+    }
+  }
+}
+
 export async function watchSession(host, input) {
   if (input.agent_id || input.agent_type) return;
   const db = openProject(input.cwd);
@@ -154,7 +165,7 @@ export async function watchSession(host, input) {
     const id = input.session_id;
     if (!id) throw new Error("The host did not provide its session ID to the impact watcher.");
     const project = db.prepare("SELECT url, codex_bin FROM project WHERE id = 1").get();
-    const { rpc } = connectHub(project.url);
+    const { impactPages } = connectHub(project.url);
     const deadline = Date.now() + 120_000;
     let actor;
     while (!(actor = session(db, host, id))?.cursor) {
@@ -163,36 +174,14 @@ export async function watchSession(host, input) {
     }
     const { workspace_id: workspaceId } = db.prepare("SELECT workspace_id FROM project WHERE id = 1").get();
     const scope = { workspaceId, agentId: actor.agent_id };
-    for (;;) {
-      const cursor = session(db, host, id).cursor;
-      let page;
-      try { page = await rpc("events/poll", { name: event, arguments: scope, cursor, maxEvents: 1 }); }
-      catch (error) {
-        if (!error.retryable && error.name !== "TimeoutError" && !(error instanceof TypeError && error.cause)) throw error;
-        await delay(2000);
-        continue;
-      }
-      if (!Array.isArray(page.events) || !page.cursor || page.truncated || (page.events.length && page.cursor === cursor)) {
-        throw new Error("Invalid impact event page. The saved cursor was retained.");
-      }
-      if (page.cursor !== cursor) await transaction(db, async () => {
+    const target = { host, threadId: id, codexBin: project.codex_bin };
+    for await (const page of impactPages(scope, actor.cursor)) {
+      await transaction(db, async () => {
         // A resumed host can briefly have two watchers. Only one consumes this page.
-        if (session(db, host, id).cursor !== cursor) return;
-        for (const occurrence of page.events) {
-          const impactId = occurrence.data?.impactId;
-          if (occurrence.name !== event || !occurrence.eventId || typeof impactId !== "string" || !impactId.trim()) {
-            throw new Error("Invalid impact occurrence.");
-          }
-          const notice = JSON.stringify({ impactId });
-          if (host === "claude") {
-            await new Promise((resolve, reject) => process.stdout.write(notice + "\n", error => error ? reject(error) : resolve()));
-          } else {
-            await exec(process.env.CODEX_BIN || project.codex_bin, ["queue", "--thread", id, "--message", notice], { timeout: 30_000 });
-          }
-        }
+        if (session(db, host, id).cursor !== page.previousCursor) return;
+        await notifySession(target, page.impactIds);
         db.prepare("UPDATE sessions SET cursor = ? WHERE host = ? AND session_id = ?").run(page.cursor, host, id);
       });
-      if (!page.hasMore) await delay(Math.min(30_000, Math.max(250, page.nextPollMs || 1000)));
     }
   } finally { db.close(); }
 }

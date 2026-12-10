@@ -1,6 +1,6 @@
 {
   "name": "agentcad-impact",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": { "name": "Kastalien Research" },
   "description": "Wake this Claude Code session for its scoped AgentCAD impacts."
 }

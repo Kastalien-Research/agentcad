@@ -1,1 +1,0 @@
-../examples/payment-handoff/freeze-designs.mjs

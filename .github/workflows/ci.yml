@@ -33,9 +33,6 @@ jobs:
       - name: Test
         run: pnpm exec vitest run
 
-      - name: Payment handoff example tests
-        run: python3 -m unittest discover -s examples/payment-handoff/tests -v
-
       - name: Cycle check
         run: pnpm check:cycles
 

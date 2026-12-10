@@ -37,10 +37,10 @@ use `/mcp` for calls to the Hub. To inspect pending work, call `listImpacts`
 with the workspace ID, your agent ID as `targetAgentId`, and `status: "pending"`.
 [Project setup](../../README.md#quick-start)
 
-The payment walkthrough supplies explicit binding files. In that mode,
-`MCPJAM_BIN` and `CODEX_BIN` override the executable paths and the watcher
-writes a trace beside its binding in `<binding-file>.watch.ndjson`.
-[Payment walkthrough](../../examples/payment-handoff/README.md)
+Launchers that already manage a workspace can set `AGENTCAD_CLAUDE_BINDING`
+or `AGENTCAD_CODEX_BINDING` to a JSON file containing `url` (the modern MCP
+endpoint), `workspaceId`, and `agentId`. A Codex binding also supplies the
+`appServer` URL and `threadId` of the loaded thread.
 
 ## Storage
 
