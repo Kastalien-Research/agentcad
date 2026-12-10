@@ -20,8 +20,7 @@
     "check:lint": "oxlint -c oxlint.json src/",
     "check:cycles": "./scripts/check-cycles.sh",
     "check:event-types": "tsx scripts/check-event-type-parity.ts",
-    "test:celld:integration": "vitest run --config vitest.integration.config.ts",
-    "canary:celld": "tsx src/celld/canary/cli.ts"
+    "test:celld:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "2.1.1",

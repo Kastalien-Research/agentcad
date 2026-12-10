@@ -1,40 +1,9 @@
 #!/usr/bin/env python3
 """Route every change to hub state through the hub server.
 
-WHY THIS IS A HOOK AND NOT A CONVENTION
-
-`hub-storage-fs.ts` is a single-writer store: its appends are read-modify-write
-on JSON files and are safe only because exactly one server process performs
-them. A hand edit is a second writer. It also skips everything the server does
-on the way in -- id generation, the workspace/problem cross-references, the
-`updatedAt` stamp -- so the cheapest failure is a file that still parses and
-quietly disagrees with the rest of the store.
-
-The blast radius is the whole point of the hub. `20_require_hub_presence.py`
-reads exactly these files to decide whether an agent showed up; an agent that
-can write them can also write itself a claim it never made. A guard whose
-evidence store is agent-writable is decoration.
-
-WHAT IS ALLOWED
-
-Reads. `cat`, `ls`, `jq`, `grep`, `wc` and the dashboard all work untouched --
-only mutation is routed. `cp` and `mv` of a guarded path are refused even when
-they only copy state OUT, because distinguishing a backup from a staged
-overwrite by regex is not something to be confident about, and being wrong
-toward refusal costs one MCP call.
-
-THERE IS NO ESCAPE HATCH, DELIBERATELY
-
-Hooks 20 and 21 gate operations an agent may legitimately need to perform by
-hand, so they carry a recorded `# no-hub:` exit. This gates an artifact whose
-only sanctioned writer is a running server that does strictly more. A hatch here
-would only ever be used to do the thing that corrupts the store -- including, if
-the store is being edited to fake presence, by the exact agent the other two
-hooks are asking about. A trailing `# no-hub:` on the command changes nothing.
-
-This hook does NOT require `HUB_WORKSPACE`: the store is worth protecting
-whenever it could exist, so with `HUB_DATA_DIR` unset it guards the server's own
-default of `~/.team-hub/hub`.
+The filesystem store has a single writer. Hand edits race with the Hub and
+skip its ID, reference and timestamp updates. Send writes through the Hub MCP
+tools. The protected root is $HUB_DATA_DIR/hub or ~/.team-hub/hub by default.
 """
 import json
 import os
@@ -111,15 +80,10 @@ def under(target: pathlib.Path, guarded: pathlib.Path) -> bool:
 def die(what: str, guarded: pathlib.Path) -> None:
     print(
         f"Blocked: {what} {guarded}.\n\n"
-        "Hub state is written by the team-hub server and nothing else. Its files "
-        "are single-writer read-modify-write JSON, and `20_require_hub_presence.py` "
-        "reads them as evidence -- a hand edit either corrupts the store or forges "
-        "that evidence.\n\n"
-        "Change it through the MCP surface instead:\n\n"
+        "The Hub is the single writer for this store. A direct edit can overwrite "
+        "a concurrent update or leave workspace records inconsistent. Use the MCP tools.\n\n"
         "  tb.hub.claimProblem / updateProblem / postMessage / propose / endorse\n\n"
-        "Reads are not blocked: `cat`, `ls`, `jq` and `grep` on these paths all "
-        "work. There is deliberately no override -- removing hub state by hand is "
-        "a human job, done in an editor, outside the agent.",
+        "Direct reads are available. The state protection hook has no override.",
         file=sys.stderr,
     )
     sys.exit(2)

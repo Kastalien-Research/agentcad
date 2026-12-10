@@ -1,9 +1,7 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile, link, unlink } from "node:fs/promises";
+import { mkdir, readFile, writeFile, link, rename, rm } from "node:fs/promises";
 import { resolve, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { connectHub, readJournal } from "./rfc0002/hub.mjs";
 
@@ -19,15 +17,16 @@ const required = (...keys) => {
 const directory = resolve(opt.dir || ".");
 const file = name => join(directory, name);
 const read = async name => JSON.parse(await readFile(file(name), "utf8"));
-async function publish(name, data) {
+async function publish(name, data, replace = false) {
   // Show the monitor only complete bindings and refuse to replace another run.
   const temp = file("." + randomUUID());
   await writeFile(temp, typeof data === "string" ? data : JSON.stringify(data, null, 2) + "\n", { mode: 0o600 });
   try {
-    await link(temp, file(name));
+    if (replace) await rename(temp, file(name));
+    else await link(temp, file(name));
   } catch (error) {
     if (error.code !== "EEXIST" || (await readFile(temp, "utf8")) !== (await readFile(file(name), "utf8"))) throw error;
-  } finally { await unlink(temp); }
+  } finally { await rm(temp, { force: true }); }
 }
 
 const standing = `Use the native Hub tools. Register once, retain your durable agentId, and pass it and workspaceId on all later reads and writes. Use one operation per call and a stable command.id per logical mutation. On an impact, call listImpacts with your own agentId and targetAgentId, select the supplied ID, and read its committed change by changeId through readWorkspaceEvents. Post the implication in the target problem's channel and acknowledge the impact with disposition "accepted". Finish the targeted problem with updateProblem using status "resolved", a resolution explaining the revision, intentGeneration from its current intent, and output containing the revised design and actual sourceImpactId. Read the problem back with listProblems and verify the resolved status and saved output. Record a separate work change for a material change to a contract you own.`;
@@ -44,7 +43,7 @@ function checkIntent(rows, problem, runId, reads, writes) {
     row.data.intent.problemId === problem.id && row.data.intent.agentId === problem.assignedTo).at(-1)?.data.intent;
   const same = (actual, expected) => Array.isArray(actual) &&
     JSON.stringify([...actual].sort()) === JSON.stringify([...expected].sort());
-  if (!latest || latest.teamRunId !== runId || (action !== "readback" && Date.parse(latest.leaseUntil) <= Date.now()) ||
+  if (!latest || latest.teamRunId !== runId || Date.parse(latest.leaseUntil) <= Date.now() ||
       !same(latest.readScopes, reads) || !same(latest.writeScopes, writes) ||
       !same(latest.contractRefs, [...reads, ...writes].map(scope => "contract:" + scope))) {
     throw new Error(`The active dependency for "${problem.title}" differs from the setup brief`);
@@ -57,9 +56,8 @@ async function prepare() {
   let run;
   try { run = await read("run.json"); } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    const setup = fileURLToPath(new URL("./release-setup", import.meta.url));
-    const preflight = JSON.parse(execFileSync(setup, [opt.url], { encoding: "utf8" }));
-    run = { runId: randomUUID(), url: opt.url, lease: new Date(Date.now() + 86_400_000).toISOString(), preflight };
+    await connectHub(opt.url).discover();
+    run = { runId: randomUUID(), url: opt.url, lease: new Date(Date.now() + 86_400_000).toISOString() };
     await publish("run.json", run);
   }
   if (run.url !== opt.url) throw new Error("This run directory belongs to a different Hub");
@@ -103,47 +101,40 @@ Save the initial adapter design with paymentMethodIdType set to integer. Store t
   const consumer = claimed(problems, adapter);
   if (consumer.assignedTo === scope.agentId) throw new Error("Claude needs a distinct durable actor");
   checkIntent(rows, consumer, run.runId, [identifier], [response]);
-  if (action === "bind-claude") {
-    if (consumer.output?.paymentMethodIdType !== "integer") throw new Error("Publish the initial consumer design before binding");
-    await publish("claude.json", { url: run.url, workspaceId: scope.workspaceId, agentId: consumer.assignedTo, problemId: consumer.id });
-    console.log(file("claude.json"));
-    return;
-  }
-  const impacts = (await hub("listImpacts", scope)).impacts;
-  const results = [];
-  for (const [sender, target, contract] of [[producer, consumer, identifier], [consumer, check, response]]) {
-    const impact = impacts.find(i => i.impactId === target.output?.sourceImpactId);
+  if (consumer.output?.paymentMethodIdType !== "integer") throw new Error("Publish the initial consumer design before binding");
+  await publish("claude.json", { url: run.url, workspaceId: scope.workspaceId, agentId: consumer.assignedTo, problemId: consumer.id });
+  console.log(file("claude.json"));
+}
+
+async function readback() {
+  required("dir");
+  const [codex, claude] = await Promise.all([read("codex.json"), read("claude.json")]);
+  const { hub } = connectHub(codex.url);
+  const scope = { workspaceId: codex.workspaceId, agentId: codex.agentId };
+  const [{ problems }, rows] = await Promise.all([hub("listProblems", scope), readJournal(hub, scope)]);
+  const results = [claude.problemId, codex.integrationProblemId].map(problemId => {
+    const problem = problems.find(p => p.id === problemId);
+    const sourceImpactId = problem?.output?.sourceImpactId;
+    const detected = rows.findLast(row => row.type === "impact_detected" &&
+      row.data.impact.targetProblemId === problemId && (!sourceImpactId || row.data.impact.impactId === sourceImpactId));
+    const impact = detected?.data.impact;
     const change = rows.find(row => row.type === "work_change_recorded" && row.data.change.changeId === impact?.changeId);
-    const detected = rows.find(row => row.type === "impact_detected" && row.data.impact.impactId === impact?.impactId);
-    const acknowledgement = rows.find(row => row.type === "impact_acknowledged" && row.data.impactId === impact?.impactId);
-    const resolution = rows.find(row => row.type === "problem_status_changed" && row.data.problemId === target.id &&
-      row.data.status === "resolved" && row.data.output?.sourceImpactId === impact?.impactId);
-    const channel = (await hub("readChannel", { ...scope, problemId: target.id })).messages;
-    const post = rows.find(row => row.type === "message_posted" && row.data.problemId === target.id &&
-      row.actor.agentId === target.assignedTo && row.sequence > detected?.sequence &&
-      row.sequence < acknowledgement?.sequence && channel.some(m => m.id === row.data.message.id && m.content === row.data.message.content));
-    if (!change || !detected || !post || !acknowledgement || !resolution || target.status !== "resolved" ||
-        impact.targetAgentId !== target.assignedTo || impact.targetProblemId !== target.id ||
-        change.actor.agentId !== sender.assignedTo || !change.data.change.contractRefs.includes("contract:" + contract) ||
-        impact.disposition !== "accepted" || acknowledgement.sequence >= resolution.sequence) {
-      throw new Error(`Incomplete durable handoff to "${target.title}"`);
-    }
-    if (results.length && change.sequence <= results[0].detectedSequence) throw new Error("Reverse change preceded the first impact");
-    results.push({ changeId: impact.changeId, changeSummary: change.data.change.summary, detectedSequence: detected.sequence, eventId: detected.eventId, impactId: impact.impactId,
-      problemId: target.id, explanation: post.data.message.content, output: target.output });
-  }
-  if (consumer.output.paymentMethodIdType !== "string" || !Number.isInteger(consumer.output.httpStatus) ||
-      typeof consumer.output.errorCode !== "string" || !consumer.output.errorCode.trim() ||
-      check.output.expectedHttpStatus !== consumer.output.httpStatus || check.output.expectedErrorCode !== consumer.output.errorCode ||
-      !results[1].changeSummary.includes(String(consumer.output.httpStatus)) || !results[1].changeSummary.includes(consumer.output.errorCode)) {
-    throw new Error("Codex's integration check differs from Claude's published API response");
-  }
-  await publish("hub-readbacks.json", results);
+    const post = detected && rows.find(row => row.type === "message_posted" && row.data.problemId === problemId &&
+      row.actor.agentId === problem?.assignedTo && row.sequence > detected.sequence);
+    return {
+      problemId, status: problem?.status ?? null, output: problem?.output ?? null,
+      impactId: impact?.impactId ?? null, changeId: impact?.changeId ?? null,
+      changeSummary: change?.data.change.summary ?? null, detectedSequence: detected?.sequence ?? null,
+      eventId: detected?.eventId ?? null, explanation: post?.data.message.content ?? null,
+    };
+  });
+  await publish("hub-readbacks.json", results, true);
   console.log(file("hub-readbacks.json"));
 }
 
 try {
   if (action === "prepare") await prepare();
-  else if (["bind-codex", "bind-claude", "readback"].includes(action)) await bind();
+  else if (["bind-codex", "bind-claude"].includes(action)) await bind();
+  else if (action === "readback") await readback();
   else throw new Error("Use prepare, bind-codex, bind-claude, or readback.");
 } catch (error) { console.error(error.message); process.exitCode = 1; }

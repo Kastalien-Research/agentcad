@@ -17,7 +17,6 @@ import {
   httpOk,
   pollUntil,
   resolveCelldImage,
-  stageEsbuild,
   type StackConfig,
 } from './stack.js';
 
@@ -33,7 +32,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     evidenceDir: process.env.CELLD_IT_EVIDENCE_DIR ?? join(repoRoot, '.tmp-hubdata', 'celld-it', runId),
   };
 
-  await stageEsbuild(repoRoot);
   const celldImage = await resolveCelldImage(repoRoot);
 
   console.error(`[celld-it] project ${config.projectName} (image ${celldImage})`);

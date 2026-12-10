@@ -1,5 +1,5 @@
 /**
- * The celld canary gauntlet (RFC 0001 §Verification gates, race + recovery).
+ * The celld canary gauntlet (RFC 0001 §Workspace guarantees, race + recovery).
  *
  * One ordered scenario against the compose stack the globalSetup brought up.
  * Every step asserts raw facts (codes, counts, sequences) — the pass/fail

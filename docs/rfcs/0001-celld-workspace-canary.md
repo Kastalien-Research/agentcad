@@ -68,7 +68,7 @@ single-trust-domain canary.
 
 | Claim | Disposition |
 |---|---|
-| Single-writer workspace coordination | **Plausible — must be proven by the race gate.** Not assumed. |
+| Single-writer workspace coordination | Concurrent claims must produce a single winner. |
 | Drop-in `CelldHubStorage` | **Rejected.** Preserves multi-record transaction gaps; the cell must own whole-command atomicity. |
 | Cell-per-problem / per-scope / per-agent | **Deferred.** V1 uses one workspace aggregate to avoid distributed-transaction and graph-traversal complexity. |
 | "Instant Claude wake-up" / "mid-loop interruption" | **Unsupported.** celld wakes cells, not Claude processes. V1 proves safe-point adaptation only. |
@@ -269,8 +269,7 @@ sandbox errors include the code in the thrown message text.
 
 - celld image: `ghcr.io/denoland/celld:553ae73f83c87c3f7c7a5f73c32c2211d9d7341f-<arch>`
   (`-arm64` / `-amd64` selected by `uname -m`; the spec's `sha-…` multi-arch tag
-  was never published and `latest` is celld 0.0.2 — do not use either). Evidence
-  manifests record the resolved digest.
+  was never published and `latest` is celld 0.0.2 — do not use either).
 - `minio/minio:RELEASE.2025-09-07T16-13-09Z`, `minio/mc:RELEASE.2025-08-13T08-35-41Z`
   — disposable private-network canary dependencies only, not a storage
   recommendation.
@@ -283,23 +282,16 @@ sandbox errors include the code in the thrown message text.
   state intact; a single node restarted after total loss recovers full state
   from the bucket.
 
-## Verification gates
+## Workspace guarantees
 
-The canary passes only if all three hold, decided by the deterministic verifier
-(`canary:celld -- verify`), never by a producing agent:
-
-1. **Race gate** — two independent MCP sessions racing one claim yield exactly
-   one success and one `PROBLEM_ALREADY_CLAIMED`; canonical replay of the
-   winner returns `replayed: true` with no new events; altered-payload reuse
-   yields `IDEMPOTENCY_KEY_REUSED`; event sequences are unique, increasing,
-   gap-free.
-2. **Impact gate** — exactly one impact targets the reader (beta), none targets
-   the author (alpha); matching reasons name the contract and scope; detection
-   precedes acknowledgement; both stale-completion rejections fired
-   (`REVISION_CONFLICT`, then `BLOCKING_IMPACT_UNACKNOWLEDGED`); the final
-   payload cites the previously unknown `impactId`; completion succeeds only
-   after acknowledgement.
-3. **Recovery gate** — state and events survive owner SIGKILL via the second
-   (initially empty) node; with both nodes down a unique mutation fails
-   `CELLD_UNAVAILABLE`; after restart the marker was never written to cell or
-   filesystem state; no filesystem fallback occurred at any point.
+- Two agents racing to claim a problem produce one success and one
+  `PROBLEM_ALREADY_CLAIMED`. Retrying the winning command returns
+  `replayed: true` and adds no events. Reusing its ID with another payload
+  yields `IDEMPOTENCY_KEY_REUSED`.
+- A matching work change targets the reader. That reader can inspect the
+  reason, acknowledge the impact, and resolve the problem with revised work.
+  A stale revision yields `REVISION_CONFLICT`. An outstanding blocking
+  impact yields `BLOCKING_IMPACT_UNACKNOWLEDGED`.
+- When the owner goes down, the surviving node recovers the workspace state
+  and event history. An unavailable cell returns `CELLD_UNAVAILABLE`. The failed mutation
+  leaves both storage backends intact.

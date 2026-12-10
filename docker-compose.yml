@@ -3,7 +3,6 @@
 # Bring-up (CELLD_IMAGE defaults to the arm64 pin below; on another arch,
 # resolve it first — multiarch tags are not published for celld):
 #
-#   scripts/stage-esbuild.sh                       # once per checkout update
 #   CELLD_IMAGE="$(scripts/celld-image.sh)" docker compose up -d --build
 #
 # The hub deliberately carries NO depends_on: it boots (and serves filesystem
@@ -49,7 +48,7 @@ services:
 
   # One-shot: deploys the workspace cell bundle to the bucket before either
   # node starts (nodes load their deployment at startup — probed v0.1.0
-  # behavior). Requires host node_modules and scripts/stage-esbuild.sh.
+  # behavior). Requires host node_modules to bundle the workspace worker.
   celld-deployer:
     build:
       context: .

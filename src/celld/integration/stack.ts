@@ -35,10 +35,6 @@ export async function resolveCelldImage(repoRoot: string): Promise<string> {
   return stdout.trim();
 }
 
-export async function stageEsbuild(repoRoot: string): Promise<void> {
-  await execFileAsync(join(repoRoot, 'scripts/stage-esbuild.sh'));
-}
-
 export async function compose(
   config: StackConfig,
   celldImage: string,

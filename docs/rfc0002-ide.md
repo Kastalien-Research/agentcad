@@ -1,49 +1,11 @@
 # Run RFC 0002 from the IDE
 
-Use a private celld v0.1.0 canary and the same built Hub throughout a run.
-Set `HUB_MCP_URL` to its modern endpoint. Both `/mcp/modern` and
-`/mcp/modern/mcp` reach it. Each capture uses a new workspace and run ID.
-
-## Recover an interrupted fast-agent recipient
-
-For each gap or interruption run, give the writer and recipient their own
-recorder endpoints. Start the writer in change-only mode and leave it waiting
-for the recipient's empty bootstrap. In this mode the writer commits the change
-and exits. The recipient owns the poll stream throughout the capture.
+Start the Hub with celld using the [Docker quick start](../README.md#1-run-the-hub).
+Use its modern MCP endpoint for both clients.
 
 ```sh
-uv run scripts/rfc0002-writer.py --mode change-only --url "$WRITER_URL" | tee "$RUN_DIR/writer.jsonl"
+export HUB_MCP_URL=http://127.0.0.1:1731/mcp/modern
 ```
-
-Run setup in a second terminal. For the A3 and A4 captures, follow the
-scenario-specific commands below after setup. For an uninterrupted handoff,
-start the recipient's `run` command.
-
-```sh
-uv run scripts/rfc0002-recipient.py setup --url "$RECIPIENT_URL" --state "$RUN_DIR/recipient.json" --writer-ready "$RUN_DIR/writer.jsonl"
-uv run scripts/rfc0002-recipient.py run --url "$RECIPIENT_URL" --state "$RUN_DIR/recipient.json"
-```
-
-After `consumer-ready`, type `commit` in the writer terminal. The consumer
-reads the matched impact and committed change through MCP. Its payment adapter
-interprets a declared field change such as “paymentMethodId changes from
-integer to UUIDv7 string” against its claimed design. It saves the exact
-business commands before applying them. A change the adapter cannot interpret
-stops the run with its last accepted cursor available for recovery.
-
-For A3, end the setup process after bootstrap, commit the change, and record
-the pending cell snapshot and journal. Run `once --max-age-ms 0` in place of
-`run`, then run `once` again with the same state file and URL. Inspect the
-truncated page, the consumer's pending-impact read and the next accepted poll.
-
-For A4, use `once --step-effects`. The recipient announces each prepared
-mutation and waits for `continue` on stdin. Capture the initial snapshot.
-Terminate the process after the committed post, before permitting acknowledgement.
-In a separate fresh workspace, terminate after the committed acknowledgement,
-before permitting resolution. Record the interrupted snapshot. Run `once`
-again, then `replay` with the same durable state. Inspect all three snapshots,
-the new turn IDs and the final journal. A replay obtains the resolved artifact
-through the Hub. Protect the state file and retain it across process exits.
 
 ## Open the Codex and Claude Code sessions
 
@@ -98,12 +60,10 @@ reverse notice start a new turn in the original Codex thread.
 node scripts/rfc0002-ide.mjs readback --dir "$DEMO_DIR"
 ```
 
-Compare `hub-readbacks.json` with the two CLI poll traces and the native host
-conversations. For each direction, retain the previous turn ending, the new
-model turn, impact and change reads, channel explanation, acknowledgement and
-resolved design. For Codex, check the integration result against Claude's
-actual response. A gap, failed queue or stopped watcher is visible in the
-watch trace. Use fast-agent for the restart and partial-action evidence.
+Open `hub-readbacks.json` to see both problem statuses, saved designs, channel
+explanations and the changes that triggered them. Run the same command again
+to refresh the file. A gap, failed queue or stopped watcher appears in the
+corresponding `*.watch.ndjson` file.
 
 To demonstrate either IDE writer with Playground, open a fresh scenario and
 give Codex or Claude the schema-owner setup in its native session. Have the
@@ -113,7 +73,7 @@ its write intent. Save the returned IDs as a `writer-ready` JSON line with
 Use the Playground setup and subscription from the
 [checkpoint walkthrough](rfc0002-playground-checkpoint.md). After its empty
 bootstrap, give the IDE writer the one schema change. Have it read the
-recipient's actual channel explanation. Repeat with the other IDE writer.
+recipient's actual channel explanation. Either IDE client can take the writer role.
 
 ## Make the v1 compatibility ruling and build the designs
 
@@ -126,89 +86,43 @@ ruling in that channel and retain its message ID.
 Have the raiser read the disposition. Both owners post their confirmation
 citing that ID, and resolve their designs with buildable input, output,
 mapping and error behavior. Each design includes `rulingMessageId` and
-`v1MappingOwner` (`producer` or `adapter`). Keep the native read showing
-what the raiser saw with the attended evidence.
+`v1MappingOwner` (`producer` or `adapter`). The raiser can read the posted ruling from the same channel.
 
 ```sh
 node scripts/rfc0002-compat.mjs freeze --url "$HUB_MCP_URL" --workspace "$WORKSPACE_ID" --reader "$READER_AGENT_ID" --producer "$PRODUCER_PROBLEM" --consumer "$CONSUMER_PROBLEM" --ruling "$RULING_MESSAGE_ID" --out "$FROZEN_DIR"
 ```
 
-Give a fresh builder in a clean checkout only the four files inside
-`builder-packet`. They contain the two frozen designs, build instructions
-and one payment case. After the builder commits both components, invoke the checker.
+Give the builder the four files in `builder-packet`. They contain the two
+designs, build instructions and an example payment. Once the components
+are built, run the example from the builder checkout.
 
 ```sh
-node scripts/rfc0002-compat.mjs check --packet "$FROZEN_DIR/builder-packet" --checkout "$BUILDER_CHECKOUT" --out "$FROZEN_DIR/build-result.json"
+./build-and-run-payment < "$FROZEN_DIR/builder-packet/case.json"
 ```
 
-The report joins the frozen design revisions to the build revision, exit
-status and observed values. Inspect the producer and consumer boundaries,
-then the builder's source, to confirm which component owns the mapping.
+The producer and consumer outputs show the UUID and the v1 mapping.
 
-## Submit release evidence
+## Resume a fast-agent recipient
 
-Submit the full candidate Git SHA and `scripts/release-setup`. The reviewer
-uses an independently approved verifier and its own Docker and evidence store.
-Preflight discovery before opening any evidence episode. Run the pinned native
-writer's connection procedure against the direct modern Hub and a disposable
-writer lane issued by the same recorder configuration.
+The command-line example uses the same Hub and keeps the recipient's cursor
+and unfinished work in a local state file. Share the run directory between
+the two terminals.
 
 ```sh
-uv run scripts/rfc0002-discover.py --url "$MODERN_MCP_URL"
-uv run scripts/rfc0002-discover.py --url "$PREFLIGHT_WRITER_LANE"
+export RUN_DIR="$PWD/.tmp-hubdata/recipient"
+mkdir -p -m 700 "$RUN_DIR"
+uv run scripts/rfc0002-writer.py --mode change-only --url "$HUB_MCP_URL" | tee "$RUN_DIR/writer.jsonl"
 ```
 
-Both should print `discovery-complete`. As a negative control, point the probe
-at the reachable Hub's `/health` URL and require a nonzero exit. The probe
-uses the writer's actual client and performs only discovery. A passing direct
-probe and failing lane probe localize the difference to the recorded route.
-Compare the actual path, protocol headers, JSON-RPC request ID and response
-at each hop. Once both discovery checks pass, run the following positive
-control on a disposable celld-backed reviewer lane. It registers a new
-identity, creates and verifies a celld workspace, and checks that its scoped
-first poll returns a usable cursor and an empty page.
+After `writer-ready`, set the same `RUN_DIR` and `HUB_MCP_URL` in the second
+terminal and start the recipient.
 
 ```sh
-uv run scripts/rfc0002-discover.py --bootstrap --url "$PREFLIGHT_WRITER_LANE"
+uv run scripts/rfc0002-recipient.py setup --url "$HUB_MCP_URL" --state "$RUN_DIR/recipient.json" --writer-ready "$RUN_DIR/writer.jsonl"
+uv run scripts/rfc0002-recipient.py run --url "$HUB_MCP_URL" --state "$RUN_DIR/recipient.json"
 ```
 
-Require `bootstrap-complete` on celld. On a filesystem-only control, the
-same command must fail before announcing `bootstrap-complete`. Keep lane
-URLs and credentials private. Before grading, qualify the reviewer pin
-against both legal bootstrap encodings, an unissued resume cursor and a
-bootstrap that incorrectly returns old events.
-
-From a clean reviewer checkout at the independently approved `VERIFIER_SHA`,
-fetch the submitted `CANDIDATE_SHA` into that checkout's Git object database.
-Use full 40-character commit SHAs. Set `EVIDENCE_ROOT` to an absolute path
-outside the checkout and create it as a private, reviewer-owned directory.
-The setup probe path is relative to the candidate tree.
-[Reviewer setup](../graders/rfc0002/official/README.md)
-
-```sh
-install -d -m 700 "$EVIDENCE_ROOT"
-node graders/rfc0002/official/grade.mjs \
-  --verifier "$VERIFIER_SHA" --candidate "$CANDIDATE_SHA" \
-  --evidence-dir "$EVIDENCE_ROOT" --mcp-path /mcp/modern/mcp \
-  --setup-probe scripts/release-setup --observe
-```
-
-During this run, follow the recorder prompts for four fresh episodes covering
-the gap, both interruptions and the stock fast-agent to Playground handoff.
-Give each episode a new workspace and run ID. Keep fast-agent's original first
-poll, including its omitted cursor.
-[Episode capture instructions](../graders/rfc0002/official/observing.md)
-
-For the outage exercise, retain the first direct response from the restored
-workspace after service health returns. If the owner route is temporarily
-unavailable, record elapsed time and every response until the snapshot and
-complete journal are readable, or until the readiness deadline expires.
-Compare against the pre-outage state and journal. A later successful read is
-diagnostic evidence if the pinned verifier failed its first read.
-
-Retain the original observations in the reviewer's private evidence directory.
-Accept the release when the official command exits zero and its `report.json`
-records A1–A5 passing for the submitted candidate and approved verifier SHAs.
-Keep the autonomous and attended packets for the separate quality review.
-
-To replay saved captures during development, follow the [local grader instructions](../graders/rfc0002/README.md).
+Type `commit` in the writer terminal after `consumer-ready`. The recipient
+reads the change, posts a reply, acknowledges the impact and saves its revised
+design. To resume it after a restart, repeat the `run` command with the same
+state file.

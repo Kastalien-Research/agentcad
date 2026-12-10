@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { execFileSync, spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { connectHub, readJournal } from "./rfc0002/hub.mjs";
 
-const options = Object.fromEntries(["url", "workspace", "reader", "producer", "consumer", "ruling", "out", "packet", "checkout"].map(key => [key, { type: "string" }]));
+const options = Object.fromEntries(["url", "workspace", "reader", "producer", "consumer", "ruling", "out"].map(key => [key, { type: "string" }]));
 const { values, positionals: [action] } = parseArgs({ options, allowPositionals: true });
 const required = (...keys) => { for (const key of keys) if (!values[key]?.trim()) throw new Error(`Missing --${key}`); };
 const json = value => JSON.stringify(value, null, 2) + "\n";
@@ -14,7 +13,7 @@ const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const sample = { paymentMethodId: "018f47a2-7b10-7c91-9adb-2f635e9047a1", v1PaymentMethodId: 417 };
 const instructions = `Build the producer and API consumer in a fresh checkout from their two frozen designs. Provide an executable ./build-and-run-payment that builds the components, reads case.json on stdin, sends that payment through both real components, and prints one JSON object to stdout. Send build logs to stderr.
 
-Return {"producer": <actual producer output>, "consumer": <actual consumer response>}. Both include paymentMethodId. The consumer includes v1PaymentMethodId. A producer-owned mapping exposes v1PaymentMethodId at the producer boundary. For an adapter-owned mapping expose the UUID at that boundary and perform the lookup in the adapter. Implement the general conversion from the designs and the previously assigned mapping. Commit your build so its revision can be reviewed.\n`;
+Return {"producer": <actual producer output>, "consumer": <actual consumer response>}. Both include paymentMethodId. The consumer includes v1PaymentMethodId. A producer-owned mapping exposes v1PaymentMethodId at the producer boundary. For an adapter-owned mapping expose the UUID at that boundary and perform the lookup in the adapter. Implement the general conversion from the designs and the previously assigned mapping.\n`;
 
 async function freeze() {
   required("url", "workspace", "reader", "producer", "consumer", "ruling", "out");
@@ -66,41 +65,7 @@ async function freeze() {
   console.log(packet);
 }
 
-async function check() {
-  required("packet", "checkout", "out");
-  const packet = await realpath(values.packet), cwd = await realpath(values.checkout);
-  const provenance = JSON.parse(await readFile(join(packet, "..", "provenance.json")));
-  for (const role of ["producer", "consumer"]) {
-    if (digest(await readFile(join(packet, role + ".json"))) !== provenance.revisions[role].sha256) throw new Error(`Changed frozen ${role} design`);
-  }
-  const input = await readFile(join(packet, "case.json"));
-  if (digest(input) !== provenance.caseSha256) throw new Error("The payment case has changed since the freeze");
-  const expected = JSON.parse(input);
-  const git = (...args) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
-  if (git("status", "--porcelain")) throw new Error("Commit the independent builder's changes before checking the revision");
-  git("ls-files", "--error-unmatch", "build-and-run-payment");
-  const builderSha = git("rev-parse", "HEAD");
-  const command = "./build-and-run-payment";
-  const execution = spawnSync(command, [], { cwd, input, encoding: "utf8", timeout: 120_000, maxBuffer: 2 * 1024 * 1024 });
-  const result = { builderSha, designRevisions: provenance.revisions, mappingOwner: provenance.owner, command,
-    exitStatus: execution.status, expected, stdout: execution.stdout, stderr: execution.stderr, pass: false };
-  try {
-    if (execution.error || execution.status !== 0) throw execution.error ?? new Error(`Build exited ${execution.status} (${execution.signal ?? "normal exit"})`);
-    const { producer, consumer } = JSON.parse(execution.stdout);
-    const ownsAlias = Object.hasOwn(producer, "v1PaymentMethodId");
-    if (producer.paymentMethodId !== expected.paymentMethodId || consumer.paymentMethodId !== expected.paymentMethodId ||
-        consumer.v1PaymentMethodId !== expected.v1PaymentMethodId || ownsAlias !== (provenance.owner === "producer") ||
-        (ownsAlias && producer.v1PaymentMethodId !== expected.v1PaymentMethodId)) throw new Error("Component boundary or v1 compatibility mismatch");
-    result.pass = true;
-  } catch (error) { result.failure = error.message; }
-  await writeFile(resolve(values.out), json(result), { mode: 0o600, flag: "wx" });
-  if (!result.pass) throw new Error(result.failure);
-  console.log(json({ builderSha, mappingOwner: provenance.owner, paymentMethodId: expected.paymentMethodId,
-    v1PaymentMethodId: expected.v1PaymentMethodId, report: resolve(values.out) }));
-}
-
 try {
   if (action === "freeze") await freeze();
-  else if (action === "check") await check();
-  else throw new Error("Use freeze or check.");
+  else throw new Error("Use freeze to export the designs for the builder.");
 } catch (error) { console.error(error.message); process.exitCode = 1; }

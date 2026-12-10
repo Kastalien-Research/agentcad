@@ -2,9 +2,8 @@
  * WorkspaceCell aggregate state (RFC 0001).
  *
  * Runtime-portable pure types: no zod, no node: imports. Everything here is
- * reconstructible by folding `apply` over the event journal — that replay
- * invariant is what the deterministic verifier leans on, so no reducer may
- * mutate state without emitting an event that carries the mutation.
+ * reconstructible by folding `apply` over the event journal. Each state
+ * mutation emits an event that carries the change.
  *
  * Determinism rules (RFC 0001 §Cell command semantics):
  * - every generated ID derives from the command (commandId / stable keys),
