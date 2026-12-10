@@ -11,7 +11,7 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 
-WRITER = Path(__file__).resolve().parents[1] / "rfc0002-writer.py"
+WRITER = Path(__file__).resolve().parents[1] / "writer.py"
 ACTOR = {"workspaceId": "ws", "agentId": "writer"}
 
 
@@ -48,11 +48,11 @@ class WriterModeTest(unittest.TestCase):
             self.assertEqual(url, "https://example.invalid/mcp")
             yield SimpleNamespace(poll_events=poll_events), hub
 
-        fast_client = ModuleType("rfc0002.fast_client")
+        fast_client = ModuleType("fast_client")
         fast_client.open_hub = open_hub
         argv = [str(WRITER), "--url", "https://example.invalid/mcp", "--run-id", "r", *options]
         output = io.StringIO()
-        with patch.dict(sys.modules, {"rfc0002.fast_client": fast_client}), patch.object(sys, "argv", argv), \
+        with patch.dict(sys.modules, {"fast_client": fast_client}), patch.object(sys, "argv", argv), \
                 patch.object(sys, "stdin", io.StringIO("commit\n")), redirect_stdout(output), redirect_stderr(io.StringIO()):
             runpy.run_path(str(WRITER), run_name="__main__")
         return calls, [json.loads(line) for line in output.getvalue().splitlines()]
