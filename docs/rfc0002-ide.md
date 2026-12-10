@@ -25,6 +25,9 @@ In Codex, open `/hooks` and trust the AgentCAD `SessionStart` hook if it is
 marked for review. Start the app-server below with the binding path in its
 environment. The hook waits for that file in the background and watches only
 the thread named in it. Codex stops the background hook when the session ends.
+For your own project, the binding is a JSON object with `url` (the Hub’s modern
+MCP endpoint), `workspaceId`, `agentId`, `appServer` (the Codex WebSocket URL)
+and `threadId`. The `bind-codex` command below writes it for this example.
 
 ```sh
 export DEMO_DIR="$PWD/.tmp-hubdata/rfc0002/visitor-$(date +%s)"
