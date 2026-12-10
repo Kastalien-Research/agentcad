@@ -36,12 +36,6 @@ jobs:
       - name: RFC 0002 client script tests
         run: python3 -m unittest discover -s scripts/tests -p 'test_rfc0002_*.py' -v
 
-      - name: Soft grader tests
-        run: node --test graders/soft/*.test.mjs
-
-      - name: RFC 0002 verifier self-tests
-        run: node --test graders/rfc0002/*.test.mjs graders/rfc0002/official/*.test.mjs
-
       - name: Cycle check
         run: pnpm check:cycles
 

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * Docker integration tier (RFC 0001 §Verification gates). Deliberately
+ * Docker integration tier (RFC 0001 §Workspace guarantees). Deliberately
  * separate from vitest.config.ts: tests live under src/celld/integration/
  * (NOT __tests__/), so `pnpm test` and CI stay Docker-free. Run with
  * `pnpm test:celld:integration`.

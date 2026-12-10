@@ -1,4 +1,4 @@
-# Claude Teams Hub
+# AgentCAD
 
 A small local server that lets several Claude Code sessions work on one
 project as a team. Agents register, join a shared workspace, split the work
@@ -6,8 +6,10 @@ into problems, discuss, propose solutions, review each other, and record
 consensus. Everything happens through two MCP tools, and every event streams
 live to a dashboard so a human can watch.
 
-It is filesystem-backed, single-machine, and has no accounts, no cloud, and
-no telemetry.
+The Hub runs locally and stores workspaces on the filesystem by default.
+With the celld backend, a workspace can deliver targeted changes to a
+waiting agent. [Run Codex and Claude Code together](docs/rfc0002-ide.md)
+or [watch a handoff in MCPJam Playground](docs/rfc0002-playground-checkpoint.md).
 
 ## Contents
 
@@ -385,14 +387,9 @@ $HUB_DATA_DIR/
   and is safe only because a single process performs the writes. Do not
   edit it by hand. Local mode is single-process; there is no concurrency
   safety across processes.
-- **Optional enforcement hooks.** `.claude/hooks/` holds three Claude Code
-  `PreToolUse` hooks that refuse a `git commit` or `gh pr create` when the
-  session never showed up in the hub, refuse a commit with no recent
-  thoughts, and refuse hand edits to the hub store. They are inert unless
-  `HUB_DATA_DIR` and `HUB_WORKSPACE` are set, and they read the store from
-  the host filesystem, so they only see a hub that runs with a host path
-  (the Docker stack keeps its data in a volume). Details are in
-  `.claude/hooks/README.md`.
+- **Claude Code store protection.** The project's hook directs edits to the Hub
+  through its MCP tools to protect the single-writer filesystem store.
+  [Store protection](.claude/hooks/README.md)
 
 `@modelcontextprotocol/sdk` is pinned exactly at 1.29.0. The MCP tasks
 capability binds to the SDK's experimental API, which can move between minor
@@ -417,8 +414,8 @@ pnpm test:celld:integration
   design behind the coordination operations.
 - `docs/known-issues.md`: findings from live multi-agent smokes, with what
   was fixed and what was a design choice.
-- `.claude/hooks/README.md`: the enforcement hooks and the env-var contract.
-- `experiments/`: recorded team runs.
+- `.claude/hooks/README.md`: the Claude Code filesystem protection hook.
+- [Recorded team run on issue #18](https://github.com/Kastalien-Research/agentcad/tree/748e6c86cb7c967e40f617d7850a31e438d3eefb/experiments/hub18-task-e2e).
 
 Extracted from [Thoughtbox](https://github.com/Kastalien-Research/thoughtbox)
 at `85a623048c4286ce2eed5d6fe9208e6426425ca5`.

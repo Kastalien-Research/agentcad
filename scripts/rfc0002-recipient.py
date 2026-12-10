@@ -9,7 +9,6 @@ import asyncio
 import hashlib
 import json
 import re
-import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -178,10 +177,6 @@ async def handle(hub, scope, state, save, impact_id, args):
             if pending or earlier:
                 report("resolution-deferred", turnId=turn, impactId=impact_id, problemId=problem_id)
                 return
-        if args.step_effects:
-            report("effect-ready", turnId=turn, method=method, commandId=command_id)
-            if (await asyncio.to_thread(sys.stdin.readline)).strip() != "continue":
-                raise RuntimeError("Recipient stopped before the announced effect")
         await hub(method, arguments)
         report("effect-committed", turnId=turn, method=method, commandId=command_id)
     job["complete"] = True
@@ -278,7 +273,6 @@ if __name__ == "__main__":
     parser.add_argument("--agent-id", help="Recover a registration receipt during interrupted setup")
     parser.add_argument("--max-age-ms", type=int, help="Bound journal replay age")
     parser.add_argument("--max-events", type=int, default=8)
-    parser.add_argument("--step-effects", action="store_true", help="Wait for 'continue' on stdin before each business mutation")
     args = parser.parse_args()
     if args.action == "setup" and not args.writer_ready:
         parser.error("setup requires --writer-ready")

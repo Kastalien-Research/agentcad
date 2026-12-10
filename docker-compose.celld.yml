@@ -5,7 +5,6 @@
 # volumes (compose prefixes volumes with the project name):
 #
 #   export CELLD_IMAGE="$(scripts/celld-image.sh)"
-#   scripts/stage-esbuild.sh
 #   docker compose -f docker-compose.celld.yml -p celld-canary-<runId> up -d --build
 #
 # MinIO is bound to the compose network only, with fixed local-only

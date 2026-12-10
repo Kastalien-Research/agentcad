@@ -11,8 +11,7 @@
  *
  * `apply(state, event)` replays one event. The invariant — folding `apply`
  * over an accepted command's events from the prior state equals the reducer's
- * post-state — is enforced in tests and is what the canary's deterministic
- * verifier uses as the replay authority.
+ * post-state — is covered by the reducer tests.
  */
 
 import type { JsonValue } from '../canonical-json.js';
