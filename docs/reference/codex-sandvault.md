@@ -1,16 +1,21 @@
 # Codex and SandVault on macOS
 
-AgentCAD uses one SandVault profile and one guest clone for people who want
-their agent sessions to share project files while keeping personal files and
-credentials under the host account. Two settings do different jobs.
+You can stay signed in to Codex as yourself and run a project command as a
+different Mac user. For example, if `pnpm test` starts a script that tries to
+read a private file in your home directory, SandVault runs that script as the
+guest. The guest can read and edit its copy of AgentCAD. macOS denies it access
+to your personal copy. Everyone working in this guest account shares one
+project clone. Running tests this way needs no guest Codex login.
+[SandVault security model](https://github.com/webcoyote/sandvault#security-model)
 
-- [Project Codex configuration](../../.codex/config.toml) enables the existing
-  AgentCAD impact plugin in a trusted checkout. The plugin provides the Hub MCP
-  connection and session hooks. Project trust belongs to the account running
-  Codex. [Codex project plugins](https://developers.openai.com/plugins/build/plugins)
-- Starting a process through `sv` gives it the SandVault account and macOS
-  sandbox profile. An already open host Codex session keeps its host identity.
-  [SandVault security model](https://github.com/webcoyote/sandvault#security-model)
+Codex already has a built-in sandbox. It can run a command as your Mac user
+and ask macOS to restrict what that command may read, write or reach over the
+network. SandVault adds a separate Mac user with its own home and filesystem
+permissions, and applies its own sandbox rules. The Codex project file enables
+the existing AgentCAD impact plugin in a trusted checkout. The command you use
+to launch the process determines which Mac account runs it.
+[Codex sandbox](https://openai.com/index/inside-the-codex-sandbox/) ·
+[Project configuration](../../.codex/config.toml) · [Codex project plugins](https://developers.openai.com/plugins/build/plugins)
 
 ## Prepare the shared clone
 
