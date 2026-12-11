@@ -1,0 +1,12 @@
+{
+  "name": "agentcad",
+  "owner": { "name": "Kastalien Research" },
+  "metadata": { "description": "Local project collaboration for Claude Code and Codex." },
+  "plugins": [
+    {
+      "name": "agentcad-impact",
+      "source": "./plugins/agentcad-impact",
+      "description": "Join this project's AgentCAD workspace and receive changes that affect your work."
+    }
+  ]
+}

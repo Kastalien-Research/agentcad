@@ -1,6 +1,7 @@
 {
   "name": "agentcad-impact",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "Wake a Codex thread when a teammate reports a change that affects its work.",
-  "hooks": "./codex-hooks.json"
+  "hooks": "./codex-hooks.json",
+  "mcpServers": "./.mcp.json"
 }

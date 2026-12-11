@@ -24,6 +24,17 @@ describe('Hub Storage — Filesystem Persistence', () => {
     await rm(dataDir, { recursive: true, force: true });
   });
 
+  it('persists both identities when two sessions register at the same time', async () => {
+    const storage = createFileSystemHubStorage(dataDir);
+    const identity = createIdentityManager(storage);
+    const registrations = await Promise.all([
+      identity.register({ name: 'Claude Code' }),
+      identity.register({ name: 'Codex' }),
+    ]);
+    const stored = await storage.getAgents();
+    expect(stored.map(agent => agent.agentId).sort()).toEqual(registrations.map(agent => agent.agentId).sort());
+  });
+
   // T-STOR-1: Workspace persisted to filesystem
   it('workspace persisted to filesystem', async () => {
     const storage = createFileSystemHubStorage(dataDir);

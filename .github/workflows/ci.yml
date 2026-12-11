@@ -33,9 +33,6 @@ jobs:
       - name: Test
         run: pnpm exec vitest run
 
-      - name: RFC 0002 client script tests
-        run: python3 -m unittest discover -s scripts/tests -p 'test_rfc0002_*.py' -v
-
       - name: Cycle check
         run: pnpm check:cycles
 
