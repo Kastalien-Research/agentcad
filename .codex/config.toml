@@ -1,0 +1,3 @@
+# The plugin supplies the Hub MCP connection and session hooks.
+[plugins."agentcad-impact@agentcad"]
+enabled = true

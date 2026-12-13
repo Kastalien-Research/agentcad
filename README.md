@@ -70,6 +70,10 @@ join using its ID. [Hub tools and workspace operations](docs/reference/hub.md)
 
 ## Development
 
+On macOS, you can work on AgentCAD in a shared SandVault clone while keeping
+your personal checkout and credentials under your host account.
+[Codex and SandVault setup](docs/reference/codex-sandvault.md)
+
 Run these commands from the AgentCAD checkout.
 
 ```sh
