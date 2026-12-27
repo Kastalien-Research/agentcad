@@ -6,6 +6,7 @@ import { z } from "zod/v4";
 import { EXECUTE_TOOL, SEARCH_TOOL } from "../code-mode/index.js";
 import { createCodeModeRuntime, SERVER_VERSION, TEAM_HUB_INSTRUCTIONS, type CreateMcpServerArgs } from "../server-factory.js";
 import { EVENTS_EXTENSION, impactDescriptor, pollImpacts, pollSchema, type EventBackend } from "./impact-events.js";
+import { impactHandoff, impactResource, SKILLS_EXTENSION, skillList, skillResult } from "../resources/impact-handoff.js";
 
 // The existing tools use Zod 3. Supply its validator and the same JSON Schema
 // the legacy SDK publishes to the modern SDK's Standard Schema interface.
@@ -22,8 +23,17 @@ export function createModernMcp(createArgs: () => CreateMcpServerArgs, backend?:
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: "team-hub-server", version: SERVER_VERSION }, {
       instructions: TEAM_HUB_INSTRUCTIONS,
-      capabilities: { extensions: { [EVENTS_EXTENSION]: {} } },
+      capabilities: { extensions: { [EVENTS_EXTENSION]: {}, [SKILLS_EXTENSION]: {} } },
     });
+    server.registerResource(impactHandoff.frontmatter.name, impactHandoff.uri, {
+      description: impactHandoff.frontmatter.description,
+      mimeType: impactResource.mimeType,
+    }, async () => ({ contents: [impactResource] }));
+    server.server.setRequestHandler("skills/list", { params: z.object({}) }, async () => skillList);
+    server.server.setRequestHandler("skills/get", {
+      params: z.object({ uri: z.literal(impactHandoff.uri) }),
+    }, async () => skillResult);
+
     // The SDK constructs a server per modern request. Only tools/call needs
     // storage. Mutable Code Mode variables are never shared between clients.
     async function call(tool: "searchTool" | "executeTool", code: string, ctx: ServerContext) {

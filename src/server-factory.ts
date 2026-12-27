@@ -1,5 +1,7 @@
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ListResourcesRequestSchema, ListResourceTemplatesRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { ErrorCode, ListResourcesRequestSchema, ListResourceTemplatesRequestSchema, McpError, RequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { z as z4 } from "zod/v4";
+import { impactHandoff, impactResource, SKILLS_EXTENSION, skillList, skillResult } from "./resources/impact-handoff.js";
 import { z } from "zod";
 import type { HubStorage } from "./hub/hub-types.js";
 import type { HubEvent, HubHandler as HubHandlerInstance } from "./hub/hub-handler.js";
@@ -320,6 +322,7 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
     version: SERVER_VERSION,
   }, {
     instructions: TEAM_HUB_INSTRUCTIONS,
+    capabilities: { extensions: { [SKILLS_EXTENSION]: {} } },
     taskStore,
     taskMessageQueue,
   });
@@ -423,7 +426,20 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
   // Registration throws at startup if a registry entry has no resolver, so
   // the registry and this map cannot drift silently.
 
+  // Plugin clients and their Skills adapters connect to the same /mcp URL.
+  server.server.setRequestHandler(RequestSchema.extend({
+    method: z4.literal("skills/list"),
+    params: z4.object({}).optional(),
+  }), async () => skillList);
+  server.server.setRequestHandler(RequestSchema.extend({
+    method: z4.literal("skills/get"),
+  }), async ({ params }) => {
+    if (params?.uri !== impactHandoff.uri) throw new McpError(ErrorCode.InvalidParams, "Unknown skill URI");
+    return skillResult;
+  });
+
   const staticResourceResolvers: Record<string, () => Promise<string> | string> = {
+    "impact-handoff": () => impactResource.text,
     status: () =>
       JSON.stringify(
         {

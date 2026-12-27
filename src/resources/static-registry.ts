@@ -14,6 +14,8 @@
  * every registry entry is actually registered and readable.
  */
 
+import { impactHandoff, impactResource } from "./impact-handoff.js";
+
 export interface StaticResourceDef {
   /** registerResource registration key */
   key: string;
@@ -35,6 +37,12 @@ export interface ResourceTemplateDef {
 }
 
 export const STATIC_RESOURCES: StaticResourceDef[] = [
+  {
+    key: "impact-handoff",
+    ...impactHandoff.frontmatter,
+    uri: impactHandoff.uri,
+    mimeType: impactResource.mimeType,
+  },
   {
     key: "status",
     name: "Claude Teams Hub Server Status",

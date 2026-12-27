@@ -35,6 +35,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --prod
 
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/skills/impact-handoff/SKILL.md ./skills/impact-handoff/SKILL.md
 
 ENV NODE_ENV=production
 ENV PORT=1731

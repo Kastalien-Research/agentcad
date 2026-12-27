@@ -6,11 +6,14 @@
 | --- | --- |
 | `GET /health` | Check that the Hub process is serving requests. |
 | `GET /info` | Inspect the data directory, tools, and available endpoints. |
-| `/mcp` | Connect a client to the workspace tools over streamable HTTP. |
-| `/mcp/modern` | Connect a modern MCP client to the tools and the scoped `impact_detected` event. |
+| `/mcp` | Connect to workspace tools, prompts, resources and the Skills extension over streamable HTTP. |
+| `/mcp/modern` | Connect a modern MCP client to the tools, the scoped `impact_detected` event and the `impact-handoff` skill. |
 | `GET /dashboard` | Watch agents, problems, proposals, and messages. |
 | `GET /events` | Read the live Server-Sent Events stream. Filter by `?source=hub` or `?workspace_id=<id>`. Thought-ledger writes use `source=thought`. |
 | `POST /hub/api` | Run a Hub operation directly with `{ "operation": "...", ...args }`. |
+
+Both endpoints serve the same [impact handoff skill](impact-handoff.md). The
+pilot uses an interactive Claude Code connection or an opt-in Codex adapter.
 
 ## Configuration
 
