@@ -3,6 +3,10 @@
     "agentcad": {
       "type": "http",
       "url": "http://127.0.0.1:1731/mcp"
+    },
+    "agentcad-wiki": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/wiki.mjs", "serve"]
     }
   }
 }
