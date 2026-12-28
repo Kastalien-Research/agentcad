@@ -1,0 +1,170 @@
+// Supplemental integration checks. Run the live clients for acceptance.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { enableProject } from "../plugins/agentcad-impact/project.mjs";
+import { hook, openWiki } from "../plugins/agentcad-impact/wiki.mjs";
+
+const plugin = join(import.meta.dirname, "../plugins/agentcad-impact");
+const config = { version: 1, modules: {
+  core: { globs: ["src/**"], gate: true }, api: { globs: ["src/api/**"] }, ui: { globs: ["ui/**"] },
+} };
+const entry = { modules: ["core"], statement: "Keep records ordered.", rationale: "The reader stops at the first gap.",
+  reversal: "Revisit if the reader can skip gaps.", evidence: "A gap halted the reader.", alternatives: "Out of order." };
+const session = { session_id: "example", turn_id: "turn", tool_use_id: "call", tool_name: "apply_patch",
+  tool_input: { command: "*** Begin Patch\n*** Delete File: src/api/old.js\n*** End Patch" } };
+const read = p => JSON.parse(readFileSync(p, "utf8"));
+
+function fixture(t) {
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "agentcad wiki-")));
+  const root = join(tmp, "main");
+  process.env.AGENTCAD_STATE_DIR = join(tmp, "agentcad");
+  mkdirSync(join(root, ".claude"), { recursive: true });
+  writeFileSync(join(root, ".claude/decision-wiki.json"), JSON.stringify(config));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  return root;
+}
+
+async function client(t, cwd, host = "codex") {
+  const codex = host === "codex";
+  const path = join(plugin, codex ? "dist/codex-mcp.json" : ".mcp.json");
+  const settings = read(path).mcpServers["agentcad-wiki"];
+  const transport = new StdioClientTransport({
+    command: settings.command, args: settings.args.map(a => a.replace("${CLAUDE_PLUGIN_ROOT}", plugin)),
+    cwd, env: { ...getDefaultEnvironment(), AGENTCAD_STATE_DIR: process.env.AGENTCAD_STATE_DIR },
+  });
+  const c = new Client({ name: "project-test", version: "1" });
+  await c.connect(transport);
+  t.after(() => c.close());
+  return c;
+}
+
+async function call(c, name, args = {}) {
+  const result = await c.callTool({ name, arguments: args });
+  if (result.isError) throw new Error(result.content[0]?.text);
+  return result.structuredContent;
+}
+
+test("a wiki alone or an AgentCAD enrollment alone cannot expose tools or create state", async t => {
+  const cwd = fixture(t);
+  const c = await client(t, cwd);
+  assert.deepEqual((await c.listTools()).tools, []);
+  assert.equal(hook("pre-tool-use", { ...session, cwd }), undefined);
+  assert.equal(existsSync(join(cwd, ".claude/state")), false);
+  const plain = join(cwd, "../plain");
+  mkdirSync(plain);
+  enableProject(plain);
+  assert.deepEqual((await (await client(t, plain)).listTools()).tools, []);
+  assert.equal(hook("pre-tool-use", { ...session, cwd: plain }), undefined);
+});
+
+test("two host transports share the saved ledger and guard stale edits to the introduction", async t => {
+  const root = fixture(t);
+  enableProject(root);
+  const a = await client(t, root, "claude");
+  const b = await client(t, root);
+  assert.deepEqual((await call(a, "list_modules")).modules.map(m => m.module), Object.keys(config.modules));
+  const first = await call(a, "record_decision", entry);
+  const original = readFileSync(join(root, first.path), "utf8");
+  const info = await call(b, "read_module", { module: "core" });
+  assert.deepEqual(first.contractRefs, [info.contractRef]);
+  const saved = await call(b, "read_decision", { id: first.id });
+  assert.deepEqual(saved.sections, { Statement: entry.statement, Rationale: entry.rationale,
+    Alternatives: entry.alternatives, Evidence: entry.evidence, "Reversal conditions": entry.reversal });
+  const change = { module: "core", revision: info.revision, preamble: "Consumers rely on ordered delivery." };
+  const intro = await call(a, "update_preamble", change);
+  await assert.rejects(call(b, "update_preamble", { ...change, preamble: "Stale" }));
+  const next = await call(b, "record_decision", { ...entry, modules: ["api"], statement: "Allow gaps.", supersedes: first.id });
+  assert.deepEqual(next.contractRefs.sort(), ["decision-wiki:api", "decision-wiki:core"]);
+  assert.equal(readFileSync(join(root, first.path), "utf8"), original);
+  assert.equal((await call(a, "read_decision", { id: first.id })).supersededBy, next.id);
+  const fresh = await call(a, "read_module", { module: "core" });
+  assert.equal(fresh.preamble.trim(), change.preamble);
+  assert.notEqual(fresh.revision, intro.revision);
+  await assert.rejects(call(b, "record_decision", { ...entry, supersedes: first.id }));
+  await assert.rejects(call(b, "record_decision", { ...entry, modules: ["constructor"] }));
+  await assert.rejects(call(b, "read_module", { module: "../private" }));
+  await assert.rejects(call(b, "record_decision", { ...entry, cwd: "/" }));
+  assert.deepEqual(Object.keys(read(join(root, "decisions/.index.json"))), [first.id, next.id]);
+});
+
+test("Codex change waits for the right agent and turn, then resets on compaction", t => {
+  const cwd = fixture(t);
+  enableProject(cwd);
+  const api = openWiki(cwd);
+  api.record(entry);
+  const input = { ...session, cwd, agent_id: "writer" };
+  const fire = (event, overrides = {}) => hook(event, { ...input, ...overrides });
+  const attempt = id => fire("pre-tool-use", { tool_use_id: id });
+  const state = () => read(join(cwd, ".claude/state/decision-wiki/example.json"));
+  fire("session-start");
+  assert.equal(attempt("one").hookSpecificOutput.permissionDecision, "deny");
+  fire("pre-model-request", { turn_id: "other" });
+  fire("pre-model-request", { agent_id: "teammate" });
+  assert.equal(attempt("two").hookSpecificOutput.permissionDecision, "deny");
+  assert.deepEqual(state().touched, []);
+  fire("pre-model-request");
+  assert.deepEqual(state().surfaced, ["writer/core", "writer/api"]);
+  assert.equal(attempt("three"), null);
+  assert.deepEqual(state().touched, ["src/api/old.js"]);
+  assert.equal(fire("stop").decision, "block");
+  fire("post-compact");
+  assert.equal(attempt("four").hookSpecificOutput.permissionDecision, "deny");
+  assert.deepEqual(state().surfaced, []);
+});
+
+test("simultaneous replacements through two servers cannot fork one decision", async t => {
+  const root = fixture(t);
+  enableProject(root);
+  const a = await client(t, root);
+  const b = await client(t, root, "claude");
+  const first = await call(a, "record_decision", entry);
+  const results = await Promise.allSettled([a, b].map((c, i) =>
+    call(c, "record_decision", { ...entry, statement: "Replacement " + i, supersedes: first.id })));
+  assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+  const successor = (await call(a, "read_decision", { id: first.id })).supersededBy;
+  assert.equal((await call(b, "read_decision", { id: successor })).supersedes, first.id);
+  assert.equal(Object.keys(read(join(root, "decisions/.index.json"))).length, 2);
+});
+
+test("an ignored wiki is shared by linked worktrees and code paths use the editing worktree", async t => {
+  const main = fixture(t);
+  const other = join(main, "../worktree");
+  const git = (...args) => execFileSync("git", ["-C", main, "-c", "core.hooksPath=/dev/null",
+    "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args],
+    { stdio: "pipe" });
+  git("init", "-q");
+  writeFileSync(join(main, ".gitignore"), ".claude/\ndocs/wiki/\ndecisions/\n");
+  mkdirSync(join(main, "src"));
+  writeFileSync(join(main, "src/x.js"), "");
+  git("add", ".");
+  git("commit", "-qm", "Initial");
+  git("worktree", "add", "--detach", other);
+  enableProject(main);
+  const a = await client(t, main);
+  const b = await client(t, join(other, "src"));
+  const saved = await call(b, "record_decision", entry);
+  assert.equal((await call(a, "read_decision", { id: saved.id })).sections.Statement, entry.statement);
+  assert.equal(existsSync(join(other, saved.path)), false);
+  const input = { session_id: "writer", tool_use_id: "c", cwd: other,
+    tool_name: "Edit", tool_input: { file_path: join(other, "src/x.js") } };
+  const result = hook("pre-tool-use", input).hookSpecificOutput;
+  assert.equal(result.permissionDecision, "deny");
+  hook("post-tool-batch", { ...input, tool_calls: [{ tool_use_id: "c", tool_response: result.permissionDecisionReason }] });
+  assert.equal(hook("pre-tool-use", { ...input, tool_use_id: "d" }), null);
+  assert.deepEqual(read(join(main, ".claude/state/decision-wiki/writer.json")).touched, ["src/x.js"]);
+});
+
+test("unreadable or redirected wiki paths cannot grant a change", t => {
+  const cwd = fixture(t);
+  enableProject(cwd);
+  symlinkSync(join(cwd, ".."), join(cwd, "decisions"), "dir");
+  assert.equal(hook("pre-tool-use", { cwd, ...session }).hookSpecificOutput.permissionDecision, "deny");
+  writeFileSync(join(cwd, ".claude/decision-wiki.json"), "{");
+  assert.equal(hook("pre-tool-use", { cwd, ...session }).hookSpecificOutput.permissionDecision, "deny");
+});

@@ -5,6 +5,12 @@ one agent reports a change that overlaps a teammate’s active work, the Hub
 gives the writer the impact IDs and the plugin wakes the affected session.
 Both agents can discuss the change in the affected task’s channel.
 
+**Before each agent’s first edit or deletion in a module each session, it must
+receive every governing decision for that module, the full rationale for each,
+and all recorded reversal conditions in its own context.** The plugin enforces
+this through the client’s edit hooks in projects with a [Decision Wiki](docs/reference/decision-wiki.md).
+Agents can read and update the existing project wiki through AgentCAD.
+
 ## Quick start
 
 From this checkout, run setup once for the project where the agents will work.
@@ -16,7 +22,9 @@ You need Docker, pnpm, Node 22.13 or newer, and the clients you want to use.
 
 Open the project in Codex and start `claude` in a terminal in that project.
 Use fresh sessions after installing the plugin. If a client asks you to trust
-the plugin or its hooks, review and accept them. Give each agent its task.
+the plugin or its hooks, review and enable them. For a project with a wiki,
+check the hooks before assigning edits. Codex skips newly installed or changed
+hooks until reviewed. Setup reports that state. See the [client check](docs/reference/decision-wiki.md#client-check).
 The plugin connects both clients to the Hub, joins them to the same workspace,
 and starts listening for changes. Git worktrees of the same repository share
 a workspace.
@@ -64,6 +72,7 @@ join using its ID. [Hub tools and workspace operations](docs/reference/hub.md)
 
 ## Reference
 
+- Read, update and deliver the [project Decision Wiki](docs/reference/decision-wiki.md).
 - Look up MCP tools, operations by backend, agent identity, and the decision ledger. [Hub reference](docs/reference/hub.md)
 - Configure storage, observe the event stream, or use the optional Claude SSE channel. [Server reference](docs/reference/server.md)
 - Read the design for celld-backed workspaces. [Celld workspace RFC](docs/rfcs/0001-celld-workspace-canary.md)

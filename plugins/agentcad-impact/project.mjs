@@ -20,19 +20,22 @@ function openDatabase(file) {
   return db;
 }
 
-function projectLocation(cwd) {
+export function projectLocation(cwd) {
   const directory = realpathSync(cwd);
   let root = directory;
+  let worktree = directory;
   try {
-    const common = realpathSync(execFileSync("git", ["-C", directory, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim());
+    const [gitDir, top] = execFileSync("git", ["-C", directory, "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel"],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trimEnd().split("\n");
+    const common = realpathSync(gitDir);
+    worktree = realpathSync(top);
     root = basename(common) === ".git" ? dirname(common) : common;
   } catch {
     // A plain directory is also a valid project.
   }
   const state = process.env.AGENTCAD_STATE_DIR || join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "agentcad");
   const key = createHash("sha256").update(root).digest("hex");
-  return { name: basename(root), file: join(state, key, "project.sqlite") };
+  return { root, worktree, name: basename(root), file: join(state, key, "project.sqlite") };
 }
 
 export function enableProject(cwd, url = defaultHub, codexBin = "codex") {

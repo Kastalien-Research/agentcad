@@ -26,10 +26,11 @@ if ! node -e 'require("node:sqlite")' 2>/dev/null; then
 fi
 
 cd "$repo"
+pnpm install --frozen-lockfile
+pnpm build:wiki
 health=http://127.0.0.1:1731/health
 running=$(docker compose ps --services --status running team-hub minio celld-a celld-b | sort -u | wc -l)
 if (( running < 4 )) || ! curl -fsS --max-time 3 "$health" >/dev/null 2>&1; then
-  pnpm install --frozen-lockfile
   CELLD_IMAGE=$(./scripts/celld-image.sh) docker compose up -d --build
 else
   # Pick up Hub fixes from this checkout without rerunning the cell deployment.
@@ -45,4 +46,8 @@ if [[ -n $claude_bin ]]; then
   "$claude_bin" plugin install agentcad-impact --marketplace "$repo"
 fi
 node "$repo/plugins/agentcad-impact/project.mjs" enable "$project" "${codex_bin:-codex}"
-echo "AgentCAD is ready for $project. Open a new session there in each client you use."
+echo "AgentCAD is installed for $project. Open a new session there in each client you use."
+clients=()
+if [[ -n $claude_bin ]]; then clients+=("$claude_bin"); fi
+if [[ -n $codex_bin ]]; then clients+=("$codex_bin"); fi
+node "$repo/scripts/check-wiki.mjs" "$project" "${clients[@]}"
