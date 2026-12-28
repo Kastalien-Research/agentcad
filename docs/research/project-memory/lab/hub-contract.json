@@ -1,0 +1,21 @@
+{
+  "versionOnly": {
+    "pings": 0,
+    "storedPin": "v1"
+  },
+  "stableAlso": {
+    "pings": 1,
+    "preAck": "BLOCKING_IMPACT_UNACKNOWLEDGED",
+    "storedPin": "v1"
+  },
+  "expired": {
+    "pings": 0,
+    "storedPin": "v1"
+  },
+  "sameActor": {
+    "pings": 0,
+    "storedPin": "v1"
+  },
+  "glob": false,
+  "literal": true
+}

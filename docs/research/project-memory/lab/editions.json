@@ -1,0 +1,43 @@
+{
+  "resolve_publish_seal": [
+    [
+      "RPS",
+      "HEAD_MOVED",
+      [
+        "i4",
+        "c2",
+        "ink1"
+      ]
+    ],
+    [
+      "RSP",
+      "SEALED",
+      [
+        "i4",
+        "c2",
+        "ink1"
+      ]
+    ],
+    [
+      "PRS",
+      "SEALED",
+      [
+        "i5",
+        "c3",
+        "ink1"
+      ]
+    ]
+  ],
+  "release_first": 24,
+  "proof_stale": 96,
+  "recompute": [
+    "invoice",
+    "tax",
+    "unknown"
+  ],
+  "reusable": [
+    "cover"
+  ],
+  "immutable_history": true,
+  "retry_is_not_authority": true
+}

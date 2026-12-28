@@ -1,0 +1,43 @@
+{
+  "sqlite": "3.45.3",
+  "journal_mode": "wal",
+  "before_and_after_commit": [
+    [
+      1,
+      "before",
+      0,
+      "accepted"
+    ],
+    [
+      3,
+      "after",
+      1,
+      "replay"
+    ],
+    [
+      2,
+      "after",
+      1,
+      "replay"
+    ]
+  ],
+  "changed_retry": "conflict",
+  "central_rows": [
+    [
+      1,
+      1,
+      "sample"
+    ],
+    [
+      2,
+      3,
+      "sample"
+    ],
+    [
+      3,
+      2,
+      "sample"
+    ]
+  ],
+  "integrity": "ok"
+}

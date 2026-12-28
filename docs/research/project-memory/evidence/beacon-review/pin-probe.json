@@ -1,0 +1,53 @@
+{
+  "changedSpecificOnly": {
+    "impacts": 0,
+    "events": [
+      "work_change_recorded"
+    ],
+    "outcome": "accepted",
+    "generation": 1
+  },
+  "familyAdvisory": {
+    "impacts": 1,
+    "events": [
+      "work_change_recorded",
+      "impact_detected"
+    ],
+    "outcome": "accepted",
+    "generation": 1
+  },
+  "familyBlocking": {
+    "impacts": 1,
+    "events": [
+      "work_change_recorded",
+      "impact_detected"
+    ],
+    "outcome": "BLOCKING_IMPACT_UNACKNOWLEDGED",
+    "generation": 1
+  },
+  "familyAcknowledged": {
+    "impacts": 1,
+    "events": [
+      "work_change_recorded",
+      "impact_detected"
+    ],
+    "outcome": "accepted",
+    "generation": 1
+  },
+  "familyExpired": {
+    "impacts": 0,
+    "events": [
+      "work_change_recorded"
+    ],
+    "outcome": "accepted",
+    "generation": 1
+  },
+  "citedE8": [
+    false,
+    true,
+    true,
+    true,
+    false,
+    false
+  ]
+}

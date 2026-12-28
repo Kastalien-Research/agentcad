@@ -1,0 +1,62 @@
+[
+  {
+    "client": "codex",
+    "status": 0,
+    "requests": [
+      {
+        "path": "/v1/responses",
+        "user_marker": true,
+        "top_instructions": false,
+        "nested_tools": true,
+        "developer_role": true,
+        "lookup_schema": true,
+        "matched_result": false,
+        "continuation_ref": false,
+        "last_sent": "response.completed"
+      },
+      {
+        "path": "/v1/responses",
+        "user_marker": true,
+        "top_instructions": false,
+        "nested_tools": true,
+        "developer_role": true,
+        "lookup_schema": true,
+        "matched_result": true,
+        "continuation_ref": false,
+        "last_sent": "response.completed"
+      }
+    ],
+    "lookup_receipts": 1,
+    "terminal_marker": true
+  },
+  {
+    "client": "claude",
+    "status": 0,
+    "requests": [
+      {
+        "path": "/v1/messages",
+        "user_marker": true,
+        "top_instructions": true,
+        "nested_tools": false,
+        "developer_role": false,
+        "lookup_schema": true,
+        "matched_result": false,
+        "continuation_ref": false,
+        "last_sent": "message_stop"
+      },
+      {
+        "path": "/v1/messages",
+        "user_marker": true,
+        "top_instructions": true,
+        "nested_tools": false,
+        "developer_role": false,
+        "lookup_schema": true,
+        "matched_result": true,
+        "continuation_ref": false,
+        "last_sent": "message_stop"
+      }
+    ],
+    "lookup_receipts": 1,
+    "terminal_marker": true
+  }
+]

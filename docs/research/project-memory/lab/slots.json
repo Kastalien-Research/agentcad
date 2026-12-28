@@ -1,0 +1,45 @@
+{
+  "cases": 192,
+  "twenty_distractors": {
+    "decimal": [
+      "r000",
+      "r001",
+      "r002",
+      "r003",
+      "r004",
+      "r005",
+      "challenge",
+      "useful"
+    ],
+    "legacy": [
+      "r000",
+      "r001",
+      "r002",
+      "r003",
+      "r004",
+      "r005",
+      "challenge",
+      "stale"
+    ],
+    "invoice": [
+      "r000",
+      "r001",
+      "r002",
+      "r003",
+      "r004",
+      "r005",
+      "challenge",
+      "r006"
+    ],
+    "unmatched": [
+      "r000",
+      "r001",
+      "r002",
+      "r003",
+      "r004",
+      "r005",
+      "challenge",
+      "r006"
+    ]
+  }
+}

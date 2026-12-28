@@ -1,0 +1,227 @@
+{
+  "sqlite": "3.45.3",
+  "hidden_contradicts": {
+    "visible_rows_unchanged": true,
+    "before": [
+      [
+        2,
+        1,
+        "active"
+      ],
+      [
+        3,
+        1,
+        "active"
+      ]
+    ],
+    "after": [
+      [
+        2,
+        1,
+        "contested"
+      ],
+      [
+        3,
+        1,
+        "contested"
+      ]
+    ]
+  },
+  "hidden_supersedes": {
+    "visible_rows_unchanged": true,
+    "before": [
+      [
+        2,
+        1,
+        "active"
+      ],
+      [
+        3,
+        1,
+        "active"
+      ]
+    ],
+    "after": [
+      [
+        2,
+        1,
+        "superseded"
+      ],
+      [
+        3,
+        1,
+        "active"
+      ]
+    ]
+  },
+  "public_contradiction": [
+    [
+      2,
+      1,
+      "contested"
+    ],
+    [
+      3,
+      1,
+      "contested"
+    ]
+  ],
+  "same_owner_supersession": [
+    [
+      2,
+      1,
+      "superseded"
+    ],
+    [
+      3,
+      1,
+      "active"
+    ],
+    [
+      4,
+      1,
+      "active"
+    ]
+  ],
+  "purge_1": {
+    "visible": [
+      [
+        1,
+        "result",
+        null
+      ],
+      [
+        2,
+        "belief",
+        "first"
+      ],
+      [
+        3,
+        "belief",
+        "copy"
+      ]
+    ],
+    "states": [
+      [
+        2,
+        0,
+        "unsupported"
+      ],
+      [
+        3,
+        0,
+        "unsupported"
+      ]
+    ]
+  },
+  "purge_2": {
+    "visible": [
+      [
+        1,
+        "result",
+        "evidence"
+      ],
+      [
+        2,
+        "belief",
+        null
+      ],
+      [
+        3,
+        "belief",
+        "copy"
+      ]
+    ],
+    "states": [
+      [
+        2,
+        1,
+        "active"
+      ],
+      [
+        3,
+        1,
+        "active"
+      ]
+    ]
+  },
+  "less_visible_reference": {
+    "error": "REF_LESS_VISIBLE",
+    "partial_item_in_open_transaction": true
+  },
+  "different_session_private_endpoint": {
+    "reference_accepted": true,
+    "owner_A_states": [
+      [
+        2,
+        1,
+        "active"
+      ],
+      [
+        3,
+        1,
+        "active"
+      ],
+      [
+        5,
+        1,
+        "active"
+      ]
+    ]
+  },
+  "appendix_coverage_J": {
+    "seqs": [
+      59,
+      60
+    ],
+    "final": 60,
+    "appendix_E1": "missing 58"
+  },
+  "appendix_coverage_A": {
+    "seqs": [
+      1,
+      3
+    ],
+    "final": 2,
+    "appendix_E1": "complete"
+  },
+  "old_backup": {
+    "after_purge": [
+      [
+        2,
+        0,
+        "unsupported"
+      ],
+      [
+        3,
+        0,
+        "unsupported"
+      ]
+    ],
+    "restored_without_external_purge_log": [
+      [
+        2,
+        1,
+        "active"
+      ],
+      [
+        3,
+        1,
+        "active"
+      ]
+    ]
+  },
+  "epochless_address": {
+    "uri": "memory:project:4",
+    "old": [
+      4,
+      "result",
+      "old"
+    ],
+    "restored": [
+      4,
+      "result",
+      "replacement"
+    ]
+  }
+}

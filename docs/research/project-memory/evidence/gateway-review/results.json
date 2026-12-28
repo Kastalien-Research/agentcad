@@ -1,0 +1,685 @@
+{
+  "example": {
+    "same_gateway_bytes": "[[\"primary\",\"edit\",\"v1\",\"proposal_then_cut\",null],[\"primary\",\"edit\",\"v1\",\"final\",4],[\"peer\",\"read\",\"v1\",\"final\",2]]",
+    "compatible_stage_outcomes": {
+      "downstream_cut": {
+        "proposal_arrived": false,
+        "accepted": false,
+        "executed": false,
+        "applied": false
+      },
+      "denied": {
+        "proposal_arrived": true,
+        "accepted": false,
+        "executed": false,
+        "applied": false
+      },
+      "accepted_only": {
+        "proposal_arrived": true,
+        "accepted": true,
+        "executed": false,
+        "applied": false
+      },
+      "failed": {
+        "proposal_arrived": true,
+        "accepted": true,
+        "executed": true,
+        "applied": false
+      },
+      "applied": {
+        "proposal_arrived": true,
+        "accepted": true,
+        "executed": true,
+        "applied": true
+      }
+    }
+  },
+  "closed": {
+    "worlds": 768,
+    "questions": 13,
+    "arms": {
+      "one_application": {
+        "distinct_traces": 20,
+        "always_identified": [
+          "same_operation",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied",
+          "candidate_considered_then_omitted"
+        ],
+        "always_unknown": [
+          "attempt_count",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 0,
+          "same_operation": 768,
+          "shared_prefix": 0,
+          "reported_units_and_missing": 0,
+          "upstream_proposal_at_relay": 512,
+          "proposal_arrived": 768,
+          "accepted": 768,
+          "executed": 768,
+          "applied": 768,
+          "candidate_considered_then_omitted": 768,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 5120,
+        "unknown_cells": 4864
+      },
+      "collector_opaque_sdk": {
+        "distinct_traces": 40,
+        "always_identified": [
+          "same_operation",
+          "shared_prefix",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied",
+          "candidate_considered_then_omitted"
+        ],
+        "always_unknown": [
+          "attempt_count",
+          "reported_units_and_missing",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 0,
+          "same_operation": 768,
+          "shared_prefix": 768,
+          "reported_units_and_missing": 0,
+          "upstream_proposal_at_relay": 512,
+          "proposal_arrived": 768,
+          "accepted": 768,
+          "executed": 768,
+          "applied": 768,
+          "candidate_considered_then_omitted": 768,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 5888,
+        "unknown_cells": 4096
+      },
+      "collector_boundary": {
+        "distinct_traces": 16,
+        "always_identified": [
+          "attempt_count",
+          "same_operation",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "proposal_arrived"
+        ],
+        "always_unknown": [
+          "candidate_considered_then_omitted",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 768,
+          "same_operation": 768,
+          "shared_prefix": 768,
+          "reported_units_and_missing": 768,
+          "upstream_proposal_at_relay": 512,
+          "proposal_arrived": 768,
+          "accepted": 256,
+          "executed": 256,
+          "applied": 256,
+          "candidate_considered_then_omitted": 0,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 5120,
+        "unknown_cells": 4864
+      },
+      "collector_receipts": {
+        "distinct_traces": 80,
+        "always_identified": [
+          "attempt_count",
+          "same_operation",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied",
+          "candidate_considered_then_omitted"
+        ],
+        "always_unknown": [
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 768,
+          "same_operation": 768,
+          "shared_prefix": 768,
+          "reported_units_and_missing": 768,
+          "upstream_proposal_at_relay": 512,
+          "proposal_arrived": 768,
+          "accepted": 768,
+          "executed": 768,
+          "applied": 768,
+          "candidate_considered_then_omitted": 768,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 7424,
+        "unknown_cells": 2560
+      },
+      "passive_no_logical_ids": {
+        "distinct_traces": 8,
+        "always_identified": [
+          "attempt_count",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "upstream_proposal_at_relay"
+        ],
+        "always_unknown": [
+          "same_operation",
+          "candidate_considered_then_omitted",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 768,
+          "same_operation": 0,
+          "shared_prefix": 768,
+          "reported_units_and_missing": 768,
+          "upstream_proposal_at_relay": 768,
+          "proposal_arrived": 128,
+          "accepted": 128,
+          "executed": 128,
+          "applied": 128,
+          "candidate_considered_then_omitted": 0,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 3584,
+        "unknown_cells": 6400
+      },
+      "passive": {
+        "distinct_traces": 16,
+        "always_identified": [
+          "attempt_count",
+          "same_operation",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "upstream_proposal_at_relay"
+        ],
+        "always_unknown": [
+          "candidate_considered_then_omitted",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 768,
+          "same_operation": 768,
+          "shared_prefix": 768,
+          "reported_units_and_missing": 768,
+          "upstream_proposal_at_relay": 768,
+          "proposal_arrived": 128,
+          "accepted": 128,
+          "executed": 128,
+          "applied": 128,
+          "candidate_considered_then_omitted": 0,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 4352,
+        "unknown_cells": 5632
+      },
+      "passive_stages": {
+        "distinct_traces": 48,
+        "always_identified": [
+          "attempt_count",
+          "same_operation",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "upstream_proposal_at_relay",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied"
+        ],
+        "always_unknown": [
+          "candidate_considered_then_omitted",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 768,
+          "same_operation": 768,
+          "shared_prefix": 768,
+          "reported_units_and_missing": 768,
+          "upstream_proposal_at_relay": 768,
+          "proposal_arrived": 768,
+          "accepted": 768,
+          "executed": 768,
+          "applied": 768,
+          "candidate_considered_then_omitted": 0,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 6912,
+        "unknown_cells": 3072
+      },
+      "passive_stages_selection": {
+        "distinct_traces": 96,
+        "always_identified": [
+          "attempt_count",
+          "same_operation",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "upstream_proposal_at_relay",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied",
+          "candidate_considered_then_omitted"
+        ],
+        "always_unknown": [
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 768,
+          "same_operation": 768,
+          "shared_prefix": 768,
+          "reported_units_and_missing": 768,
+          "upstream_proposal_at_relay": 768,
+          "proposal_arrived": 768,
+          "accepted": 768,
+          "executed": 768,
+          "applied": 768,
+          "candidate_considered_then_omitted": 768,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 7680,
+        "unknown_cells": 2304
+      },
+      "union": {
+        "distinct_traces": 96,
+        "always_identified": [
+          "attempt_count",
+          "same_operation",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "upstream_proposal_at_relay",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied",
+          "candidate_considered_then_omitted"
+        ],
+        "always_unknown": [
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 768,
+          "same_operation": 768,
+          "shared_prefix": 768,
+          "reported_units_and_missing": 768,
+          "upstream_proposal_at_relay": 768,
+          "proposal_arrived": 768,
+          "accepted": 768,
+          "executed": 768,
+          "applied": 768,
+          "candidate_considered_then_omitted": 768,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 7680,
+        "unknown_cells": 2304
+      }
+    }
+  },
+  "optional_bypass": {
+    "worlds": 1536,
+    "questions": 13,
+    "arms": {
+      "one_application": {
+        "distinct_traces": 20,
+        "always_identified": [
+          "same_operation",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied",
+          "candidate_considered_then_omitted"
+        ],
+        "always_unknown": [
+          "attempt_count",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 0,
+          "same_operation": 1536,
+          "shared_prefix": 0,
+          "reported_units_and_missing": 0,
+          "upstream_proposal_at_relay": 1024,
+          "proposal_arrived": 1536,
+          "accepted": 1536,
+          "executed": 1536,
+          "applied": 1536,
+          "candidate_considered_then_omitted": 1536,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 10240,
+        "unknown_cells": 9728
+      },
+      "collector_opaque_sdk": {
+        "distinct_traces": 80,
+        "always_identified": [
+          "same_operation",
+          "shared_prefix",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied",
+          "candidate_considered_then_omitted"
+        ],
+        "always_unknown": [
+          "attempt_count",
+          "reported_units_and_missing",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 0,
+          "same_operation": 1536,
+          "shared_prefix": 1536,
+          "reported_units_and_missing": 0,
+          "upstream_proposal_at_relay": 1024,
+          "proposal_arrived": 1536,
+          "accepted": 1536,
+          "executed": 1536,
+          "applied": 1536,
+          "candidate_considered_then_omitted": 1536,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 11776,
+        "unknown_cells": 8192
+      },
+      "collector_boundary": {
+        "distinct_traces": 32,
+        "always_identified": [
+          "attempt_count",
+          "same_operation",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "proposal_arrived"
+        ],
+        "always_unknown": [
+          "candidate_considered_then_omitted",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 1536,
+          "same_operation": 1536,
+          "shared_prefix": 1536,
+          "reported_units_and_missing": 1536,
+          "upstream_proposal_at_relay": 1024,
+          "proposal_arrived": 1536,
+          "accepted": 512,
+          "executed": 512,
+          "applied": 512,
+          "candidate_considered_then_omitted": 0,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 10240,
+        "unknown_cells": 9728
+      },
+      "collector_receipts": {
+        "distinct_traces": 160,
+        "always_identified": [
+          "attempt_count",
+          "same_operation",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied",
+          "candidate_considered_then_omitted"
+        ],
+        "always_unknown": [
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 1536,
+          "same_operation": 1536,
+          "shared_prefix": 1536,
+          "reported_units_and_missing": 1536,
+          "upstream_proposal_at_relay": 1024,
+          "proposal_arrived": 1536,
+          "accepted": 1536,
+          "executed": 1536,
+          "applied": 1536,
+          "candidate_considered_then_omitted": 1536,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 14848,
+        "unknown_cells": 5120
+      },
+      "passive_no_logical_ids": {
+        "distinct_traces": 8,
+        "always_identified": [
+          "shared_prefix",
+          "upstream_proposal_at_relay"
+        ],
+        "always_unknown": [
+          "attempt_count",
+          "same_operation",
+          "reported_units_and_missing",
+          "candidate_considered_then_omitted",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 0,
+          "same_operation": 0,
+          "shared_prefix": 1536,
+          "reported_units_and_missing": 0,
+          "upstream_proposal_at_relay": 1536,
+          "proposal_arrived": 256,
+          "accepted": 256,
+          "executed": 256,
+          "applied": 256,
+          "candidate_considered_then_omitted": 0,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 4096,
+        "unknown_cells": 15872
+      },
+      "passive": {
+        "distinct_traces": 16,
+        "always_identified": [
+          "same_operation",
+          "shared_prefix",
+          "upstream_proposal_at_relay"
+        ],
+        "always_unknown": [
+          "attempt_count",
+          "reported_units_and_missing",
+          "candidate_considered_then_omitted",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 0,
+          "same_operation": 1536,
+          "shared_prefix": 1536,
+          "reported_units_and_missing": 0,
+          "upstream_proposal_at_relay": 1536,
+          "proposal_arrived": 256,
+          "accepted": 256,
+          "executed": 256,
+          "applied": 256,
+          "candidate_considered_then_omitted": 0,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 5632,
+        "unknown_cells": 14336
+      },
+      "passive_stages": {
+        "distinct_traces": 48,
+        "always_identified": [
+          "same_operation",
+          "shared_prefix",
+          "upstream_proposal_at_relay",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied"
+        ],
+        "always_unknown": [
+          "attempt_count",
+          "reported_units_and_missing",
+          "candidate_considered_then_omitted",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 0,
+          "same_operation": 1536,
+          "shared_prefix": 1536,
+          "reported_units_and_missing": 0,
+          "upstream_proposal_at_relay": 1536,
+          "proposal_arrived": 1536,
+          "accepted": 1536,
+          "executed": 1536,
+          "applied": 1536,
+          "candidate_considered_then_omitted": 0,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 10752,
+        "unknown_cells": 9216
+      },
+      "passive_stages_selection": {
+        "distinct_traces": 96,
+        "always_identified": [
+          "same_operation",
+          "shared_prefix",
+          "upstream_proposal_at_relay",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied",
+          "candidate_considered_then_omitted"
+        ],
+        "always_unknown": [
+          "attempt_count",
+          "reported_units_and_missing",
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 0,
+          "same_operation": 1536,
+          "shared_prefix": 1536,
+          "reported_units_and_missing": 0,
+          "upstream_proposal_at_relay": 1536,
+          "proposal_arrived": 1536,
+          "accepted": 1536,
+          "executed": 1536,
+          "applied": 1536,
+          "candidate_considered_then_omitted": 1536,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 12288,
+        "unknown_cells": 7680
+      },
+      "union": {
+        "distinct_traces": 192,
+        "always_identified": [
+          "attempt_count",
+          "same_operation",
+          "shared_prefix",
+          "reported_units_and_missing",
+          "upstream_proposal_at_relay",
+          "proposal_arrived",
+          "accepted",
+          "executed",
+          "applied",
+          "candidate_considered_then_omitted"
+        ],
+        "always_unknown": [
+          "effective_inclusion",
+          "charge_first",
+          "current_effect"
+        ],
+        "identified_worlds": {
+          "attempt_count": 1536,
+          "same_operation": 1536,
+          "shared_prefix": 1536,
+          "reported_units_and_missing": 1536,
+          "upstream_proposal_at_relay": 1536,
+          "proposal_arrived": 1536,
+          "accepted": 1536,
+          "executed": 1536,
+          "applied": 1536,
+          "candidate_considered_then_omitted": 1536,
+          "effective_inclusion": 0,
+          "charge_first": 0,
+          "current_effect": 0
+        },
+        "exact_cells": 15360,
+        "unknown_cells": 4608
+      }
+    }
+  }
+}

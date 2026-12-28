@@ -1,0 +1,104 @@
+{
+  "node": "v26.5.1",
+  "sqlite": "3.53.4",
+  "crash": {
+    "before": {
+      "observed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "retry": "inserted"
+    },
+    "after": {
+      "observed": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "retry": "replayed"
+    }
+  },
+  "replication": {
+    "orders": 120,
+    "gaps": 200,
+    "replays": 600,
+    "conflicts": 120,
+    "tombstoneFirst": 60
+  },
+  "allowedFilter": {
+    "before": [
+      "azure",
+      "cobalt"
+    ],
+    "after": [
+      "cobalt",
+      "azure"
+    ],
+    "projected": [
+      "azure",
+      "cobalt"
+    ]
+  },
+  "sql": {
+    "allowed": 12,
+    "denied": 6
+  },
+  "syntheticRanking": {
+    "correct": {
+      "cases": 8,
+      "C_pair": 2,
+      "D_pair": 8,
+      "C_docs": 4,
+      "D_docs": 8,
+      "C_tools": 4,
+      "D_tools": 8
+    },
+    "stale": {
+      "cases": 8,
+      "C_pair": 2,
+      "D_pair": 0,
+      "C_docs": 4,
+      "D_docs": 0,
+      "C_tools": 4,
+      "D_tools": 0
+    },
+    "invalidated": {
+      "cases": 8,
+      "C_pair": 2,
+      "D_pair": 2,
+      "C_docs": 4,
+      "D_docs": 4,
+      "C_tools": 4,
+      "D_tools": 4
+    },
+    "corrected": {
+      "cases": 8,
+      "C_pair": 2,
+      "D_pair": 8,
+      "C_docs": 4,
+      "D_docs": 8,
+      "C_tools": 4,
+      "D_tools": 8
+    }
+  },
+  "localCost": {
+    "events": 10000,
+    "bodyBytes": 256,
+    "fileBytes": 9768960,
+    "appendMs": {
+      "p50": 0.119,
+      "p95": 0.197,
+      "p99": 0.565
+    },
+    "top8Of100Ms": {
+      "p50": 0.09,
+      "p95": 0.111,
+      "p99": 0.125
+    }
+  }
+}
