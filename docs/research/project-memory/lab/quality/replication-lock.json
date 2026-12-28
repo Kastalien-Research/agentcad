@@ -1,0 +1,19 @@
+{
+  "blind/README.md": "3fad429cf7b75e0e4ce4a2165e0f1b0990d45266006c9ad3e859d738e1693f4f",
+  "blind/audit.py": "054a2739c8b7ac49982e9ac3f88ce3972057defceb90821b21bb2f0d8a865c15",
+  "cases": "8a280639be5502d02fc6958fe278a48d72d563e27e0afadd831053f9a24b481c",
+  "grader/oracle.py": "1716f72a8c9ba8dfa792e0a96d206f0be676785683ba4cc0d74060c263e0851d",
+  "local_only/provider.py": "65059cda16c39325ce8ffbd6c7aadad21fec13ccc6b4da0a2ca8e872b8def8d2",
+  "methods/analysis.py": "ffbea3d35fb7a2ad06a249ce27cb69b7810c4d6cae056b4e76c607cadca4e10a",
+  "replication-plan.md": "f1ccd89b443536270bf2ce113c93602e6fe322119cd647bcccf3d59a5477ce13",
+  "replication-seeds.json": "8b6d5d88323f01e12bb3b2f0fcd571b3109d66f54fe8433bc8c545378a396f8b",
+  "replication.py": "3a4d880a04a628dee7a9f943d229e95903e625733e1fc786077af692e2cc61cb",
+  "replication_score.py": "2ce6eda540b507a290a1700d51a7ea1dfe66694033b36cd3343ca8caacdfafc2",
+  "routing-lock.json": "ff25f2819688b60c05a48d73a57d0e840c3ddc2df49ea98531157e92f182d2c2",
+  "routing-observations.jsonl": "241cf48eeac66ff1f90c3e2e31f1c88370b5b691dcb5b6e71eac69726bfc575b",
+  "routing.py": "e57f5fb86ea49b1a6f2816a8035e1f7d14e9f49dfd6fb68978e59e4206bebad4",
+  "routing_score.py": "a9c2b63bd43838583039ffe6314e58140851b64afa273e4c1abb3f7fe6510dea",
+  "schedule": "0757f36bb778b08ce43f63f265b9b2cc83ee8a9aad8ef191614d9b918f2e69c8",
+  "study.py": "ec468f33439132846e541163fe8ea357cdae52f872675c6fdc15ed7867814b33",
+  "trial.py": "1a77f431a26cfbd914410361c221f14dd831e30c3ae4e1704a7aeb6f48acc6a7"
+}

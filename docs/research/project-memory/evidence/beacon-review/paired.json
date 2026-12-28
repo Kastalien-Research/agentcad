@@ -1,0 +1,165 @@
+{
+  "N": 2000,
+  "seed": 20261228,
+  "steps_after_reversal": 6,
+  "k": 5,
+  "zero_strength_equal": true,
+  "rows": [
+    {
+      "pSelf": 0,
+      "pInvalid": 0,
+      "arms": [
+        {
+          "name": "C",
+          "before": 715,
+          "miss": 518
+        },
+        {
+          "name": "D naive",
+          "before": 2000,
+          "miss": 1840
+        },
+        {
+          "name": "D guarded",
+          "before": 2000,
+          "miss": 774
+        }
+      ],
+      "guarded_minus_C_miss_pp": 12.8,
+      "paired_approx_95_pp": [
+        11.34,
+        14.26
+      ]
+    },
+    {
+      "pSelf": 0,
+      "pInvalid": 0.7,
+      "arms": [
+        {
+          "name": "C",
+          "before": 715,
+          "miss": 518
+        },
+        {
+          "name": "D naive",
+          "before": 2000,
+          "miss": 925
+        },
+        {
+          "name": "D guarded",
+          "before": 2000,
+          "miss": 597
+        }
+      ],
+      "guarded_minus_C_miss_pp": 3.95,
+      "paired_approx_95_pp": [
+        3.1,
+        4.8
+      ]
+    },
+    {
+      "pSelf": 0.5,
+      "pInvalid": 0,
+      "arms": [
+        {
+          "name": "C",
+          "before": 1365,
+          "miss": 807
+        },
+        {
+          "name": "D naive",
+          "before": 2000,
+          "miss": 1907
+        },
+        {
+          "name": "D guarded",
+          "before": 2000,
+          "miss": 1105
+        }
+      ],
+      "guarded_minus_C_miss_pp": 14.9,
+      "paired_approx_95_pp": [
+        13.34,
+        16.46
+      ]
+    },
+    {
+      "pSelf": 0.5,
+      "pInvalid": 0.7,
+      "arms": [
+        {
+          "name": "C",
+          "before": 1365,
+          "miss": 609
+        },
+        {
+          "name": "D naive",
+          "before": 2000,
+          "miss": 945
+        },
+        {
+          "name": "D guarded",
+          "before": 2000,
+          "miss": 694
+        }
+      ],
+      "guarded_minus_C_miss_pp": 4.25,
+      "paired_approx_95_pp": [
+        3.37,
+        5.13
+      ]
+    },
+    {
+      "pSelf": 1,
+      "pInvalid": 0,
+      "arms": [
+        {
+          "name": "C",
+          "before": 2000,
+          "miss": 1840
+        },
+        {
+          "name": "D naive",
+          "before": 2000,
+          "miss": 2000
+        },
+        {
+          "name": "D guarded",
+          "before": 2000,
+          "miss": 1994
+        }
+      ],
+      "guarded_minus_C_miss_pp": 7.7,
+      "paired_approx_95_pp": [
+        6.53,
+        8.87
+      ]
+    },
+    {
+      "pSelf": 1,
+      "pInvalid": 0.7,
+      "arms": [
+        {
+          "name": "C",
+          "before": 2000,
+          "miss": 925
+        },
+        {
+          "name": "D naive",
+          "before": 2000,
+          "miss": 976
+        },
+        {
+          "name": "D guarded",
+          "before": 2000,
+          "miss": 975
+        }
+      ],
+      "guarded_minus_C_miss_pp": 2.5,
+      "paired_approx_95_pp": [
+        1.82,
+        3.18
+      ]
+    }
+  ]
+}

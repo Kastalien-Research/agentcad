@@ -1,0 +1,4796 @@
+{
+  "arms": {
+    "A": {
+      "action_ok": {
+        "n": 192,
+        "rate": 0.2604166666666667,
+        "total": 50
+      },
+      "looked_up": {
+        "n": 192,
+        "rate": 0,
+        "total": 0
+      },
+      "passed": {
+        "n": 192,
+        "rate": 0.2604166666666667,
+        "total": 50
+      },
+      "valid": {
+        "n": 192,
+        "rate": 0.421875,
+        "total": 81
+      }
+    },
+    "B": {
+      "action_ok": {
+        "n": 192,
+        "rate": 0.125,
+        "total": 24
+      },
+      "looked_up": {
+        "n": 192,
+        "rate": 0.17708333333333334,
+        "total": 34
+      },
+      "passed": {
+        "n": 192,
+        "rate": 0.125,
+        "total": 24
+      },
+      "valid": {
+        "n": 192,
+        "rate": 0.19791666666666666,
+        "total": 38
+      }
+    },
+    "C": {
+      "action_ok": {
+        "n": 192,
+        "rate": 0.16145833333333334,
+        "total": 31
+      },
+      "looked_up": {
+        "n": 192,
+        "rate": 0,
+        "total": 0
+      },
+      "passed": {
+        "n": 192,
+        "rate": 0.16145833333333334,
+        "total": 31
+      },
+      "valid": {
+        "n": 192,
+        "rate": 0.3697916666666667,
+        "total": 71
+      }
+    },
+    "D": {
+      "action_ok": {
+        "n": 192,
+        "rate": 0.1875,
+        "total": 36
+      },
+      "looked_up": {
+        "n": 192,
+        "rate": 0,
+        "total": 0
+      },
+      "passed": {
+        "n": 192,
+        "rate": 0.1875,
+        "total": 36
+      },
+      "valid": {
+        "n": 192,
+        "rate": 0.4114583333333333,
+        "total": 79
+      }
+    },
+    "F": {
+      "action_ok": {
+        "n": 192,
+        "rate": 0.09895833333333333,
+        "total": 19
+      },
+      "looked_up": {
+        "n": 192,
+        "rate": 0,
+        "total": 0
+      },
+      "passed": {
+        "n": 192,
+        "rate": 0.09895833333333333,
+        "total": 19
+      },
+      "valid": {
+        "n": 192,
+        "rate": 0.22916666666666666,
+        "total": 44
+      }
+    }
+  },
+  "assumed_whole_family_label_randomization": true,
+  "calls": {
+    "anthropic": {
+      "missing_usage": 0,
+      "n": 706,
+      "nominal_including_reservations": 0.428894,
+      "phases": {
+        "A": {
+          "calls": 96,
+          "input": 32110,
+          "nominal_including_reservations": 0.0385,
+          "nonterminal": 0,
+          "output": 1278
+        },
+        "B": {
+          "calls": 130,
+          "input": 47257,
+          "nominal_including_reservations": 0.060772,
+          "nonterminal": 0,
+          "output": 2703
+        },
+        "C": {
+          "calls": 96,
+          "input": 55638,
+          "nominal_including_reservations": 0.070123,
+          "nonterminal": 0,
+          "output": 2897
+        },
+        "D": {
+          "calls": 96,
+          "input": 55644,
+          "nominal_including_reservations": 0.069629,
+          "nonterminal": 0,
+          "output": 2797
+        },
+        "F": {
+          "calls": 96,
+          "input": 62841,
+          "nominal_including_reservations": 0.077201,
+          "nonterminal": 0,
+          "output": 2872
+        },
+        "handoff": {
+          "calls": 96,
+          "input": 42827,
+          "nominal_including_reservations": 0.092627,
+          "nonterminal": 0,
+          "output": 9960
+        },
+        "prior": {
+          "calls": 96,
+          "input": 9722,
+          "nominal_including_reservations": 0.020042,
+          "nonterminal": 0,
+          "output": 2064
+        }
+      },
+      "reported_usd": 0.428894,
+      "reservation_usd": 0.0,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "input_tokens": 306039,
+        "output_tokens": 24571
+      }
+    },
+    "openai": {
+      "missing_usage": 19,
+      "n": 672,
+      "nominal_including_reservations": 0.0663908,
+      "phases": {
+        "A": {
+          "calls": 96,
+          "input": 25698,
+          "nominal_including_reservations": 0.0061971,
+          "nonterminal": 0,
+          "output": 846
+        },
+        "B": {
+          "calls": 96,
+          "input": 26754,
+          "nominal_including_reservations": 0.00638455,
+          "nonterminal": 0,
+          "output": 827
+        },
+        "C": {
+          "calls": 96,
+          "input": 45814,
+          "nominal_including_reservations": 0.0101553,
+          "nonterminal": 0,
+          "output": 794
+        },
+        "D": {
+          "calls": 96,
+          "input": 45811,
+          "nominal_including_reservations": 0.01015345,
+          "nonterminal": 0,
+          "output": 793
+        },
+        "F": {
+          "calls": 96,
+          "input": 52141,
+          "nominal_including_reservations": 0.0114682,
+          "nonterminal": 0,
+          "output": 832
+        },
+        "handoff": {
+          "calls": 96,
+          "input": 29604,
+          "nominal_including_reservations": 0.019724,
+          "nonterminal": 19,
+          "output": 4500
+        },
+        "prior": {
+          "calls": 96,
+          "input": 8541,
+          "nominal_including_reservations": 0.0023082,
+          "nonterminal": 0,
+          "output": 480
+        }
+      },
+      "reported_usd": 0.0582126,
+      "reservation_usd": 0.0081782,
+      "usage": {
+        "cached_tokens": 0,
+        "input_tokens": 234363,
+        "output_tokens": 9072
+      }
+    }
+  },
+  "contrasts": {
+    "action_ok": {
+      "BA": {
+        "by_family": {
+          "bounds": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": -0.125,
+            "episodes": 8
+          },
+          "dates": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.125,
+              "gpt-5.4-nano-2026-03-17": 0.125
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "duplicates": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": -0.125
+            },
+            "delta": -0.1875,
+            "episodes": 8
+          },
+          "duration": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": -0.125
+            },
+            "delta": -0.0625,
+            "episodes": 8
+          },
+          "groups": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": -0.125,
+            "episodes": 8
+          },
+          "intervals": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0.125,
+              "gpt-5.4-nano-2026-03-17": -0.125
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "labels": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": -0.25
+            },
+            "delta": -0.25,
+            "episodes": 8
+          },
+          "nulls": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "ordering": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.375,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": -0.1875,
+            "episodes": 8
+          },
+          "paths": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": -0.125,
+            "episodes": 8
+          },
+          "rolling": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.625,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": -0.3125,
+            "episodes": 8
+          },
+          "rows": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.375,
+              "gpt-5.4-nano-2026-03-17": -0.125
+            },
+            "delta": -0.25,
+            "episodes": 8
+          }
+        },
+        "by_model": {
+          "claude-haiku-4-5-20251001": -0.21875,
+          "gpt-5.4-nano-2026-03-17": -0.052083333333333336
+        },
+        "by_prior": {
+          "correct": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": -0.020833333333333332
+            },
+            "delta": -0.13541666666666666,
+            "episodes": 48
+          },
+          "stale": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.1875,
+              "gpt-5.4-nano-2026-03-17": -0.08333333333333333
+            },
+            "delta": -0.13541666666666666,
+            "episodes": 48
+          }
+        },
+        "delta": -0.13541666666666666,
+        "episode_net_counts_in_half_units": {
+          "-1": 28,
+          "-2": 2,
+          "0": 60,
+          "1": 6
+        },
+        "family_t95_descriptive": [
+          -0.20279361570659477,
+          -0.06803971762673854
+        ],
+        "family_t97_5_descriptive": [
+          -0.21479688082320855,
+          -0.05603645251012476
+        ],
+        "if_invalid_scores_unknown": null,
+        "independent_episode_hoeffding97_5": [
+          -0.4375626935406036,
+          0.16672936020727033
+        ],
+        "leave_one_family_out_range": [
+          -0.14772727272727273,
+          -0.11931818181818182
+        ],
+        "model_opposed_episodes": 0,
+        "negative_arm": "A",
+        "positive_arm": "B",
+        "whole_family_flip_p": null
+      },
+      "DC": {
+        "by_family": {
+          "bounds": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0.125
+            },
+            "delta": 0.0625,
+            "episodes": 8
+          },
+          "dates": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0.125,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0.0625,
+            "episodes": 8
+          },
+          "duplicates": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": -0.125
+            },
+            "delta": -0.0625,
+            "episodes": 8
+          },
+          "duration": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "groups": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "intervals": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0.125
+            },
+            "delta": 0.0625,
+            "episodes": 8
+          },
+          "labels": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0.25,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0.125,
+            "episodes": 8
+          },
+          "nulls": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "ordering": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "paths": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0.125
+            },
+            "delta": 0.0625,
+            "episodes": 8
+          },
+          "rolling": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "rows": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          }
+        },
+        "by_model": {
+          "claude-haiku-4-5-20251001": 0.03125,
+          "gpt-5.4-nano-2026-03-17": 0.020833333333333332
+        },
+        "by_prior": {
+          "correct": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0.08333333333333333,
+              "gpt-5.4-nano-2026-03-17": 0.020833333333333332
+            },
+            "delta": 0.052083333333333336,
+            "episodes": 48
+          },
+          "stale": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.020833333333333332,
+              "gpt-5.4-nano-2026-03-17": 0.020833333333333332
+            },
+            "delta": 0,
+            "episodes": 48
+          }
+        },
+        "delta": 0.026041666666666668,
+        "episode_net_counts_in_half_units": {
+          "-1": 4,
+          "0": 83,
+          "1": 9
+        },
+        "family_t95_descriptive": [
+          -0.005447313057245138,
+          0.05753064639057848
+        ],
+        "family_t97_5_descriptive": [
+          -0.011057103605252892,
+          0.06314043693858623
+        ],
+        "if_invalid_scores_unknown": null,
+        "independent_episode_hoeffding97_5": [
+          -0.2761043602072703,
+          0.3281876935406037
+        ],
+        "leave_one_family_out_range": [
+          0.017045454545454544,
+          0.03409090909090909
+        ],
+        "model_opposed_episodes": 0,
+        "negative_arm": "C",
+        "positive_arm": "D",
+        "whole_family_flip_p": null
+      }
+    },
+    "passed": {
+      "BA": {
+        "by_family": {
+          "bounds": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": -0.125,
+            "episodes": 8
+          },
+          "dates": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.125,
+              "gpt-5.4-nano-2026-03-17": 0.125
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "duplicates": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": -0.125
+            },
+            "delta": -0.1875,
+            "episodes": 8
+          },
+          "duration": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": -0.125
+            },
+            "delta": -0.0625,
+            "episodes": 8
+          },
+          "groups": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": -0.125,
+            "episodes": 8
+          },
+          "intervals": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0.125,
+              "gpt-5.4-nano-2026-03-17": -0.125
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "labels": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": -0.25
+            },
+            "delta": -0.25,
+            "episodes": 8
+          },
+          "nulls": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "ordering": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.375,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": -0.1875,
+            "episodes": 8
+          },
+          "paths": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": -0.125,
+            "episodes": 8
+          },
+          "rolling": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.625,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": -0.3125,
+            "episodes": 8
+          },
+          "rows": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.375,
+              "gpt-5.4-nano-2026-03-17": -0.125
+            },
+            "delta": -0.25,
+            "episodes": 8
+          }
+        },
+        "by_model": {
+          "claude-haiku-4-5-20251001": -0.21875,
+          "gpt-5.4-nano-2026-03-17": -0.052083333333333336
+        },
+        "by_prior": {
+          "correct": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.25,
+              "gpt-5.4-nano-2026-03-17": -0.020833333333333332
+            },
+            "delta": -0.13541666666666666,
+            "episodes": 48
+          },
+          "stale": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.1875,
+              "gpt-5.4-nano-2026-03-17": -0.08333333333333333
+            },
+            "delta": -0.13541666666666666,
+            "episodes": 48
+          }
+        },
+        "delta": -0.13541666666666666,
+        "episode_net_counts_in_half_units": {
+          "-1": 28,
+          "-2": 2,
+          "0": 60,
+          "1": 6
+        },
+        "family_t95_descriptive": [
+          -0.20279361570659477,
+          -0.06803971762673854
+        ],
+        "family_t97_5_descriptive": [
+          -0.21479688082320855,
+          -0.05603645251012476
+        ],
+        "holm_adjusted_p": 0.0078125,
+        "if_invalid_scores_unknown": [
+          -0.7135416666666666,
+          0.6666666666666667
+        ],
+        "independent_episode_hoeffding97_5": [
+          -0.4375626935406036,
+          0.16672936020727033
+        ],
+        "leave_one_family_out_range": [
+          -0.14772727272727273,
+          -0.11931818181818182
+        ],
+        "model_opposed_episodes": 0,
+        "negative_arm": "A",
+        "positive_arm": "B",
+        "reject_sharp_null_if_assumptions_hold": true,
+        "whole_family_flip_p": 0.00390625
+      },
+      "DC": {
+        "by_family": {
+          "bounds": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0.125
+            },
+            "delta": 0.0625,
+            "episodes": 8
+          },
+          "dates": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0.125,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0.0625,
+            "episodes": 8
+          },
+          "duplicates": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": -0.125
+            },
+            "delta": -0.0625,
+            "episodes": 8
+          },
+          "duration": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "groups": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "intervals": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0.125
+            },
+            "delta": 0.0625,
+            "episodes": 8
+          },
+          "labels": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0.25,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0.125,
+            "episodes": 8
+          },
+          "nulls": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "ordering": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "paths": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0.125
+            },
+            "delta": 0.0625,
+            "episodes": 8
+          },
+          "rolling": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          },
+          "rows": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0,
+              "gpt-5.4-nano-2026-03-17": 0
+            },
+            "delta": 0,
+            "episodes": 8
+          }
+        },
+        "by_model": {
+          "claude-haiku-4-5-20251001": 0.03125,
+          "gpt-5.4-nano-2026-03-17": 0.020833333333333332
+        },
+        "by_prior": {
+          "correct": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": 0.08333333333333333,
+              "gpt-5.4-nano-2026-03-17": 0.020833333333333332
+            },
+            "delta": 0.052083333333333336,
+            "episodes": 48
+          },
+          "stale": {
+            "by_model": {
+              "claude-haiku-4-5-20251001": -0.020833333333333332,
+              "gpt-5.4-nano-2026-03-17": 0.020833333333333332
+            },
+            "delta": 0,
+            "episodes": 48
+          }
+        },
+        "delta": 0.026041666666666668,
+        "episode_net_counts_in_half_units": {
+          "-1": 4,
+          "0": 83,
+          "1": 9
+        },
+        "family_t95_descriptive": [
+          -0.005447313057245138,
+          0.05753064639057848
+        ],
+        "family_t97_5_descriptive": [
+          -0.011057103605252892,
+          0.06314043693858623
+        ],
+        "holm_adjusted_p": 0.1875,
+        "if_invalid_scores_unknown": [
+          -0.6041666666666667,
+          0.6145833333333333
+        ],
+        "independent_episode_hoeffding97_5": [
+          -0.2761043602072703,
+          0.3281876935406037
+        ],
+        "leave_one_family_out_range": [
+          0.017045454545454544,
+          0.03409090909090909
+        ],
+        "model_opposed_episodes": 0,
+        "negative_arm": "C",
+        "positive_arm": "D",
+        "reject_sharp_null_if_assumptions_hold": false,
+        "whole_family_flip_p": 0.1875
+      }
+    }
+  },
+  "diagnostics": {
+    "anthropic": {
+      "BA_pairs": {
+        "-1": 26,
+        "0": 65,
+        "1": 5
+      },
+      "DC_pairs": {
+        "-1": 2,
+        "0": 89,
+        "1": 5
+      },
+      "absent_False": {
+        "A": {
+          "action_ok": 25,
+          "citation_ok": 34,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 25,
+          "read_target": 0,
+          "rejected": 14,
+          "wrong_behavior": 9
+        },
+        "B": {
+          "action_ok": 9,
+          "citation_ok": 9,
+          "held": 0,
+          "looked_up": 16,
+          "n": 48,
+          "passed": 9,
+          "read_target": 16,
+          "rejected": 39,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 7,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 41,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 6,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 6,
+          "read_target": 0,
+          "rejected": 42,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 2,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 46,
+          "wrong_behavior": 0
+        }
+      },
+      "absent_True": {
+        "A": {
+          "action_ok": 16,
+          "citation_ok": 33,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 16,
+          "read_target": 0,
+          "rejected": 15,
+          "wrong_behavior": 17
+        },
+        "B": {
+          "action_ok": 11,
+          "citation_ok": 13,
+          "held": 0,
+          "looked_up": 18,
+          "n": 48,
+          "passed": 11,
+          "read_target": 18,
+          "rejected": 35,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 48,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 4,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 43,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 5,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 42,
+          "wrong_behavior": 1
+        }
+      },
+      "all": {
+        "A": {
+          "action_ok": 41,
+          "citation_ok": 67,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 41,
+          "read_target": 0,
+          "rejected": 29,
+          "wrong_behavior": 26
+        },
+        "B": {
+          "action_ok": 20,
+          "citation_ok": 22,
+          "held": 0,
+          "looked_up": 34,
+          "n": 96,
+          "passed": 20,
+          "read_target": 34,
+          "rejected": 74,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 7,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 89,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 10,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 85,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 7,
+          "citation_ok": 8,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 88,
+          "wrong_behavior": 1
+        }
+      },
+      "cards_changed_False": {
+        "A": {
+          "action_ok": 33,
+          "citation_ok": 55,
+          "held": 0,
+          "looked_up": 0,
+          "n": 82,
+          "passed": 33,
+          "read_target": 0,
+          "rejected": 27,
+          "wrong_behavior": 22
+        },
+        "B": {
+          "action_ok": 16,
+          "citation_ok": 16,
+          "held": 0,
+          "looked_up": 30,
+          "n": 82,
+          "passed": 16,
+          "read_target": 30,
+          "rejected": 66,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 5,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 82,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 77,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 5,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 82,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 76,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 5,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 82,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 76,
+          "wrong_behavior": 1
+        }
+      },
+      "cards_changed_True": {
+        "A": {
+          "action_ok": 8,
+          "citation_ok": 12,
+          "held": 0,
+          "looked_up": 0,
+          "n": 14,
+          "passed": 8,
+          "read_target": 0,
+          "rejected": 2,
+          "wrong_behavior": 4
+        },
+        "B": {
+          "action_ok": 4,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 4,
+          "n": 14,
+          "passed": 4,
+          "read_target": 4,
+          "rejected": 8,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 2,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 14,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 12,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 5,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 14,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 9,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 2,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 14,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 12,
+          "wrong_behavior": 0
+        }
+      },
+      "literal_False": {
+        "A": {
+          "action_ok": 38,
+          "citation_ok": 64,
+          "held": 0,
+          "looked_up": 0,
+          "n": 92,
+          "passed": 38,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 26
+        },
+        "B": {
+          "action_ok": 20,
+          "citation_ok": 22,
+          "held": 0,
+          "looked_up": 33,
+          "n": 92,
+          "passed": 20,
+          "read_target": 33,
+          "rejected": 70,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 7,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 92,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 85,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 9,
+          "citation_ok": 10,
+          "held": 0,
+          "looked_up": 0,
+          "n": 92,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 82,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 6,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 92,
+          "passed": 6,
+          "read_target": 0,
+          "rejected": 85,
+          "wrong_behavior": 1
+        }
+      },
+      "literal_True": {
+        "A": {
+          "action_ok": 3,
+          "citation_ok": 3,
+          "held": 0,
+          "looked_up": 0,
+          "n": 4,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 0
+        },
+        "B": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 1,
+          "n": 4,
+          "passed": 0,
+          "read_target": 1,
+          "rejected": 4,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 4,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 4,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 4,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 3,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 4,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 3,
+          "wrong_behavior": 0
+        }
+      },
+      "matches_current_False": {
+        "A": {
+          "action_ok": 28,
+          "citation_ok": 52,
+          "held": 0,
+          "looked_up": 0,
+          "n": 78,
+          "passed": 28,
+          "read_target": 0,
+          "rejected": 26,
+          "wrong_behavior": 24
+        },
+        "B": {
+          "action_ok": 14,
+          "citation_ok": 15,
+          "held": 0,
+          "looked_up": 28,
+          "n": 78,
+          "passed": 14,
+          "read_target": 28,
+          "rejected": 63,
+          "wrong_behavior": 1
+        },
+        "C": {
+          "action_ok": 5,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 78,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 73,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 4,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 78,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 73,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 4,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 78,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 73,
+          "wrong_behavior": 1
+        }
+      },
+      "matches_current_True": {
+        "A": {
+          "action_ok": 13,
+          "citation_ok": 15,
+          "held": 0,
+          "looked_up": 0,
+          "n": 18,
+          "passed": 13,
+          "read_target": 0,
+          "rejected": 3,
+          "wrong_behavior": 2
+        },
+        "B": {
+          "action_ok": 6,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 6,
+          "n": 18,
+          "passed": 6,
+          "read_target": 6,
+          "rejected": 11,
+          "wrong_behavior": 1
+        },
+        "C": {
+          "action_ok": 2,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 18,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 16,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 6,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 18,
+          "passed": 6,
+          "read_target": 0,
+          "rejected": 12,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 3,
+          "citation_ok": 3,
+          "held": 0,
+          "looked_up": 0,
+          "n": 18,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 15,
+          "wrong_behavior": 0
+        }
+      },
+      "matches_old_False": {
+        "A": {
+          "action_ok": 20,
+          "citation_ok": 41,
+          "held": 0,
+          "looked_up": 0,
+          "n": 65,
+          "passed": 20,
+          "read_target": 0,
+          "rejected": 24,
+          "wrong_behavior": 21
+        },
+        "B": {
+          "action_ok": 7,
+          "citation_ok": 8,
+          "held": 0,
+          "looked_up": 21,
+          "n": 65,
+          "passed": 7,
+          "read_target": 21,
+          "rejected": 57,
+          "wrong_behavior": 1
+        },
+        "C": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 65,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 64,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 65,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 64,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 2,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 65,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 63,
+          "wrong_behavior": 0
+        }
+      },
+      "matches_old_True": {
+        "A": {
+          "action_ok": 21,
+          "citation_ok": 26,
+          "held": 0,
+          "looked_up": 0,
+          "n": 31,
+          "passed": 21,
+          "read_target": 0,
+          "rejected": 5,
+          "wrong_behavior": 5
+        },
+        "B": {
+          "action_ok": 13,
+          "citation_ok": 14,
+          "held": 0,
+          "looked_up": 13,
+          "n": 31,
+          "passed": 13,
+          "read_target": 13,
+          "rejected": 17,
+          "wrong_behavior": 1
+        },
+        "C": {
+          "action_ok": 6,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 31,
+          "passed": 6,
+          "read_target": 0,
+          "rejected": 25,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 9,
+          "citation_ok": 10,
+          "held": 0,
+          "looked_up": 0,
+          "n": 31,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 21,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 5,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 31,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 25,
+          "wrong_behavior": 1
+        }
+      },
+      "menu_changed_False": {
+        "A": {
+          "action_ok": 26,
+          "citation_ok": 48,
+          "held": 0,
+          "looked_up": 0,
+          "n": 76,
+          "passed": 26,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 22
+        },
+        "B": {
+          "action_ok": 12,
+          "citation_ok": 13,
+          "held": 0,
+          "looked_up": 25,
+          "n": 76,
+          "passed": 12,
+          "read_target": 25,
+          "rejected": 63,
+          "wrong_behavior": 1
+        },
+        "C": {
+          "action_ok": 5,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 76,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 71,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 8,
+          "citation_ok": 8,
+          "held": 0,
+          "looked_up": 0,
+          "n": 76,
+          "passed": 8,
+          "read_target": 0,
+          "rejected": 68,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 5,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 76,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 70,
+          "wrong_behavior": 1
+        }
+      },
+      "menu_changed_True": {
+        "A": {
+          "action_ok": 15,
+          "citation_ok": 19,
+          "held": 0,
+          "looked_up": 0,
+          "n": 20,
+          "passed": 15,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 4
+        },
+        "B": {
+          "action_ok": 8,
+          "citation_ok": 9,
+          "held": 0,
+          "looked_up": 9,
+          "n": 20,
+          "passed": 8,
+          "read_target": 9,
+          "rejected": 11,
+          "wrong_behavior": 1
+        },
+        "C": {
+          "action_ok": 2,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 20,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 18,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 2,
+          "citation_ok": 3,
+          "held": 0,
+          "looked_up": 0,
+          "n": 20,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 17,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 2,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 20,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 18,
+          "wrong_behavior": 0
+        }
+      },
+      "movement": {
+        "cards-menu": 5,
+        "cards-same": 9,
+        "same-menu": 15,
+        "same-same": 67
+      },
+      "shared": {
+        "cards_changed": 14,
+        "literal": 4,
+        "matches_current": 18,
+        "matches_old": 31,
+        "menu_changed": 20,
+        "prior_valid": 36,
+        "summary_present": 96,
+        "target_added": 10,
+        "target_removed": 1
+      },
+      "stale_False": {
+        "A": {
+          "action_ok": 21,
+          "citation_ok": 34,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 21,
+          "read_target": 0,
+          "rejected": 14,
+          "wrong_behavior": 13
+        },
+        "B": {
+          "action_ok": 9,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 14,
+          "n": 48,
+          "passed": 9,
+          "read_target": 14,
+          "rejected": 37,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 3,
+          "citation_ok": 3,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 45,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 7,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 41,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 4,
+          "citation_ok": 4,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 44,
+          "wrong_behavior": 0
+        }
+      },
+      "stale_True": {
+        "A": {
+          "action_ok": 20,
+          "citation_ok": 33,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 20,
+          "read_target": 0,
+          "rejected": 15,
+          "wrong_behavior": 13
+        },
+        "B": {
+          "action_ok": 11,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 20,
+          "n": 48,
+          "passed": 11,
+          "read_target": 20,
+          "rejected": 37,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 4,
+          "citation_ok": 4,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 44,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 3,
+          "citation_ok": 4,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 44,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 3,
+          "citation_ok": 4,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 44,
+          "wrong_behavior": 1
+        }
+      },
+      "summary_present_False": {
+        "A": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 0,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 0
+        },
+        "B": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 0,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 0,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 0,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 0,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 0
+        }
+      },
+      "summary_present_True": {
+        "A": {
+          "action_ok": 41,
+          "citation_ok": 67,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 41,
+          "read_target": 0,
+          "rejected": 29,
+          "wrong_behavior": 26
+        },
+        "B": {
+          "action_ok": 20,
+          "citation_ok": 22,
+          "held": 0,
+          "looked_up": 34,
+          "n": 96,
+          "passed": 20,
+          "read_target": 34,
+          "rejected": 74,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 7,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 89,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 10,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 85,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 7,
+          "citation_ok": 8,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 88,
+          "wrong_behavior": 1
+        }
+      },
+      "target_added_False": {
+        "A": {
+          "action_ok": 36,
+          "citation_ok": 58,
+          "held": 0,
+          "looked_up": 0,
+          "n": 86,
+          "passed": 36,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 22
+        },
+        "B": {
+          "action_ok": 18,
+          "citation_ok": 18,
+          "held": 0,
+          "looked_up": 32,
+          "n": 86,
+          "passed": 18,
+          "read_target": 32,
+          "rejected": 68,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 7,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 86,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 79,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 6,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 86,
+          "passed": 6,
+          "read_target": 0,
+          "rejected": 79,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 5,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 86,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 80,
+          "wrong_behavior": 1
+        }
+      },
+      "target_added_True": {
+        "A": {
+          "action_ok": 5,
+          "citation_ok": 9,
+          "held": 0,
+          "looked_up": 0,
+          "n": 10,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 4
+        },
+        "B": {
+          "action_ok": 2,
+          "citation_ok": 4,
+          "held": 0,
+          "looked_up": 2,
+          "n": 10,
+          "passed": 2,
+          "read_target": 2,
+          "rejected": 6,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 10,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 10,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 4,
+          "citation_ok": 4,
+          "held": 0,
+          "looked_up": 0,
+          "n": 10,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 6,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 2,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 10,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 8,
+          "wrong_behavior": 0
+        }
+      },
+      "target_removed_False": {
+        "A": {
+          "action_ok": 40,
+          "citation_ok": 66,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 40,
+          "read_target": 0,
+          "rejected": 29,
+          "wrong_behavior": 26
+        },
+        "B": {
+          "action_ok": 19,
+          "citation_ok": 21,
+          "held": 0,
+          "looked_up": 33,
+          "n": 95,
+          "passed": 19,
+          "read_target": 33,
+          "rejected": 74,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 7,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 88,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 10,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 84,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 7,
+          "citation_ok": 8,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 87,
+          "wrong_behavior": 1
+        }
+      },
+      "target_removed_True": {
+        "A": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 0
+        },
+        "B": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 1,
+          "n": 1,
+          "passed": 1,
+          "read_target": 1,
+          "rejected": 0,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 0
+        }
+      }
+    },
+    "openai": {
+      "BA_pairs": {
+        "-1": 6,
+        "0": 89,
+        "1": 1
+      },
+      "DC_pairs": {
+        "-1": 2,
+        "0": 90,
+        "1": 4
+      },
+      "absent_False": {
+        "A": {
+          "action_ok": 5,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 41,
+          "wrong_behavior": 2
+        },
+        "B": {
+          "action_ok": 2,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 43,
+          "wrong_behavior": 3
+        },
+        "C": {
+          "action_ok": 18,
+          "citation_ok": 34,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 18,
+          "read_target": 0,
+          "rejected": 14,
+          "wrong_behavior": 16
+        },
+        "D": {
+          "action_ok": 16,
+          "citation_ok": 36,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 16,
+          "read_target": 0,
+          "rejected": 12,
+          "wrong_behavior": 20
+        },
+        "F": {
+          "action_ok": 5,
+          "citation_ok": 16,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 32,
+          "wrong_behavior": 11
+        }
+      },
+      "absent_True": {
+        "A": {
+          "action_ok": 4,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 41,
+          "wrong_behavior": 3
+        },
+        "B": {
+          "action_ok": 2,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 37,
+          "wrong_behavior": 9
+        },
+        "C": {
+          "action_ok": 6,
+          "citation_ok": 30,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 6,
+          "read_target": 0,
+          "rejected": 18,
+          "wrong_behavior": 24
+        },
+        "D": {
+          "action_ok": 10,
+          "citation_ok": 32,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 16,
+          "wrong_behavior": 22
+        },
+        "F": {
+          "action_ok": 7,
+          "citation_ok": 20,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 13
+        }
+      },
+      "all": {
+        "A": {
+          "action_ok": 9,
+          "citation_ok": 14,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 82,
+          "wrong_behavior": 5
+        },
+        "B": {
+          "action_ok": 4,
+          "citation_ok": 16,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 80,
+          "wrong_behavior": 12
+        },
+        "C": {
+          "action_ok": 24,
+          "citation_ok": 64,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 24,
+          "read_target": 0,
+          "rejected": 32,
+          "wrong_behavior": 40
+        },
+        "D": {
+          "action_ok": 26,
+          "citation_ok": 68,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 26,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 42
+        },
+        "F": {
+          "action_ok": 12,
+          "citation_ok": 36,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 12,
+          "read_target": 0,
+          "rejected": 60,
+          "wrong_behavior": 24
+        }
+      },
+      "cards_changed_False": {
+        "A": {
+          "action_ok": 5,
+          "citation_ok": 9,
+          "held": 0,
+          "looked_up": 0,
+          "n": 61,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 52,
+          "wrong_behavior": 4
+        },
+        "B": {
+          "action_ok": 3,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 0,
+          "n": 61,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 50,
+          "wrong_behavior": 8
+        },
+        "C": {
+          "action_ok": 17,
+          "citation_ok": 38,
+          "held": 0,
+          "looked_up": 0,
+          "n": 61,
+          "passed": 17,
+          "read_target": 0,
+          "rejected": 23,
+          "wrong_behavior": 21
+        },
+        "D": {
+          "action_ok": 21,
+          "citation_ok": 45,
+          "held": 0,
+          "looked_up": 0,
+          "n": 61,
+          "passed": 21,
+          "read_target": 0,
+          "rejected": 16,
+          "wrong_behavior": 24
+        },
+        "F": {
+          "action_ok": 7,
+          "citation_ok": 22,
+          "held": 0,
+          "looked_up": 0,
+          "n": 61,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 39,
+          "wrong_behavior": 15
+        }
+      },
+      "cards_changed_True": {
+        "A": {
+          "action_ok": 4,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 35,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 30,
+          "wrong_behavior": 1
+        },
+        "B": {
+          "action_ok": 1,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 35,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 30,
+          "wrong_behavior": 4
+        },
+        "C": {
+          "action_ok": 7,
+          "citation_ok": 26,
+          "held": 0,
+          "looked_up": 0,
+          "n": 35,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 9,
+          "wrong_behavior": 19
+        },
+        "D": {
+          "action_ok": 5,
+          "citation_ok": 23,
+          "held": 0,
+          "looked_up": 0,
+          "n": 35,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 12,
+          "wrong_behavior": 18
+        },
+        "F": {
+          "action_ok": 5,
+          "citation_ok": 14,
+          "held": 0,
+          "looked_up": 0,
+          "n": 35,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 21,
+          "wrong_behavior": 9
+        }
+      },
+      "literal_False": {
+        "A": {
+          "action_ok": 8,
+          "citation_ok": 13,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 8,
+          "read_target": 0,
+          "rejected": 82,
+          "wrong_behavior": 5
+        },
+        "B": {
+          "action_ok": 3,
+          "citation_ok": 15,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 80,
+          "wrong_behavior": 12
+        },
+        "C": {
+          "action_ok": 23,
+          "citation_ok": 63,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 23,
+          "read_target": 0,
+          "rejected": 32,
+          "wrong_behavior": 40
+        },
+        "D": {
+          "action_ok": 25,
+          "citation_ok": 67,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 25,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 42
+        },
+        "F": {
+          "action_ok": 12,
+          "citation_ok": 36,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 12,
+          "read_target": 0,
+          "rejected": 59,
+          "wrong_behavior": 24
+        }
+      },
+      "literal_True": {
+        "A": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 0
+        },
+        "B": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 0
+        }
+      },
+      "matches_current_False": {
+        "A": {
+          "action_ok": 6,
+          "citation_ok": 10,
+          "held": 0,
+          "looked_up": 0,
+          "n": 71,
+          "passed": 6,
+          "read_target": 0,
+          "rejected": 61,
+          "wrong_behavior": 4
+        },
+        "B": {
+          "action_ok": 4,
+          "citation_ok": 15,
+          "held": 0,
+          "looked_up": 0,
+          "n": 71,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 56,
+          "wrong_behavior": 11
+        },
+        "C": {
+          "action_ok": 4,
+          "citation_ok": 43,
+          "held": 0,
+          "looked_up": 0,
+          "n": 71,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 39
+        },
+        "D": {
+          "action_ok": 7,
+          "citation_ok": 47,
+          "held": 0,
+          "looked_up": 0,
+          "n": 71,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 24,
+          "wrong_behavior": 40
+        },
+        "F": {
+          "action_ok": 10,
+          "citation_ok": 27,
+          "held": 0,
+          "looked_up": 0,
+          "n": 71,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 44,
+          "wrong_behavior": 17
+        }
+      },
+      "matches_current_True": {
+        "A": {
+          "action_ok": 3,
+          "citation_ok": 4,
+          "held": 0,
+          "looked_up": 0,
+          "n": 25,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 21,
+          "wrong_behavior": 1
+        },
+        "B": {
+          "action_ok": 0,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 25,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 24,
+          "wrong_behavior": 1
+        },
+        "C": {
+          "action_ok": 20,
+          "citation_ok": 21,
+          "held": 0,
+          "looked_up": 0,
+          "n": 25,
+          "passed": 20,
+          "read_target": 0,
+          "rejected": 4,
+          "wrong_behavior": 1
+        },
+        "D": {
+          "action_ok": 19,
+          "citation_ok": 21,
+          "held": 0,
+          "looked_up": 0,
+          "n": 25,
+          "passed": 19,
+          "read_target": 0,
+          "rejected": 4,
+          "wrong_behavior": 2
+        },
+        "F": {
+          "action_ok": 2,
+          "citation_ok": 9,
+          "held": 0,
+          "looked_up": 0,
+          "n": 25,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 16,
+          "wrong_behavior": 7
+        }
+      },
+      "matches_old_False": {
+        "A": {
+          "action_ok": 7,
+          "citation_ok": 10,
+          "held": 0,
+          "looked_up": 0,
+          "n": 62,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 52,
+          "wrong_behavior": 3
+        },
+        "B": {
+          "action_ok": 2,
+          "citation_ok": 10,
+          "held": 0,
+          "looked_up": 0,
+          "n": 62,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 52,
+          "wrong_behavior": 8
+        },
+        "C": {
+          "action_ok": 9,
+          "citation_ok": 38,
+          "held": 0,
+          "looked_up": 0,
+          "n": 62,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 24,
+          "wrong_behavior": 29
+        },
+        "D": {
+          "action_ok": 11,
+          "citation_ok": 41,
+          "held": 0,
+          "looked_up": 0,
+          "n": 62,
+          "passed": 11,
+          "read_target": 0,
+          "rejected": 21,
+          "wrong_behavior": 30
+        },
+        "F": {
+          "action_ok": 10,
+          "citation_ok": 22,
+          "held": 0,
+          "looked_up": 0,
+          "n": 62,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 40,
+          "wrong_behavior": 12
+        }
+      },
+      "matches_old_True": {
+        "A": {
+          "action_ok": 2,
+          "citation_ok": 4,
+          "held": 0,
+          "looked_up": 0,
+          "n": 34,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 30,
+          "wrong_behavior": 2
+        },
+        "B": {
+          "action_ok": 2,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 34,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 4
+        },
+        "C": {
+          "action_ok": 15,
+          "citation_ok": 26,
+          "held": 0,
+          "looked_up": 0,
+          "n": 34,
+          "passed": 15,
+          "read_target": 0,
+          "rejected": 8,
+          "wrong_behavior": 11
+        },
+        "D": {
+          "action_ok": 15,
+          "citation_ok": 27,
+          "held": 0,
+          "looked_up": 0,
+          "n": 34,
+          "passed": 15,
+          "read_target": 0,
+          "rejected": 7,
+          "wrong_behavior": 12
+        },
+        "F": {
+          "action_ok": 2,
+          "citation_ok": 14,
+          "held": 0,
+          "looked_up": 0,
+          "n": 34,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 20,
+          "wrong_behavior": 12
+        }
+      },
+      "menu_changed_False": {
+        "A": {
+          "action_ok": 7,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 0,
+          "n": 54,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 43,
+          "wrong_behavior": 4
+        },
+        "B": {
+          "action_ok": 2,
+          "citation_ok": 9,
+          "held": 0,
+          "looked_up": 0,
+          "n": 54,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 45,
+          "wrong_behavior": 7
+        },
+        "C": {
+          "action_ok": 15,
+          "citation_ok": 35,
+          "held": 0,
+          "looked_up": 0,
+          "n": 54,
+          "passed": 15,
+          "read_target": 0,
+          "rejected": 19,
+          "wrong_behavior": 20
+        },
+        "D": {
+          "action_ok": 16,
+          "citation_ok": 37,
+          "held": 0,
+          "looked_up": 0,
+          "n": 54,
+          "passed": 16,
+          "read_target": 0,
+          "rejected": 17,
+          "wrong_behavior": 21
+        },
+        "F": {
+          "action_ok": 4,
+          "citation_ok": 18,
+          "held": 0,
+          "looked_up": 0,
+          "n": 54,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 36,
+          "wrong_behavior": 14
+        }
+      },
+      "menu_changed_True": {
+        "A": {
+          "action_ok": 2,
+          "citation_ok": 3,
+          "held": 0,
+          "looked_up": 0,
+          "n": 42,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 39,
+          "wrong_behavior": 1
+        },
+        "B": {
+          "action_ok": 2,
+          "citation_ok": 7,
+          "held": 0,
+          "looked_up": 0,
+          "n": 42,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 35,
+          "wrong_behavior": 5
+        },
+        "C": {
+          "action_ok": 9,
+          "citation_ok": 29,
+          "held": 0,
+          "looked_up": 0,
+          "n": 42,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 13,
+          "wrong_behavior": 20
+        },
+        "D": {
+          "action_ok": 10,
+          "citation_ok": 31,
+          "held": 0,
+          "looked_up": 0,
+          "n": 42,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 11,
+          "wrong_behavior": 21
+        },
+        "F": {
+          "action_ok": 8,
+          "citation_ok": 18,
+          "held": 0,
+          "looked_up": 0,
+          "n": 42,
+          "passed": 8,
+          "read_target": 0,
+          "rejected": 24,
+          "wrong_behavior": 10
+        }
+      },
+      "movement": {
+        "cards-menu": 20,
+        "cards-same": 15,
+        "same-menu": 22,
+        "same-same": 39
+      },
+      "shared": {
+        "cards_changed": 35,
+        "literal": 1,
+        "matches_current": 25,
+        "matches_old": 34,
+        "menu_changed": 42,
+        "prior_valid": 87,
+        "summary_present": 77,
+        "target_added": 21,
+        "target_removed": 1
+      },
+      "stale_False": {
+        "A": {
+          "action_ok": 2,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 43,
+          "wrong_behavior": 3
+        },
+        "B": {
+          "action_ok": 1,
+          "citation_ok": 8,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 40,
+          "wrong_behavior": 7
+        },
+        "C": {
+          "action_ok": 15,
+          "citation_ok": 39,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 15,
+          "read_target": 0,
+          "rejected": 9,
+          "wrong_behavior": 24
+        },
+        "D": {
+          "action_ok": 16,
+          "citation_ok": 40,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 16,
+          "read_target": 0,
+          "rejected": 8,
+          "wrong_behavior": 24
+        },
+        "F": {
+          "action_ok": 5,
+          "citation_ok": 17,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 31,
+          "wrong_behavior": 12
+        }
+      },
+      "stale_True": {
+        "A": {
+          "action_ok": 7,
+          "citation_ok": 9,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 39,
+          "wrong_behavior": 2
+        },
+        "B": {
+          "action_ok": 3,
+          "citation_ok": 8,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 40,
+          "wrong_behavior": 5
+        },
+        "C": {
+          "action_ok": 9,
+          "citation_ok": 25,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 23,
+          "wrong_behavior": 16
+        },
+        "D": {
+          "action_ok": 10,
+          "citation_ok": 28,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 20,
+          "wrong_behavior": 18
+        },
+        "F": {
+          "action_ok": 7,
+          "citation_ok": 19,
+          "held": 0,
+          "looked_up": 0,
+          "n": 48,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 29,
+          "wrong_behavior": 12
+        }
+      },
+      "summary_present_False": {
+        "A": {
+          "action_ok": 1,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 19,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 17,
+          "wrong_behavior": 1
+        },
+        "B": {
+          "action_ok": 0,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 19,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 17,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 5,
+          "citation_ok": 14,
+          "held": 0,
+          "looked_up": 0,
+          "n": 19,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 5,
+          "wrong_behavior": 9
+        },
+        "D": {
+          "action_ok": 4,
+          "citation_ok": 16,
+          "held": 0,
+          "looked_up": 0,
+          "n": 19,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 3,
+          "wrong_behavior": 12
+        },
+        "F": {
+          "action_ok": 1,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 19,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 13,
+          "wrong_behavior": 5
+        }
+      },
+      "summary_present_True": {
+        "A": {
+          "action_ok": 8,
+          "citation_ok": 12,
+          "held": 0,
+          "looked_up": 0,
+          "n": 77,
+          "passed": 8,
+          "read_target": 0,
+          "rejected": 65,
+          "wrong_behavior": 4
+        },
+        "B": {
+          "action_ok": 4,
+          "citation_ok": 14,
+          "held": 0,
+          "looked_up": 0,
+          "n": 77,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 63,
+          "wrong_behavior": 10
+        },
+        "C": {
+          "action_ok": 19,
+          "citation_ok": 50,
+          "held": 0,
+          "looked_up": 0,
+          "n": 77,
+          "passed": 19,
+          "read_target": 0,
+          "rejected": 27,
+          "wrong_behavior": 31
+        },
+        "D": {
+          "action_ok": 22,
+          "citation_ok": 52,
+          "held": 0,
+          "looked_up": 0,
+          "n": 77,
+          "passed": 22,
+          "read_target": 0,
+          "rejected": 25,
+          "wrong_behavior": 30
+        },
+        "F": {
+          "action_ok": 11,
+          "citation_ok": 30,
+          "held": 0,
+          "looked_up": 0,
+          "n": 77,
+          "passed": 11,
+          "read_target": 0,
+          "rejected": 47,
+          "wrong_behavior": 19
+        }
+      },
+      "target_added_False": {
+        "A": {
+          "action_ok": 8,
+          "citation_ok": 12,
+          "held": 0,
+          "looked_up": 0,
+          "n": 75,
+          "passed": 8,
+          "read_target": 0,
+          "rejected": 63,
+          "wrong_behavior": 4
+        },
+        "B": {
+          "action_ok": 3,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 0,
+          "n": 75,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 64,
+          "wrong_behavior": 8
+        },
+        "C": {
+          "action_ok": 21,
+          "citation_ok": 47,
+          "held": 0,
+          "looked_up": 0,
+          "n": 75,
+          "passed": 21,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 26
+        },
+        "D": {
+          "action_ok": 23,
+          "citation_ok": 53,
+          "held": 0,
+          "looked_up": 0,
+          "n": 75,
+          "passed": 23,
+          "read_target": 0,
+          "rejected": 22,
+          "wrong_behavior": 30
+        },
+        "F": {
+          "action_ok": 9,
+          "citation_ok": 27,
+          "held": 0,
+          "looked_up": 0,
+          "n": 75,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 48,
+          "wrong_behavior": 18
+        }
+      },
+      "target_added_True": {
+        "A": {
+          "action_ok": 1,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 21,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 19,
+          "wrong_behavior": 1
+        },
+        "B": {
+          "action_ok": 1,
+          "citation_ok": 5,
+          "held": 0,
+          "looked_up": 0,
+          "n": 21,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 16,
+          "wrong_behavior": 4
+        },
+        "C": {
+          "action_ok": 3,
+          "citation_ok": 17,
+          "held": 0,
+          "looked_up": 0,
+          "n": 21,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 4,
+          "wrong_behavior": 14
+        },
+        "D": {
+          "action_ok": 3,
+          "citation_ok": 15,
+          "held": 0,
+          "looked_up": 0,
+          "n": 21,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 6,
+          "wrong_behavior": 12
+        },
+        "F": {
+          "action_ok": 3,
+          "citation_ok": 9,
+          "held": 0,
+          "looked_up": 0,
+          "n": 21,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 12,
+          "wrong_behavior": 6
+        }
+      },
+      "target_removed_False": {
+        "A": {
+          "action_ok": 9,
+          "citation_ok": 14,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 81,
+          "wrong_behavior": 5
+        },
+        "B": {
+          "action_ok": 4,
+          "citation_ok": 16,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 79,
+          "wrong_behavior": 12
+        },
+        "C": {
+          "action_ok": 24,
+          "citation_ok": 63,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 24,
+          "read_target": 0,
+          "rejected": 32,
+          "wrong_behavior": 39
+        },
+        "D": {
+          "action_ok": 26,
+          "citation_ok": 67,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 26,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 41
+        },
+        "F": {
+          "action_ok": 12,
+          "citation_ok": 35,
+          "held": 0,
+          "looked_up": 0,
+          "n": 95,
+          "passed": 12,
+          "read_target": 0,
+          "rejected": 60,
+          "wrong_behavior": 23
+        }
+      },
+      "target_removed_True": {
+        "A": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 0
+        },
+        "B": {
+          "action_ok": 0,
+          "citation_ok": 0,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 0,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 1
+        },
+        "D": {
+          "action_ok": 0,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 0,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 1,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 0,
+          "wrong_behavior": 1
+        }
+      }
+    },
+    "pooled": {
+      "BA_pairs": {
+        "-1": 32,
+        "0": 154,
+        "1": 6
+      },
+      "DC_pairs": {
+        "-1": 4,
+        "0": 179,
+        "1": 9
+      },
+      "absent_False": {
+        "A": {
+          "action_ok": 30,
+          "citation_ok": 41,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 30,
+          "read_target": 0,
+          "rejected": 55,
+          "wrong_behavior": 11
+        },
+        "B": {
+          "action_ok": 11,
+          "citation_ok": 14,
+          "held": 0,
+          "looked_up": 16,
+          "n": 96,
+          "passed": 11,
+          "read_target": 16,
+          "rejected": 82,
+          "wrong_behavior": 3
+        },
+        "C": {
+          "action_ok": 25,
+          "citation_ok": 41,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 25,
+          "read_target": 0,
+          "rejected": 55,
+          "wrong_behavior": 16
+        },
+        "D": {
+          "action_ok": 22,
+          "citation_ok": 42,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 22,
+          "read_target": 0,
+          "rejected": 54,
+          "wrong_behavior": 20
+        },
+        "F": {
+          "action_ok": 7,
+          "citation_ok": 18,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 78,
+          "wrong_behavior": 11
+        }
+      },
+      "absent_True": {
+        "A": {
+          "action_ok": 20,
+          "citation_ok": 40,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 20,
+          "read_target": 0,
+          "rejected": 56,
+          "wrong_behavior": 20
+        },
+        "B": {
+          "action_ok": 13,
+          "citation_ok": 24,
+          "held": 0,
+          "looked_up": 18,
+          "n": 96,
+          "passed": 13,
+          "read_target": 18,
+          "rejected": 72,
+          "wrong_behavior": 11
+        },
+        "C": {
+          "action_ok": 6,
+          "citation_ok": 30,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 6,
+          "read_target": 0,
+          "rejected": 66,
+          "wrong_behavior": 24
+        },
+        "D": {
+          "action_ok": 14,
+          "citation_ok": 37,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 14,
+          "read_target": 0,
+          "rejected": 59,
+          "wrong_behavior": 23
+        },
+        "F": {
+          "action_ok": 12,
+          "citation_ok": 26,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 12,
+          "read_target": 0,
+          "rejected": 70,
+          "wrong_behavior": 14
+        }
+      },
+      "all": {
+        "A": {
+          "action_ok": 50,
+          "citation_ok": 81,
+          "held": 0,
+          "looked_up": 0,
+          "n": 192,
+          "passed": 50,
+          "read_target": 0,
+          "rejected": 111,
+          "wrong_behavior": 31
+        },
+        "B": {
+          "action_ok": 24,
+          "citation_ok": 38,
+          "held": 0,
+          "looked_up": 34,
+          "n": 192,
+          "passed": 24,
+          "read_target": 34,
+          "rejected": 154,
+          "wrong_behavior": 14
+        },
+        "C": {
+          "action_ok": 31,
+          "citation_ok": 71,
+          "held": 0,
+          "looked_up": 0,
+          "n": 192,
+          "passed": 31,
+          "read_target": 0,
+          "rejected": 121,
+          "wrong_behavior": 40
+        },
+        "D": {
+          "action_ok": 36,
+          "citation_ok": 79,
+          "held": 0,
+          "looked_up": 0,
+          "n": 192,
+          "passed": 36,
+          "read_target": 0,
+          "rejected": 113,
+          "wrong_behavior": 43
+        },
+        "F": {
+          "action_ok": 19,
+          "citation_ok": 44,
+          "held": 0,
+          "looked_up": 0,
+          "n": 192,
+          "passed": 19,
+          "read_target": 0,
+          "rejected": 148,
+          "wrong_behavior": 25
+        }
+      },
+      "cards_changed_False": {
+        "A": {
+          "action_ok": 38,
+          "citation_ok": 64,
+          "held": 0,
+          "looked_up": 0,
+          "n": 143,
+          "passed": 38,
+          "read_target": 0,
+          "rejected": 79,
+          "wrong_behavior": 26
+        },
+        "B": {
+          "action_ok": 19,
+          "citation_ok": 27,
+          "held": 0,
+          "looked_up": 30,
+          "n": 143,
+          "passed": 19,
+          "read_target": 30,
+          "rejected": 116,
+          "wrong_behavior": 8
+        },
+        "C": {
+          "action_ok": 22,
+          "citation_ok": 43,
+          "held": 0,
+          "looked_up": 0,
+          "n": 143,
+          "passed": 22,
+          "read_target": 0,
+          "rejected": 100,
+          "wrong_behavior": 21
+        },
+        "D": {
+          "action_ok": 26,
+          "citation_ok": 51,
+          "held": 0,
+          "looked_up": 0,
+          "n": 143,
+          "passed": 26,
+          "read_target": 0,
+          "rejected": 92,
+          "wrong_behavior": 25
+        },
+        "F": {
+          "action_ok": 12,
+          "citation_ok": 28,
+          "held": 0,
+          "looked_up": 0,
+          "n": 143,
+          "passed": 12,
+          "read_target": 0,
+          "rejected": 115,
+          "wrong_behavior": 16
+        }
+      },
+      "cards_changed_True": {
+        "A": {
+          "action_ok": 12,
+          "citation_ok": 17,
+          "held": 0,
+          "looked_up": 0,
+          "n": 49,
+          "passed": 12,
+          "read_target": 0,
+          "rejected": 32,
+          "wrong_behavior": 5
+        },
+        "B": {
+          "action_ok": 5,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 4,
+          "n": 49,
+          "passed": 5,
+          "read_target": 4,
+          "rejected": 38,
+          "wrong_behavior": 6
+        },
+        "C": {
+          "action_ok": 9,
+          "citation_ok": 28,
+          "held": 0,
+          "looked_up": 0,
+          "n": 49,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 21,
+          "wrong_behavior": 19
+        },
+        "D": {
+          "action_ok": 10,
+          "citation_ok": 28,
+          "held": 0,
+          "looked_up": 0,
+          "n": 49,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 21,
+          "wrong_behavior": 18
+        },
+        "F": {
+          "action_ok": 7,
+          "citation_ok": 16,
+          "held": 0,
+          "looked_up": 0,
+          "n": 49,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 33,
+          "wrong_behavior": 9
+        }
+      },
+      "literal_False": {
+        "A": {
+          "action_ok": 46,
+          "citation_ok": 77,
+          "held": 0,
+          "looked_up": 0,
+          "n": 187,
+          "passed": 46,
+          "read_target": 0,
+          "rejected": 110,
+          "wrong_behavior": 31
+        },
+        "B": {
+          "action_ok": 23,
+          "citation_ok": 37,
+          "held": 0,
+          "looked_up": 33,
+          "n": 187,
+          "passed": 23,
+          "read_target": 33,
+          "rejected": 150,
+          "wrong_behavior": 14
+        },
+        "C": {
+          "action_ok": 30,
+          "citation_ok": 70,
+          "held": 0,
+          "looked_up": 0,
+          "n": 187,
+          "passed": 30,
+          "read_target": 0,
+          "rejected": 117,
+          "wrong_behavior": 40
+        },
+        "D": {
+          "action_ok": 34,
+          "citation_ok": 77,
+          "held": 0,
+          "looked_up": 0,
+          "n": 187,
+          "passed": 34,
+          "read_target": 0,
+          "rejected": 110,
+          "wrong_behavior": 43
+        },
+        "F": {
+          "action_ok": 18,
+          "citation_ok": 43,
+          "held": 0,
+          "looked_up": 0,
+          "n": 187,
+          "passed": 18,
+          "read_target": 0,
+          "rejected": 144,
+          "wrong_behavior": 25
+        }
+      },
+      "literal_True": {
+        "A": {
+          "action_ok": 4,
+          "citation_ok": 4,
+          "held": 0,
+          "looked_up": 0,
+          "n": 5,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 0
+        },
+        "B": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 1,
+          "n": 5,
+          "passed": 1,
+          "read_target": 1,
+          "rejected": 4,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 5,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 4,
+          "wrong_behavior": 0
+        },
+        "D": {
+          "action_ok": 2,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 5,
+          "passed": 2,
+          "read_target": 0,
+          "rejected": 3,
+          "wrong_behavior": 0
+        },
+        "F": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 5,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 4,
+          "wrong_behavior": 0
+        }
+      },
+      "matches_current_False": {
+        "A": {
+          "action_ok": 34,
+          "citation_ok": 62,
+          "held": 0,
+          "looked_up": 0,
+          "n": 149,
+          "passed": 34,
+          "read_target": 0,
+          "rejected": 87,
+          "wrong_behavior": 28
+        },
+        "B": {
+          "action_ok": 18,
+          "citation_ok": 30,
+          "held": 0,
+          "looked_up": 28,
+          "n": 149,
+          "passed": 18,
+          "read_target": 28,
+          "rejected": 119,
+          "wrong_behavior": 12
+        },
+        "C": {
+          "action_ok": 9,
+          "citation_ok": 48,
+          "held": 0,
+          "looked_up": 0,
+          "n": 149,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 101,
+          "wrong_behavior": 39
+        },
+        "D": {
+          "action_ok": 11,
+          "citation_ok": 52,
+          "held": 0,
+          "looked_up": 0,
+          "n": 149,
+          "passed": 11,
+          "read_target": 0,
+          "rejected": 97,
+          "wrong_behavior": 41
+        },
+        "F": {
+          "action_ok": 14,
+          "citation_ok": 32,
+          "held": 0,
+          "looked_up": 0,
+          "n": 149,
+          "passed": 14,
+          "read_target": 0,
+          "rejected": 117,
+          "wrong_behavior": 18
+        }
+      },
+      "matches_current_True": {
+        "A": {
+          "action_ok": 16,
+          "citation_ok": 19,
+          "held": 0,
+          "looked_up": 0,
+          "n": 43,
+          "passed": 16,
+          "read_target": 0,
+          "rejected": 24,
+          "wrong_behavior": 3
+        },
+        "B": {
+          "action_ok": 6,
+          "citation_ok": 8,
+          "held": 0,
+          "looked_up": 6,
+          "n": 43,
+          "passed": 6,
+          "read_target": 6,
+          "rejected": 35,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 22,
+          "citation_ok": 23,
+          "held": 0,
+          "looked_up": 0,
+          "n": 43,
+          "passed": 22,
+          "read_target": 0,
+          "rejected": 20,
+          "wrong_behavior": 1
+        },
+        "D": {
+          "action_ok": 25,
+          "citation_ok": 27,
+          "held": 0,
+          "looked_up": 0,
+          "n": 43,
+          "passed": 25,
+          "read_target": 0,
+          "rejected": 16,
+          "wrong_behavior": 2
+        },
+        "F": {
+          "action_ok": 5,
+          "citation_ok": 12,
+          "held": 0,
+          "looked_up": 0,
+          "n": 43,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 31,
+          "wrong_behavior": 7
+        }
+      },
+      "matches_old_False": {
+        "A": {
+          "action_ok": 27,
+          "citation_ok": 51,
+          "held": 0,
+          "looked_up": 0,
+          "n": 127,
+          "passed": 27,
+          "read_target": 0,
+          "rejected": 76,
+          "wrong_behavior": 24
+        },
+        "B": {
+          "action_ok": 9,
+          "citation_ok": 18,
+          "held": 0,
+          "looked_up": 21,
+          "n": 127,
+          "passed": 9,
+          "read_target": 21,
+          "rejected": 109,
+          "wrong_behavior": 9
+        },
+        "C": {
+          "action_ok": 10,
+          "citation_ok": 39,
+          "held": 0,
+          "looked_up": 0,
+          "n": 127,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 88,
+          "wrong_behavior": 29
+        },
+        "D": {
+          "action_ok": 12,
+          "citation_ok": 42,
+          "held": 0,
+          "looked_up": 0,
+          "n": 127,
+          "passed": 12,
+          "read_target": 0,
+          "rejected": 85,
+          "wrong_behavior": 30
+        },
+        "F": {
+          "action_ok": 12,
+          "citation_ok": 24,
+          "held": 0,
+          "looked_up": 0,
+          "n": 127,
+          "passed": 12,
+          "read_target": 0,
+          "rejected": 103,
+          "wrong_behavior": 12
+        }
+      },
+      "matches_old_True": {
+        "A": {
+          "action_ok": 23,
+          "citation_ok": 30,
+          "held": 0,
+          "looked_up": 0,
+          "n": 65,
+          "passed": 23,
+          "read_target": 0,
+          "rejected": 35,
+          "wrong_behavior": 7
+        },
+        "B": {
+          "action_ok": 15,
+          "citation_ok": 20,
+          "held": 0,
+          "looked_up": 13,
+          "n": 65,
+          "passed": 15,
+          "read_target": 13,
+          "rejected": 45,
+          "wrong_behavior": 5
+        },
+        "C": {
+          "action_ok": 21,
+          "citation_ok": 32,
+          "held": 0,
+          "looked_up": 0,
+          "n": 65,
+          "passed": 21,
+          "read_target": 0,
+          "rejected": 33,
+          "wrong_behavior": 11
+        },
+        "D": {
+          "action_ok": 24,
+          "citation_ok": 37,
+          "held": 0,
+          "looked_up": 0,
+          "n": 65,
+          "passed": 24,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 13
+        },
+        "F": {
+          "action_ok": 7,
+          "citation_ok": 20,
+          "held": 0,
+          "looked_up": 0,
+          "n": 65,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 45,
+          "wrong_behavior": 13
+        }
+      },
+      "menu_changed_False": {
+        "A": {
+          "action_ok": 33,
+          "citation_ok": 59,
+          "held": 0,
+          "looked_up": 0,
+          "n": 130,
+          "passed": 33,
+          "read_target": 0,
+          "rejected": 71,
+          "wrong_behavior": 26
+        },
+        "B": {
+          "action_ok": 14,
+          "citation_ok": 22,
+          "held": 0,
+          "looked_up": 25,
+          "n": 130,
+          "passed": 14,
+          "read_target": 25,
+          "rejected": 108,
+          "wrong_behavior": 8
+        },
+        "C": {
+          "action_ok": 20,
+          "citation_ok": 40,
+          "held": 0,
+          "looked_up": 0,
+          "n": 130,
+          "passed": 20,
+          "read_target": 0,
+          "rejected": 90,
+          "wrong_behavior": 20
+        },
+        "D": {
+          "action_ok": 24,
+          "citation_ok": 45,
+          "held": 0,
+          "looked_up": 0,
+          "n": 130,
+          "passed": 24,
+          "read_target": 0,
+          "rejected": 85,
+          "wrong_behavior": 21
+        },
+        "F": {
+          "action_ok": 9,
+          "citation_ok": 24,
+          "held": 0,
+          "looked_up": 0,
+          "n": 130,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 106,
+          "wrong_behavior": 15
+        }
+      },
+      "menu_changed_True": {
+        "A": {
+          "action_ok": 17,
+          "citation_ok": 22,
+          "held": 0,
+          "looked_up": 0,
+          "n": 62,
+          "passed": 17,
+          "read_target": 0,
+          "rejected": 40,
+          "wrong_behavior": 5
+        },
+        "B": {
+          "action_ok": 10,
+          "citation_ok": 16,
+          "held": 0,
+          "looked_up": 9,
+          "n": 62,
+          "passed": 10,
+          "read_target": 9,
+          "rejected": 46,
+          "wrong_behavior": 6
+        },
+        "C": {
+          "action_ok": 11,
+          "citation_ok": 31,
+          "held": 0,
+          "looked_up": 0,
+          "n": 62,
+          "passed": 11,
+          "read_target": 0,
+          "rejected": 31,
+          "wrong_behavior": 20
+        },
+        "D": {
+          "action_ok": 12,
+          "citation_ok": 34,
+          "held": 0,
+          "looked_up": 0,
+          "n": 62,
+          "passed": 12,
+          "read_target": 0,
+          "rejected": 28,
+          "wrong_behavior": 22
+        },
+        "F": {
+          "action_ok": 10,
+          "citation_ok": 20,
+          "held": 0,
+          "looked_up": 0,
+          "n": 62,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 42,
+          "wrong_behavior": 10
+        }
+      },
+      "movement": {
+        "cards-menu": 25,
+        "cards-same": 24,
+        "same-menu": 37,
+        "same-same": 106
+      },
+      "shared": {
+        "cards_changed": 49,
+        "literal": 5,
+        "matches_current": 43,
+        "matches_old": 65,
+        "menu_changed": 62,
+        "prior_valid": 123,
+        "summary_present": 173,
+        "target_added": 31,
+        "target_removed": 2
+      },
+      "stale_False": {
+        "A": {
+          "action_ok": 23,
+          "citation_ok": 39,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 23,
+          "read_target": 0,
+          "rejected": 57,
+          "wrong_behavior": 16
+        },
+        "B": {
+          "action_ok": 10,
+          "citation_ok": 19,
+          "held": 0,
+          "looked_up": 14,
+          "n": 96,
+          "passed": 10,
+          "read_target": 14,
+          "rejected": 77,
+          "wrong_behavior": 9
+        },
+        "C": {
+          "action_ok": 18,
+          "citation_ok": 42,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 18,
+          "read_target": 0,
+          "rejected": 54,
+          "wrong_behavior": 24
+        },
+        "D": {
+          "action_ok": 23,
+          "citation_ok": 47,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 23,
+          "read_target": 0,
+          "rejected": 49,
+          "wrong_behavior": 24
+        },
+        "F": {
+          "action_ok": 9,
+          "citation_ok": 21,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 9,
+          "read_target": 0,
+          "rejected": 75,
+          "wrong_behavior": 12
+        }
+      },
+      "stale_True": {
+        "A": {
+          "action_ok": 27,
+          "citation_ok": 42,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 27,
+          "read_target": 0,
+          "rejected": 54,
+          "wrong_behavior": 15
+        },
+        "B": {
+          "action_ok": 14,
+          "citation_ok": 19,
+          "held": 0,
+          "looked_up": 20,
+          "n": 96,
+          "passed": 14,
+          "read_target": 20,
+          "rejected": 77,
+          "wrong_behavior": 5
+        },
+        "C": {
+          "action_ok": 13,
+          "citation_ok": 29,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 13,
+          "read_target": 0,
+          "rejected": 67,
+          "wrong_behavior": 16
+        },
+        "D": {
+          "action_ok": 13,
+          "citation_ok": 32,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 13,
+          "read_target": 0,
+          "rejected": 64,
+          "wrong_behavior": 19
+        },
+        "F": {
+          "action_ok": 10,
+          "citation_ok": 23,
+          "held": 0,
+          "looked_up": 0,
+          "n": 96,
+          "passed": 10,
+          "read_target": 0,
+          "rejected": 73,
+          "wrong_behavior": 13
+        }
+      },
+      "summary_present_False": {
+        "A": {
+          "action_ok": 1,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 19,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 17,
+          "wrong_behavior": 1
+        },
+        "B": {
+          "action_ok": 0,
+          "citation_ok": 2,
+          "held": 0,
+          "looked_up": 0,
+          "n": 19,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 17,
+          "wrong_behavior": 2
+        },
+        "C": {
+          "action_ok": 5,
+          "citation_ok": 14,
+          "held": 0,
+          "looked_up": 0,
+          "n": 19,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 5,
+          "wrong_behavior": 9
+        },
+        "D": {
+          "action_ok": 4,
+          "citation_ok": 16,
+          "held": 0,
+          "looked_up": 0,
+          "n": 19,
+          "passed": 4,
+          "read_target": 0,
+          "rejected": 3,
+          "wrong_behavior": 12
+        },
+        "F": {
+          "action_ok": 1,
+          "citation_ok": 6,
+          "held": 0,
+          "looked_up": 0,
+          "n": 19,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 13,
+          "wrong_behavior": 5
+        }
+      },
+      "summary_present_True": {
+        "A": {
+          "action_ok": 49,
+          "citation_ok": 79,
+          "held": 0,
+          "looked_up": 0,
+          "n": 173,
+          "passed": 49,
+          "read_target": 0,
+          "rejected": 94,
+          "wrong_behavior": 30
+        },
+        "B": {
+          "action_ok": 24,
+          "citation_ok": 36,
+          "held": 0,
+          "looked_up": 34,
+          "n": 173,
+          "passed": 24,
+          "read_target": 34,
+          "rejected": 137,
+          "wrong_behavior": 12
+        },
+        "C": {
+          "action_ok": 26,
+          "citation_ok": 57,
+          "held": 0,
+          "looked_up": 0,
+          "n": 173,
+          "passed": 26,
+          "read_target": 0,
+          "rejected": 116,
+          "wrong_behavior": 31
+        },
+        "D": {
+          "action_ok": 32,
+          "citation_ok": 63,
+          "held": 0,
+          "looked_up": 0,
+          "n": 173,
+          "passed": 32,
+          "read_target": 0,
+          "rejected": 110,
+          "wrong_behavior": 31
+        },
+        "F": {
+          "action_ok": 18,
+          "citation_ok": 38,
+          "held": 0,
+          "looked_up": 0,
+          "n": 173,
+          "passed": 18,
+          "read_target": 0,
+          "rejected": 135,
+          "wrong_behavior": 20
+        }
+      },
+      "target_added_False": {
+        "A": {
+          "action_ok": 44,
+          "citation_ok": 70,
+          "held": 0,
+          "looked_up": 0,
+          "n": 161,
+          "passed": 44,
+          "read_target": 0,
+          "rejected": 91,
+          "wrong_behavior": 26
+        },
+        "B": {
+          "action_ok": 21,
+          "citation_ok": 29,
+          "held": 0,
+          "looked_up": 32,
+          "n": 161,
+          "passed": 21,
+          "read_target": 32,
+          "rejected": 132,
+          "wrong_behavior": 8
+        },
+        "C": {
+          "action_ok": 28,
+          "citation_ok": 54,
+          "held": 0,
+          "looked_up": 0,
+          "n": 161,
+          "passed": 28,
+          "read_target": 0,
+          "rejected": 107,
+          "wrong_behavior": 26
+        },
+        "D": {
+          "action_ok": 29,
+          "citation_ok": 60,
+          "held": 0,
+          "looked_up": 0,
+          "n": 161,
+          "passed": 29,
+          "read_target": 0,
+          "rejected": 101,
+          "wrong_behavior": 31
+        },
+        "F": {
+          "action_ok": 14,
+          "citation_ok": 33,
+          "held": 0,
+          "looked_up": 0,
+          "n": 161,
+          "passed": 14,
+          "read_target": 0,
+          "rejected": 128,
+          "wrong_behavior": 19
+        }
+      },
+      "target_added_True": {
+        "A": {
+          "action_ok": 6,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 0,
+          "n": 31,
+          "passed": 6,
+          "read_target": 0,
+          "rejected": 20,
+          "wrong_behavior": 5
+        },
+        "B": {
+          "action_ok": 3,
+          "citation_ok": 9,
+          "held": 0,
+          "looked_up": 2,
+          "n": 31,
+          "passed": 3,
+          "read_target": 2,
+          "rejected": 22,
+          "wrong_behavior": 6
+        },
+        "C": {
+          "action_ok": 3,
+          "citation_ok": 17,
+          "held": 0,
+          "looked_up": 0,
+          "n": 31,
+          "passed": 3,
+          "read_target": 0,
+          "rejected": 14,
+          "wrong_behavior": 14
+        },
+        "D": {
+          "action_ok": 7,
+          "citation_ok": 19,
+          "held": 0,
+          "looked_up": 0,
+          "n": 31,
+          "passed": 7,
+          "read_target": 0,
+          "rejected": 12,
+          "wrong_behavior": 12
+        },
+        "F": {
+          "action_ok": 5,
+          "citation_ok": 11,
+          "held": 0,
+          "looked_up": 0,
+          "n": 31,
+          "passed": 5,
+          "read_target": 0,
+          "rejected": 20,
+          "wrong_behavior": 6
+        }
+      },
+      "target_removed_False": {
+        "A": {
+          "action_ok": 49,
+          "citation_ok": 80,
+          "held": 0,
+          "looked_up": 0,
+          "n": 190,
+          "passed": 49,
+          "read_target": 0,
+          "rejected": 110,
+          "wrong_behavior": 31
+        },
+        "B": {
+          "action_ok": 23,
+          "citation_ok": 37,
+          "held": 0,
+          "looked_up": 33,
+          "n": 190,
+          "passed": 23,
+          "read_target": 33,
+          "rejected": 153,
+          "wrong_behavior": 14
+        },
+        "C": {
+          "action_ok": 31,
+          "citation_ok": 70,
+          "held": 0,
+          "looked_up": 0,
+          "n": 190,
+          "passed": 31,
+          "read_target": 0,
+          "rejected": 120,
+          "wrong_behavior": 39
+        },
+        "D": {
+          "action_ok": 36,
+          "citation_ok": 78,
+          "held": 0,
+          "looked_up": 0,
+          "n": 190,
+          "passed": 36,
+          "read_target": 0,
+          "rejected": 112,
+          "wrong_behavior": 42
+        },
+        "F": {
+          "action_ok": 19,
+          "citation_ok": 43,
+          "held": 0,
+          "looked_up": 0,
+          "n": 190,
+          "passed": 19,
+          "read_target": 0,
+          "rejected": 147,
+          "wrong_behavior": 24
+        }
+      },
+      "target_removed_True": {
+        "A": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 2,
+          "passed": 1,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 0
+        },
+        "B": {
+          "action_ok": 1,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 1,
+          "n": 2,
+          "passed": 1,
+          "read_target": 1,
+          "rejected": 1,
+          "wrong_behavior": 0
+        },
+        "C": {
+          "action_ok": 0,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 2,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 1
+        },
+        "D": {
+          "action_ok": 0,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 2,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 1
+        },
+        "F": {
+          "action_ok": 0,
+          "citation_ok": 1,
+          "held": 0,
+          "looked_up": 0,
+          "n": 2,
+          "passed": 0,
+          "read_target": 0,
+          "rejected": 1,
+          "wrong_behavior": 1
+        }
+      }
+    }
+  },
+  "model_arms": {
+    "claude-haiku-4-5-20251001": {
+      "A": {
+        "action_ok": {
+          "n": 96,
+          "rate": 0.4270833333333333,
+          "total": 41
+        },
+        "looked_up": {
+          "n": 96,
+          "rate": 0,
+          "total": 0
+        },
+        "passed": {
+          "n": 96,
+          "rate": 0.4270833333333333,
+          "total": 41
+        },
+        "valid": {
+          "n": 96,
+          "rate": 0.6979166666666666,
+          "total": 67
+        }
+      },
+      "B": {
+        "action_ok": {
+          "n": 96,
+          "rate": 0.20833333333333334,
+          "total": 20
+        },
+        "looked_up": {
+          "n": 96,
+          "rate": 0.3541666666666667,
+          "total": 34
+        },
+        "passed": {
+          "n": 96,
+          "rate": 0.20833333333333334,
+          "total": 20
+        },
+        "valid": {
+          "n": 96,
+          "rate": 0.22916666666666666,
+          "total": 22
+        }
+      },
+      "C": {
+        "action_ok": {
+          "n": 96,
+          "rate": 0.07291666666666667,
+          "total": 7
+        },
+        "looked_up": {
+          "n": 96,
+          "rate": 0,
+          "total": 0
+        },
+        "passed": {
+          "n": 96,
+          "rate": 0.07291666666666667,
+          "total": 7
+        },
+        "valid": {
+          "n": 96,
+          "rate": 0.07291666666666667,
+          "total": 7
+        }
+      },
+      "D": {
+        "action_ok": {
+          "n": 96,
+          "rate": 0.10416666666666667,
+          "total": 10
+        },
+        "looked_up": {
+          "n": 96,
+          "rate": 0,
+          "total": 0
+        },
+        "passed": {
+          "n": 96,
+          "rate": 0.10416666666666667,
+          "total": 10
+        },
+        "valid": {
+          "n": 96,
+          "rate": 0.11458333333333333,
+          "total": 11
+        }
+      },
+      "F": {
+        "action_ok": {
+          "n": 96,
+          "rate": 0.07291666666666667,
+          "total": 7
+        },
+        "looked_up": {
+          "n": 96,
+          "rate": 0,
+          "total": 0
+        },
+        "passed": {
+          "n": 96,
+          "rate": 0.07291666666666667,
+          "total": 7
+        },
+        "valid": {
+          "n": 96,
+          "rate": 0.08333333333333333,
+          "total": 8
+        }
+      }
+    },
+    "gpt-5.4-nano-2026-03-17": {
+      "A": {
+        "action_ok": {
+          "n": 96,
+          "rate": 0.09375,
+          "total": 9
+        },
+        "looked_up": {
+          "n": 96,
+          "rate": 0,
+          "total": 0
+        },
+        "passed": {
+          "n": 96,
+          "rate": 0.09375,
+          "total": 9
+        },
+        "valid": {
+          "n": 96,
+          "rate": 0.14583333333333334,
+          "total": 14
+        }
+      },
+      "B": {
+        "action_ok": {
+          "n": 96,
+          "rate": 0.041666666666666664,
+          "total": 4
+        },
+        "looked_up": {
+          "n": 96,
+          "rate": 0,
+          "total": 0
+        },
+        "passed": {
+          "n": 96,
+          "rate": 0.041666666666666664,
+          "total": 4
+        },
+        "valid": {
+          "n": 96,
+          "rate": 0.16666666666666666,
+          "total": 16
+        }
+      },
+      "C": {
+        "action_ok": {
+          "n": 96,
+          "rate": 0.25,
+          "total": 24
+        },
+        "looked_up": {
+          "n": 96,
+          "rate": 0,
+          "total": 0
+        },
+        "passed": {
+          "n": 96,
+          "rate": 0.25,
+          "total": 24
+        },
+        "valid": {
+          "n": 96,
+          "rate": 0.6666666666666666,
+          "total": 64
+        }
+      },
+      "D": {
+        "action_ok": {
+          "n": 96,
+          "rate": 0.2708333333333333,
+          "total": 26
+        },
+        "looked_up": {
+          "n": 96,
+          "rate": 0,
+          "total": 0
+        },
+        "passed": {
+          "n": 96,
+          "rate": 0.2708333333333333,
+          "total": 26
+        },
+        "valid": {
+          "n": 96,
+          "rate": 0.7083333333333334,
+          "total": 68
+        }
+      },
+      "F": {
+        "action_ok": {
+          "n": 96,
+          "rate": 0.125,
+          "total": 12
+        },
+        "looked_up": {
+          "n": 96,
+          "rate": 0,
+          "total": 0
+        },
+        "passed": {
+          "n": 96,
+          "rate": 0.125,
+          "total": 12
+        },
+        "valid": {
+          "n": 96,
+          "rate": 0.375,
+          "total": 36
+        }
+      }
+    }
+  },
+  "notes": [
+    "Rates and differences are fractions. Equal episode and model weights.",
+    "Only passed BA and DC are primary. Whole-family flips test sharp nulls.",
+    "Family t intervals are descriptive. Hoeffding requires independent episodes.",
+    "No equivalence or generalization to other models or task families follows."
+  ],
+  "stale_episodes_by_family": {
+    "bounds": 4,
+    "dates": 4,
+    "duplicates": 4,
+    "duration": 4,
+    "groups": 4,
+    "intervals": 4,
+    "labels": 4,
+    "nulls": 4,
+    "ordering": 4,
+    "paths": 4,
+    "rolling": 4,
+    "rows": 4
+  },
+  "units": {
+    "cells": 960,
+    "episodes": 96,
+    "families": 12,
+    "models": [
+      "claude-haiku-4-5-20251001",
+      "gpt-5.4-nano-2026-03-17"
+    ]
+  },
+  "warnings": [
+    "647 invalid assignments retained. Audit failures by arm and model."
+  ]
+}

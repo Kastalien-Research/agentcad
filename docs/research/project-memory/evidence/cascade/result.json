@@ -1,0 +1,235 @@
+{
+  "clean": {
+    "before_after": {
+      "C": {
+        "both": 233,
+        "explicit": 200,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 121,
+        "receipt": 362,
+        "tool": 347
+      },
+      "D": {
+        "both": 800,
+        "explicit": 200,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 400,
+        "receipt": 800,
+        "tool": 800
+      },
+      "E": {
+        "both": 347,
+        "explicit": 200,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 180,
+        "receipt": 800,
+        "tool": 347
+      },
+      "T": {
+        "both": 362,
+        "explicit": 200,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 181,
+        "receipt": 362,
+        "tool": 800
+      },
+      "abstain": {
+        "both": 233,
+        "explicit": 200,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 121,
+        "receipt": 362,
+        "tool": 347
+      },
+      "frozen": {
+        "both": 508,
+        "explicit": 200,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 108,
+        "receipt": 552,
+        "tool": 542
+      },
+      "rewrite": {
+        "both": 800,
+        "explicit": 200,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 400,
+        "receipt": 800,
+        "tool": 800
+      },
+      "rewriteD": {
+        "both": 800,
+        "explicit": 200,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 400,
+        "receipt": 800,
+        "tool": 800
+      },
+      "wrong": {
+        "both": 211,
+        "explicit": 200,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 108,
+        "receipt": 297,
+        "tool": 283
+      }
+    },
+    "cases": 400,
+    "controls": {
+      "one_hop": 0,
+      "unverified_first": 532
+    },
+    "indexed": 6400,
+    "observations": 800,
+    "paired": {
+      "C_Dwin": 567,
+      "frozen_Dwin": 292,
+      "wrong_Dwin": 589
+    },
+    "projects": 1,
+    "seed": 90217
+  },
+  "lifecycle": {
+    "denied": {
+      "attach": "DatabaseError",
+      "budget": "interrupted",
+      "compound": "ProgrammingError",
+      "fts": "DatabaseError",
+      "function": "OperationalError",
+      "pragma": "DatabaseError",
+      "schema": "DatabaseError",
+      "write": "DatabaseError"
+    },
+    "errors": [
+      "KEY_REUSED",
+      "GAP"
+    ],
+    "hidden_added": 256,
+    "retry_same_seq": 1,
+    "rollback_cursor": 1,
+    "stale_epoch_rejected": true,
+    "unchanged_bm25": true,
+    "visible_hits": 2
+  },
+  "noisy": {
+    "before_after": {
+      "C": {
+        "both": 174,
+        "explicit": 141,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 91,
+        "receipt": 325,
+        "tool": 319
+      },
+      "D": {
+        "both": 462,
+        "explicit": 141,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 236,
+        "receipt": 605,
+        "tool": 609
+      },
+      "E": {
+        "both": 251,
+        "explicit": 141,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 131,
+        "receipt": 605,
+        "tool": 319
+      },
+      "T": {
+        "both": 257,
+        "explicit": 141,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 130,
+        "receipt": 325,
+        "tool": 609
+      },
+      "abstain": {
+        "both": 174,
+        "explicit": 141,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 91,
+        "receipt": 325,
+        "tool": 319
+      },
+      "frozen": {
+        "both": 290,
+        "explicit": 121,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 64,
+        "receipt": 445,
+        "tool": 427
+      },
+      "rewrite": {
+        "both": 567,
+        "explicit": 141,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 291,
+        "receipt": 676,
+        "tool": 673
+      },
+      "rewriteD": {
+        "both": 567,
+        "explicit": 141,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 291,
+        "receipt": 676,
+        "tool": 673
+      },
+      "wrong": {
+        "both": 129,
+        "explicit": 109,
+        "false_action": 0,
+        "invocations": 800,
+        "late": 68,
+        "receipt": 267,
+        "tool": 248
+      }
+    },
+    "cases": 400,
+    "controls": {
+      "one_hop": 0,
+      "unverified_first": 596
+    },
+    "indexed": 6400,
+    "observations": 800,
+    "paired": {
+      "C_Dwin": 288,
+      "frozen_Dloss": 3,
+      "frozen_Dwin": 175,
+      "rewrite_Dloss": 105,
+      "wrong_Dloss": 4,
+      "wrong_Dwin": 337
+    },
+    "projects": 1,
+    "seed": 90217
+  },
+  "routes": {
+    "branch_change": null,
+    "disputed": null,
+    "echo": null,
+    "eligible": "a",
+    "expired": null,
+    "late_replay": "b",
+    "reversal": "b",
+    "revoked_support": null
+  }
+}

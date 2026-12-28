@@ -1,0 +1,66 @@
+[
+  {
+    "provider": "openai",
+    "model_requested": "gpt-5.4-nano-2026-03-17",
+    "attempts": [
+      {
+        "http": 200,
+        "frames": 14,
+        "terminal": true,
+        "usage": {
+          "input_tokens": 157,
+          "output_tokens": 20,
+          "cached_tokens": 0
+        },
+        "tool_calls": 1
+      },
+      {
+        "http": 200,
+        "frames": 12,
+        "terminal": true,
+        "usage": {
+          "input_tokens": 196,
+          "output_tokens": 8,
+          "cached_tokens": 0
+        },
+        "tool_calls": 0
+      }
+    ],
+    "independent_lookup": 1,
+    "exact_return": true,
+    "linked_submission": true
+  },
+  {
+    "provider": "anthropic",
+    "model_requested": "claude-haiku-4-5-20251001",
+    "attempts": [
+      {
+        "http": 200,
+        "frames": 10,
+        "terminal": true,
+        "usage": {
+          "input_tokens": 697,
+          "output_tokens": 26,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0
+        },
+        "tool_calls": 1
+      },
+      {
+        "http": 200,
+        "frames": 8,
+        "terminal": true,
+        "usage": {
+          "input_tokens": 677,
+          "output_tokens": 7,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0
+        },
+        "tool_calls": 0
+      }
+    ],
+    "independent_lookup": 1,
+    "exact_return": true,
+    "linked_submission": true
+  }
+]

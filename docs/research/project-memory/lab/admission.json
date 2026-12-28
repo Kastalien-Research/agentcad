@@ -1,0 +1,12 @@
+{
+  "start_after": 58,
+  "after_rollback": 58,
+  "after_accept": 59,
+  "after_withheld": 60,
+  "orphans_without_foreign_keys": 1,
+  "visible_in_backup_before_barrier": 1,
+  "visible_after_barrier_and_reimports": 0,
+  "old_incarnation_blocked": true,
+  "stale_writer_blocked": true,
+  "changed_retry_blocked": true
+}

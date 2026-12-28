@@ -1,0 +1,57 @@
+{
+  "visible_after_private": {
+    "rank": [
+      [
+        "e1",
+        -0.8472978603872037
+      ],
+      [
+        "e2",
+        -0.8472978603872037
+      ]
+    ],
+    "stats": [
+      [
+        "fact",
+        2
+      ],
+      [
+        "report",
+        2
+      ]
+    ],
+    "reports": {
+      "e3": "reported",
+      "e4": "reported"
+    }
+  },
+  "visible_after_shared_challenge": {
+    "rank": [
+      [
+        "e1",
+        -1.0986122886681098
+      ],
+      [
+        "e2",
+        -1.0986122886681098
+      ]
+    ],
+    "stats": [
+      [
+        "fact",
+        3
+      ],
+      [
+        "report",
+        2
+      ]
+    ],
+    "reports": {
+      "e3": "contested",
+      "e4": "contested"
+    }
+  },
+  "removed_copy": true,
+  "denied_or_limited": 12,
+  "release_recheck": true
+}

@@ -1,0 +1,13 @@
+{
+  "cases": "f49c504b43215cc33d3ab92740dae0d6e06c1e4ca1af3e4a61f0ac7e602f51ef",
+  "claude/review.md": "711e25fbe1d5c885088c635ebc3cf43b4a0e6f7c881a0435977f3d8a17b3a705",
+  "grader/oracle.py": "1716f72a8c9ba8dfa792e0a96d206f0be676785683ba4cc0d74060c263e0851d",
+  "grader/test_oracle.py": "72a7a4270e622fe783635fd05eca664ea2e95c247ac225e704bfc2eb4332f9da",
+  "local_only/provider.py": "65059cda16c39325ce8ffbd6c7aadad21fec13ccc6b4da0a2ca8e872b8def8d2",
+  "methods/analysis.py": "ffbea3d35fb7a2ad06a249ce27cb69b7810c4d6cae056b4e76c607cadca4e10a",
+  "methods/preregistration.md": "031e443b89dd33ceccb7abf6751b807b7c933fbbf80ed30d66a7c409dd3fc39b",
+  "plan.md": "1c4b45349a26c0f624ecd9e85201c9f9f0e53d928154f6e2d2950b04e6aa0e9a",
+  "schedule": "5db54e07c05c15bba63c5604b7c861d3f3169ee706d2f6f7e09d2dac78fe8589",
+  "study.py": "ec468f33439132846e541163fe8ea357cdae52f872675c6fdc15ed7867814b33",
+  "trial.py": "1a77f431a26cfbd914410361c221f14dd831e30c3ae4e1704a7aeb6f48acc6a7"
+}

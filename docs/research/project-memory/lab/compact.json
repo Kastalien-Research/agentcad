@@ -1,0 +1,118 @@
+[
+  {
+    "client": "codex",
+    "events": [
+      {
+        "phase": "initial",
+        "original": true,
+        "tool_value": false,
+        "call_id": false,
+        "prior_answer": false,
+        "summary": false,
+        "continued": false
+      },
+      {
+        "phase": "summary_request",
+        "original": true,
+        "tool_value": true,
+        "call_id": true,
+        "prior_answer": false,
+        "summary": false,
+        "continued": false
+      },
+      {
+        "phase": "initial",
+        "original": true,
+        "tool_value": false,
+        "call_id": false,
+        "prior_answer": false,
+        "summary": true,
+        "continued": false
+      }
+    ],
+    "processes": [
+      {
+        "phase": "initial",
+        "status": 0,
+        "answer_marker": true,
+        "explicit_boundary": false,
+        "insufficient": false
+      }
+    ],
+    "verified_lookups": 1
+  },
+  {
+    "client": "claude",
+    "events": [
+      {
+        "phase": "initial",
+        "original": true,
+        "tool_value": false,
+        "call_id": false,
+        "prior_answer": false,
+        "summary": false,
+        "continued": false
+      },
+      {
+        "phase": "initial",
+        "original": true,
+        "tool_value": true,
+        "call_id": true,
+        "prior_answer": false,
+        "summary": false,
+        "continued": false
+      },
+      {
+        "phase": "summary_request",
+        "original": true,
+        "tool_value": true,
+        "call_id": true,
+        "prior_answer": false,
+        "summary": false,
+        "continued": false
+      },
+      {
+        "phase": "summary_request",
+        "original": true,
+        "tool_value": true,
+        "call_id": true,
+        "prior_answer": false,
+        "summary": false,
+        "continued": false
+      },
+      {
+        "phase": "resume",
+        "original": false,
+        "tool_value": false,
+        "call_id": false,
+        "prior_answer": true,
+        "summary": true,
+        "continued": true
+      }
+    ],
+    "processes": [
+      {
+        "phase": "initial",
+        "status": 0,
+        "answer_marker": true,
+        "explicit_boundary": false,
+        "insufficient": false
+      },
+      {
+        "phase": "compact",
+        "status": 0,
+        "answer_marker": false,
+        "explicit_boundary": true,
+        "insufficient": false
+      },
+      {
+        "phase": "resume",
+        "status": 0,
+        "answer_marker": true,
+        "explicit_boundary": false,
+        "insufficient": false
+      }
+    ],
+    "verified_lookups": 1
+  }
+]

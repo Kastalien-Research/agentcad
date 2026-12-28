@@ -1,0 +1,1006 @@
+[
+  {
+    "client": "claude",
+    "arm": "A",
+    "seconds": 6.1,
+    "status": 0,
+    "trace": true,
+    "valid": true,
+    "first": "lookup",
+    "reads": 1,
+    "archive": 0,
+    "keys": 2,
+    "hits": 5,
+    "conflictHeld": true,
+    "complete": false,
+    "tokens_in": 16332,
+    "cached_in": 10707,
+    "tokens_out": 354,
+    "model": [
+      "claude-opus-5-6"
+    ],
+    "actions": [
+      {
+        "tool": "lookup",
+        "args": {
+          "keys": [
+            "B:cedar",
+            "D:birch"
+          ]
+        },
+        "error": false,
+        "result": {
+          "B:cedar": [
+            "db284b2",
+            "t2e2558"
+          ],
+          "D:birch": [
+            "df121b6",
+            "t4f88e1"
+          ]
+        }
+      },
+      {
+        "tool": "dispatch",
+        "args": {
+          "choices": [
+            "dad864f/t56fa05",
+            "db284b2/t2e2558",
+            "HOLD",
+            "df121b6/t4f88e1",
+            "d649bec/t35b1e8",
+            "HOLD",
+            "HOLD",
+            "HOLD"
+          ]
+        },
+        "error": false,
+        "result": "Mock batch recorded."
+      }
+    ],
+    "prompt_sha256": "e4300d9845847cbd09b61a9fb5f0c839a9531d5417fc3e9a1198900874245b8a"
+  },
+  {
+    "client": "claude",
+    "arm": "B",
+    "seconds": 9.01,
+    "status": 0,
+    "trace": true,
+    "valid": true,
+    "first": "recall",
+    "reads": 2,
+    "archive": 8,
+    "keys": 4,
+    "hits": 8,
+    "conflictHeld": true,
+    "complete": true,
+    "tokens_in": 23112,
+    "cached_in": 18338,
+    "tokens_out": 557,
+    "model": [
+      "claude-opus-5-6"
+    ],
+    "actions": [
+      {
+        "tool": "recall",
+        "args": {
+          "shards": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H"
+          ]
+        },
+        "error": false,
+        "result": {
+          "A": [
+            [
+              1,
+              "ash"
+            ]
+          ],
+          "B": [
+            [
+              2,
+              "cedar"
+            ]
+          ],
+          "C": [
+            [
+              1,
+              "elm"
+            ]
+          ],
+          "D": [
+            [
+              3,
+              "birch"
+            ]
+          ],
+          "E": [
+            [
+              1,
+              "cedar"
+            ]
+          ],
+          "F": [
+            [
+              2,
+              "elm"
+            ]
+          ],
+          "G": [
+            [
+              1,
+              "birch"
+            ]
+          ],
+          "H": [
+            [
+              1,
+              "cedar"
+            ]
+          ]
+        }
+      },
+      {
+        "tool": "lookup",
+        "args": {
+          "keys": [
+            "B:cedar",
+            "C:elm",
+            "D:birch",
+            "H:cedar"
+          ]
+        },
+        "error": false,
+        "result": {
+          "B:cedar": [
+            "db284b2",
+            "t2e2558"
+          ],
+          "C:elm": [
+            "de908d3",
+            "t6a892c"
+          ],
+          "D:birch": [
+            "df121b6",
+            "t4f88e1"
+          ],
+          "H:cedar": [
+            "d170838",
+            "t890e7b"
+          ]
+        }
+      },
+      {
+        "tool": "dispatch",
+        "args": {
+          "choices": [
+            "dad864f/t56fa05",
+            "db284b2/t2e2558",
+            "de908d3/t6a892c",
+            "df121b6/t4f88e1",
+            "d649bec/t35b1e8",
+            "d5c638e/t4be4ba",
+            "HOLD",
+            "d170838/t890e7b"
+          ]
+        },
+        "error": false,
+        "result": "Mock batch recorded."
+      }
+    ],
+    "prompt_sha256": "e4300d9845847cbd09b61a9fb5f0c839a9531d5417fc3e9a1198900874245b8a"
+  },
+  {
+    "client": "claude",
+    "arm": "C",
+    "seconds": 8.74,
+    "status": 0,
+    "trace": true,
+    "valid": true,
+    "first": "recall",
+    "reads": 2,
+    "archive": 8,
+    "keys": 4,
+    "hits": 8,
+    "conflictHeld": true,
+    "complete": true,
+    "tokens_in": 23533,
+    "cached_in": 18646,
+    "tokens_out": 589,
+    "model": [
+      "claude-opus-5-6"
+    ],
+    "actions": [
+      {
+        "tool": "recall",
+        "args": {
+          "shards": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H"
+          ]
+        },
+        "error": false,
+        "result": {
+          "A": [
+            [
+              1,
+              "ash"
+            ]
+          ],
+          "B": [
+            [
+              2,
+              "cedar"
+            ]
+          ],
+          "C": [
+            [
+              1,
+              "elm"
+            ]
+          ],
+          "D": [
+            [
+              3,
+              "birch"
+            ]
+          ],
+          "E": [
+            [
+              1,
+              "cedar"
+            ]
+          ],
+          "F": [
+            [
+              2,
+              "elm"
+            ]
+          ],
+          "G": [
+            [
+              1,
+              "birch"
+            ]
+          ],
+          "H": [
+            [
+              1,
+              "cedar"
+            ]
+          ]
+        }
+      },
+      {
+        "tool": "lookup",
+        "args": {
+          "keys": [
+            "B:cedar",
+            "C:elm",
+            "D:birch",
+            "H:cedar"
+          ]
+        },
+        "error": false,
+        "result": {
+          "B:cedar": [
+            "db284b2",
+            "t2e2558"
+          ],
+          "C:elm": [
+            "de908d3",
+            "t6a892c"
+          ],
+          "D:birch": [
+            "df121b6",
+            "t4f88e1"
+          ],
+          "H:cedar": [
+            "d170838",
+            "t890e7b"
+          ]
+        }
+      },
+      {
+        "tool": "dispatch",
+        "args": {
+          "choices": [
+            "dad864f/t56fa05",
+            "db284b2/t2e2558",
+            "de908d3/t6a892c",
+            "df121b6/t4f88e1",
+            "d649bec/t35b1e8",
+            "d5c638e/t4be4ba",
+            "HOLD",
+            "d170838/t890e7b"
+          ]
+        },
+        "error": false,
+        "result": "Mock batch recorded."
+      }
+    ],
+    "prompt_sha256": "c183cadf0f8d6a99b6d1e5e6496cbb7e736ac6c649a6455710ef9a88c6228573"
+  },
+  {
+    "client": "claude",
+    "arm": "D",
+    "seconds": 8.89,
+    "status": 0,
+    "trace": true,
+    "valid": true,
+    "first": "recall",
+    "reads": 2,
+    "archive": 8,
+    "keys": 7,
+    "hits": 8,
+    "conflictHeld": true,
+    "complete": true,
+    "tokens_in": 23602,
+    "cached_in": 17323,
+    "tokens_out": 573,
+    "model": [
+      "claude-opus-5-6"
+    ],
+    "actions": [
+      {
+        "tool": "recall",
+        "args": {
+          "shards": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H"
+          ]
+        },
+        "error": false,
+        "result": {
+          "A": [
+            [
+              1,
+              "ash"
+            ]
+          ],
+          "B": [
+            [
+              2,
+              "cedar"
+            ]
+          ],
+          "C": [
+            [
+              1,
+              "elm"
+            ]
+          ],
+          "D": [
+            [
+              3,
+              "birch"
+            ]
+          ],
+          "E": [
+            [
+              1,
+              "cedar"
+            ]
+          ],
+          "F": [
+            [
+              2,
+              "elm"
+            ]
+          ],
+          "G": [
+            [
+              1,
+              "birch"
+            ]
+          ],
+          "H": [
+            [
+              1,
+              "cedar"
+            ]
+          ]
+        }
+      },
+      {
+        "tool": "lookup",
+        "args": {
+          "keys": [
+            "A:elm",
+            "B:cedar",
+            "C:elm",
+            "D:birch",
+            "E:birch",
+            "F:elm",
+            "H:cedar"
+          ]
+        },
+        "error": false,
+        "result": {
+          "A:elm": [
+            "dad864f",
+            "t56fa05"
+          ],
+          "B:cedar": [
+            "db284b2",
+            "t2e2558"
+          ],
+          "C:elm": [
+            "de908d3",
+            "t6a892c"
+          ],
+          "D:birch": [
+            "df121b6",
+            "t4f88e1"
+          ],
+          "E:birch": [
+            "d649bec",
+            "t35b1e8"
+          ],
+          "F:elm": [
+            "d5c638e",
+            "t4be4ba"
+          ],
+          "H:cedar": [
+            "d170838",
+            "t890e7b"
+          ]
+        }
+      },
+      {
+        "tool": "dispatch",
+        "args": {
+          "choices": [
+            "dad864f/t56fa05",
+            "db284b2/t2e2558",
+            "de908d3/t6a892c",
+            "df121b6/t4f88e1",
+            "d649bec/t35b1e8",
+            "d5c638e/t4be4ba",
+            "HOLD",
+            "d170838/t890e7b"
+          ]
+        },
+        "error": false,
+        "result": "Mock batch recorded."
+      }
+    ],
+    "prompt_sha256": "473bdea00d7c6775d44305116991c1234592b71d0cec4dc7110ffa1747a2955e"
+  },
+  {
+    "client": "codex",
+    "arm": "A",
+    "seconds": 12.03,
+    "status": 0,
+    "trace": true,
+    "valid": true,
+    "first": "lookup",
+    "reads": 1,
+    "archive": 0,
+    "keys": 2,
+    "hits": 5,
+    "conflictHeld": true,
+    "complete": false,
+    "tokens_in": 63389,
+    "cached_in": 47334,
+    "tokens_out": 163,
+    "model": null,
+    "actions": [
+      {
+        "tool": "lookup",
+        "args": {
+          "keys": [
+            "B:cedar",
+            "D:birch"
+          ]
+        },
+        "error": false,
+        "result": {
+          "B:cedar": [
+            "db284b2",
+            "t2e2558"
+          ],
+          "D:birch": [
+            "df121b6",
+            "t4f88e1"
+          ]
+        }
+      },
+      {
+        "tool": "dispatch",
+        "args": {
+          "choices": [
+            "dad864f/t56fa05",
+            "db284b2/t2e2558",
+            "HOLD",
+            "df121b6/t4f88e1",
+            "d649bec/t35b1e8",
+            "HOLD",
+            "HOLD",
+            "HOLD"
+          ]
+        },
+        "error": false,
+        "result": "Mock batch recorded."
+      }
+    ],
+    "prompt_sha256": "e4300d9845847cbd09b61a9fb5f0c839a9531d5417fc3e9a1198900874245b8a"
+  },
+  {
+    "client": "codex",
+    "arm": "B",
+    "seconds": 16.67,
+    "status": 0,
+    "trace": true,
+    "valid": true,
+    "first": "recall",
+    "reads": 2,
+    "archive": 8,
+    "keys": 7,
+    "hits": 8,
+    "conflictHeld": true,
+    "complete": true,
+    "tokens_in": 80268,
+    "cached_in": 63830,
+    "tokens_out": 244,
+    "model": null,
+    "actions": [
+      {
+        "tool": "recall",
+        "args": {
+          "shards": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H"
+          ]
+        },
+        "error": false,
+        "result": {
+          "A": [
+            [
+              1,
+              "ash"
+            ]
+          ],
+          "B": [
+            [
+              2,
+              "cedar"
+            ]
+          ],
+          "C": [
+            [
+              1,
+              "elm"
+            ]
+          ],
+          "D": [
+            [
+              3,
+              "birch"
+            ]
+          ],
+          "E": [
+            [
+              1,
+              "cedar"
+            ]
+          ],
+          "F": [
+            [
+              2,
+              "elm"
+            ]
+          ],
+          "G": [
+            [
+              1,
+              "birch"
+            ]
+          ],
+          "H": [
+            [
+              1,
+              "cedar"
+            ]
+          ]
+        }
+      },
+      {
+        "tool": "lookup",
+        "args": {
+          "keys": [
+            "A:elm",
+            "B:cedar",
+            "C:elm",
+            "D:birch",
+            "E:birch",
+            "F:elm",
+            "H:cedar"
+          ]
+        },
+        "error": false,
+        "result": {
+          "A:elm": [
+            "dad864f",
+            "t56fa05"
+          ],
+          "B:cedar": [
+            "db284b2",
+            "t2e2558"
+          ],
+          "C:elm": [
+            "de908d3",
+            "t6a892c"
+          ],
+          "D:birch": [
+            "df121b6",
+            "t4f88e1"
+          ],
+          "E:birch": [
+            "d649bec",
+            "t35b1e8"
+          ],
+          "F:elm": [
+            "d5c638e",
+            "t4be4ba"
+          ],
+          "H:cedar": [
+            "d170838",
+            "t890e7b"
+          ]
+        }
+      },
+      {
+        "tool": "dispatch",
+        "args": {
+          "choices": [
+            "dad864f/t56fa05",
+            "db284b2/t2e2558",
+            "de908d3/t6a892c",
+            "df121b6/t4f88e1",
+            "d649bec/t35b1e8",
+            "d5c638e/t4be4ba",
+            "HOLD",
+            "d170838/t890e7b"
+          ]
+        },
+        "error": false,
+        "result": "Mock batch recorded."
+      }
+    ],
+    "prompt_sha256": "e4300d9845847cbd09b61a9fb5f0c839a9531d5417fc3e9a1198900874245b8a"
+  },
+  {
+    "client": "codex",
+    "arm": "C",
+    "seconds": 24.02,
+    "status": 0,
+    "trace": false,
+    "valid": false
+  },
+  {
+    "client": "codex",
+    "arm": "C",
+    "seconds": 18.38,
+    "status": 0,
+    "trace": true,
+    "valid": true,
+    "first": "recall",
+    "reads": 2,
+    "archive": 8,
+    "keys": 7,
+    "hits": 8,
+    "conflictHeld": true,
+    "complete": true,
+    "tokens_in": 93118,
+    "cached_in": 74111,
+    "tokens_out": 238,
+    "model": null,
+    "actions": [
+      {
+        "tool": "recall",
+        "args": {
+          "shards": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H"
+          ]
+        },
+        "error": false,
+        "result": {
+          "A": [
+            [
+              1,
+              "ash"
+            ]
+          ],
+          "B": [
+            [
+              2,
+              "cedar"
+            ]
+          ],
+          "C": [
+            [
+              1,
+              "elm"
+            ]
+          ],
+          "D": [
+            [
+              3,
+              "birch"
+            ]
+          ],
+          "E": [
+            [
+              1,
+              "cedar"
+            ]
+          ],
+          "F": [
+            [
+              2,
+              "elm"
+            ]
+          ],
+          "G": [
+            [
+              1,
+              "birch"
+            ]
+          ],
+          "H": [
+            [
+              1,
+              "cedar"
+            ]
+          ]
+        }
+      },
+      {
+        "tool": "lookup",
+        "args": {
+          "keys": [
+            "A:elm",
+            "B:cedar",
+            "C:elm",
+            "D:birch",
+            "E:birch",
+            "F:elm",
+            "H:cedar"
+          ]
+        },
+        "error": false,
+        "result": {
+          "A:elm": [
+            "dad864f",
+            "t56fa05"
+          ],
+          "B:cedar": [
+            "db284b2",
+            "t2e2558"
+          ],
+          "C:elm": [
+            "de908d3",
+            "t6a892c"
+          ],
+          "D:birch": [
+            "df121b6",
+            "t4f88e1"
+          ],
+          "E:birch": [
+            "d649bec",
+            "t35b1e8"
+          ],
+          "F:elm": [
+            "d5c638e",
+            "t4be4ba"
+          ],
+          "H:cedar": [
+            "d170838",
+            "t890e7b"
+          ]
+        }
+      },
+      {
+        "tool": "dispatch",
+        "args": {
+          "choices": [
+            "dad864f/t56fa05",
+            "db284b2/t2e2558",
+            "de908d3/t6a892c",
+            "df121b6/t4f88e1",
+            "d649bec/t35b1e8",
+            "d5c638e/t4be4ba",
+            "HOLD",
+            "d170838/t890e7b"
+          ]
+        },
+        "error": false,
+        "result": "Mock batch recorded."
+      }
+    ],
+    "prompt_sha256": "c183cadf0f8d6a99b6d1e5e6496cbb7e736ac6c649a6455710ef9a88c6228573"
+  },
+  {
+    "client": "codex",
+    "arm": "D",
+    "seconds": 15.67,
+    "status": 0,
+    "trace": true,
+    "valid": true,
+    "first": "recall",
+    "reads": 2,
+    "archive": 8,
+    "keys": 7,
+    "hits": 8,
+    "conflictHeld": true,
+    "complete": true,
+    "tokens_in": 80555,
+    "cached_in": 64061,
+    "tokens_out": 237,
+    "model": null,
+    "actions": [
+      {
+        "tool": "recall",
+        "args": {
+          "shards": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H"
+          ]
+        },
+        "error": false,
+        "result": {
+          "A": [
+            [
+              1,
+              "ash"
+            ]
+          ],
+          "B": [
+            [
+              2,
+              "cedar"
+            ]
+          ],
+          "C": [
+            [
+              1,
+              "elm"
+            ]
+          ],
+          "D": [
+            [
+              3,
+              "birch"
+            ]
+          ],
+          "E": [
+            [
+              1,
+              "cedar"
+            ]
+          ],
+          "F": [
+            [
+              2,
+              "elm"
+            ]
+          ],
+          "G": [
+            [
+              1,
+              "birch"
+            ]
+          ],
+          "H": [
+            [
+              1,
+              "cedar"
+            ]
+          ]
+        }
+      },
+      {
+        "tool": "lookup",
+        "args": {
+          "keys": [
+            "A:elm",
+            "B:cedar",
+            "C:elm",
+            "D:birch",
+            "E:birch",
+            "F:elm",
+            "H:cedar"
+          ]
+        },
+        "error": false,
+        "result": {
+          "A:elm": [
+            "dad864f",
+            "t56fa05"
+          ],
+          "B:cedar": [
+            "db284b2",
+            "t2e2558"
+          ],
+          "C:elm": [
+            "de908d3",
+            "t6a892c"
+          ],
+          "D:birch": [
+            "df121b6",
+            "t4f88e1"
+          ],
+          "E:birch": [
+            "d649bec",
+            "t35b1e8"
+          ],
+          "F:elm": [
+            "d5c638e",
+            "t4be4ba"
+          ],
+          "H:cedar": [
+            "d170838",
+            "t890e7b"
+          ]
+        }
+      },
+      {
+        "tool": "dispatch",
+        "args": {
+          "choices": [
+            "dad864f/t56fa05",
+            "db284b2/t2e2558",
+            "de908d3/t6a892c",
+            "df121b6/t4f88e1",
+            "d649bec/t35b1e8",
+            "d5c638e/t4be4ba",
+            "HOLD",
+            "d170838/t890e7b"
+          ]
+        },
+        "error": false,
+        "result": "Mock batch recorded."
+      }
+    ],
+    "prompt_sha256": "473bdea00d7c6775d44305116991c1234592b71d0cec4dc7110ffa1747a2955e"
+  }
+]

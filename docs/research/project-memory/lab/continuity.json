@@ -1,0 +1,74 @@
+[
+  {
+    "stage": "same source twice",
+    "hint": null,
+    "documents": [
+      "ash",
+      "birch"
+    ],
+    "operations": [
+      "ash",
+      "elm"
+    ]
+  },
+  {
+    "stage": "new independent measurement",
+    "hint": "cedar",
+    "documents": [
+      "ash",
+      "cedar"
+    ],
+    "operations": [
+      "ash",
+      "cedar"
+    ]
+  },
+  {
+    "stage": "superseding measurement",
+    "hint": null,
+    "documents": [
+      "ash",
+      "birch"
+    ],
+    "operations": [
+      "ash",
+      "elm"
+    ]
+  },
+  {
+    "stage": "expired counterexample",
+    "hint": null,
+    "documents": [
+      "ash",
+      "birch"
+    ],
+    "operations": [
+      "ash",
+      "elm"
+    ]
+  },
+  {
+    "stage": "fresh validation",
+    "hint": "birch",
+    "documents": [
+      "ash",
+      "birch"
+    ],
+    "operations": [
+      "ash",
+      "birch"
+    ]
+  },
+  {
+    "stage": "support removed",
+    "hint": null,
+    "documents": [
+      "ash",
+      "birch"
+    ],
+    "operations": [
+      "ash",
+      "elm"
+    ]
+  }
+]

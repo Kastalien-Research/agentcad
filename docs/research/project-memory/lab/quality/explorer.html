@@ -1,0 +1,106 @@
+<section id="experiment-view" aria-labelledby="exp-title">
+<style>
+#experiment-view {--ink:#132f32;--sea:#08685f;--line:#d4dfd9;--sand:#f7f7f3;--rust:#934127;box-sizing:border-box;color:var(--ink);background:white;border:1px solid #cfd9d2;border-radius:14px;padding:clamp(14px,3.6vw,32px);font:normal 15px/1.5 -apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;letter-spacing:0;max-width:100%;min-width:0}
+#experiment-view *{box-sizing:border-box;min-width:0}
+#experiment-view .exp-kicker{font:600 11px/1.45 ui-monospace,monospace;letter-spacing:1.45px;color:var(--sea);text-transform:uppercase}
+#experiment-view #exp-title{font:500 clamp(26px,3vw,36px)/1.2 Georgia,serif;margin:9px 0 7px;color:var(--ink);padding:0;border:0}
+#experiment-view p{font:inherit;line-height:1.5;margin:0 0 13px}
+#experiment-view label{display:block;font-size:12px;font-weight:600}
+#experiment-view button,#experiment-view select{display:block;background:white;color:var(--ink);font:500 14px/1.3 -apple-system,BlinkMacSystemFont,Helvetica,sans-serif;border:1px solid #9eb4ae;padding:9px 10px;border-radius:7px;width:100%;margin-top:5px;cursor:pointer;min-height:40px}
+#experiment-view button{background:var(--ink);color:white;border-color:var(--ink);margin:0}
+#experiment-view select:focus-visible,#experiment-view button:focus-visible{outline:3px solid #de9d2e;outline-offset:3px}
+#experiment-view .exp-grid{display:grid;gap:14px;align-items:end;grid-template-columns:1fr 1fr 1fr;margin:20px 0 10px}
+#experiment-view .exp-pos{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0 15px;margin-bottom:15px;font-size:13px}
+#experiment-view .exp-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;font-weight:600;margin:0 0 12px}
+#experiment-view .exp-header{display:grid;grid-template-columns:82px 1fr;gap:4px 12px;line-height:1.4;font-size:14px;margin:14px 0;background:var(--sand);border-radius:7px;padding:14px}
+#experiment-view .exp-result{display:grid;gap:6px 14px;grid-template-columns:minmax(115px,.9fr) minmax(160px,2.05fr) 105px;border-top:1px solid var(--line);align-items:center;padding:13px 0}
+#experiment-view .exp-result strong{font-weight:600;font-size:14px}
+#experiment-view .exp-ok,#experiment-view .exp-miss{border-radius:5px;padding:5px 7px;line-height:1.4;color:var(--sea);background:#e3f3e9;font-weight:600;text-align:center;font-size:13px}
+#experiment-view .exp-miss{color:var(--rust);background:#ffede6}
+#experiment-view .exp-sample{font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;display:block;padding:3px 4px;border-left:3px solid transparent}
+#experiment-view .exp-exact{border-left-color:var(--sea);background:#f0f9f6}
+#experiment-view .exp-note{font-size:13px;color:#385350;margin:9px 0 0}
+#experiment-view .exp-answers{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin:12px 0 4px}
+#experiment-view .exp-answers div{font-size:13px;padding:7px 11px;background:var(--sand);border-radius:6px}
+#experiment-view .exp-answers .exp-answer{background:var(--ink);color:white}
+#experiment-view details{margin:12px 0 0;padding:11px 0 0;border-top:1px solid var(--line)}
+#experiment-view summary{cursor:pointer;font-weight:600}
+#experiment-view .exp-nav{margin:4px 0 12px}
+@media(max-width:720px){
+#experiment-view .exp-grid{grid-template-columns:1fr 1fr}
+#experiment-view .exp-grid label:first-child{grid-column:1/-1}
+#experiment-view .exp-pos{grid-template-columns:1fr 1fr}
+#experiment-view .exp-pos span{grid-column:1/-1}
+#experiment-view .exp-header{grid-template-columns:1fr;gap:4px}
+#experiment-view .exp-header strong:not(:first-child){padding-top:4px}
+#experiment-view .exp-result{grid-template-columns:1fr auto}
+#experiment-view .exp-result .exp-pair{grid-area:2/1/3/-1}
+#experiment-view .exp-answers{grid-template-columns:1fr}
+}
+</style>
+<div class="exp-kicker" id="exp-caption">Local experiment</div>
+<h2 id="exp-title">Inspect a model decision</h2>
+<p>The worker must choose the adapter for the first enabled site. All four requests show the same previous lead. Change the project or model to inspect successes and failures.</p>
+<div class="exp-grid">
+<label>Model<select id="exp-model"></select></label>
+<label>Route<select id="exp-change"><option value="all">All routes</option><option value="no">Unchanged</option><option value="yes">Rebound</option></select></label>
+<label>Generic retrieval<select id="exp-hit"><option value="all">All cases</option><option value="yes">Hit</option><option value="no">Miss</option></select></label>
+</div>
+<label class="exp-nav">Project<select id="exp-project"></select></label>
+<div class="exp-pos"><span id="exp-count"></span><button id="exp-prev" type="button">← Previous</button><button id="exp-next" type="button">Next →</button></div>
+<div id="exp-live" aria-live="polite" aria-atomic="true">
+<div class="exp-meta" id="exp-meta"></div>
+<div class="exp-header" id="exp-routing"></div>
+<div id="exp-results"></div>
+<div class="exp-note">Green lines mark the current site's sample. A correct action passed six hidden executions. Equal inputs can yield different choices.</div>
+<div class="exp-answers" id="exp-answers"></div>
+<div class="exp-note" id="exp-context"></div>
+</div>
+<details><summary>All four archived examples</summary><div id="exp-more"></div></details>
+<noscript>This interactive view needs local JavaScript. The accompanying report includes the full score tables.</noscript>
+<script type="application/json" id="exp-data">%%DATA%%</script>
+<script>
+(() => {
+ const by = key => document.getElementById("exp-" + key);
+ const data=JSON.parse(by("data").textContent);
+ const arms={H:"H · Handoff",R:"R · Generic",G:"G · Earlier lead",K:"K · Current key"};
+ function add(parent,tag,txt,cn=""){const item=document.createElement(tag);item.textContent=txt;item.className=cn;parent.appendChild(item);return item}
+ by("caption").textContent=data.name+"   /   "+data.cases.length+" synthetic projects";
+ Object.entries(data.models).forEach(([v,label])=>by("model").add(new Option(label,v)));
+ let cases=[];
+ const matches=(field,actual)=>by(field).value==="all" || by(field).value===(actual?"yes":"no");
+ function filter(){
+   cases=data.cases.filter(c=>matches("hit",c.hit)&&matches("change",c.changed));
+   by("project").replaceChildren();
+   cases.forEach((c,n)=>by("project").add(new Option(c.id+"   ·   "+c.family+"   ·   "+(c.changed?"Rebound":"Unchanged")+" / "+(c.hit?"Hit":"Miss"),n)));
+   show();
+ }
+ function show(){
+   const n=by("project").selectedIndex,c=cases[n],p=by("model").value,v=c.responses[p];
+   by("count").textContent="Project "+(n+1)+" of "+cases.length+" in selection";
+   ["meta","routing","results","answers","more"].forEach(k=>by(k).replaceChildren());
+   [c.id,c.family,c.changed?"Rebound":"Unchanged",c.hit?"Generic hit":"Generic miss"].forEach(t=>add(by("meta"),"span",t));
+   for(const [label,text] of [["Earlier",c.before],["Lead",v.lead||"Unavailable"],["Current",c.now],["Target",c.active+"  ·  correct operation "+c.correct]]){
+     add(by("routing"),"strong",label);add(by("routing"),"span",text)
+   }
+   function sample(parent,key){add(parent,"div",c.samples[key],"exp-sample"+(key===c.active?" exp-exact":""))}
+   for(const [id,name] of Object.entries(arms)){
+     const control=v.arms[id],ok=control.choice===c.correct;
+     const row=add(by("results"),"div","","exp-result");
+     add(row,"strong",name);const pair=add(row,"div",control.sites.length?"":"No sample supplied","exp-pair");
+     control.sites.forEach(k=>sample(pair,k));
+     add(row,"span",control.choice?control.choice+(ok?" · Correct":" · Wrong"):"Invalid",ok?"exp-ok":"exp-miss");
+   }
+   c.operations.forEach(text=>add(by("answers"),"div",text,text[0]===c.correct?"exp-answer":""));
+   by("context").textContent="Correct in these "+cases.length+" projects for the selected model · "+Object.keys(arms).map(a=>a+" "+cases.filter(t=>t.responses[p].arms[a].choice===t.correct).length).join("   /   ")+". Filtered counts are descriptive.";
+   Object.keys(c.samples).forEach(k=>sample(by("more"),k));
+ }
+ by("model").onchange=by("project").onchange=show;
+ by("change").onchange=by("hit").onchange=filter;
+ for(const [key,change] of [["prev",-1],["next",1]])by(key).onclick=()=>{
+   by("project").selectedIndex=(by("project").selectedIndex+change+cases.length)%cases.length;show();
+ };
+ filter();
+})();
+</script>
+</section>

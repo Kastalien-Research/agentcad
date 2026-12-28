@@ -1,0 +1,38 @@
+{
+  "atlas/spec.md": {
+    "submitted": "c35c741a934ed569a86eb3d694ecbe9398086956c89e6cfc5eef222f9b709c15",
+    "archived": "c35c741a934ed569a86eb3d694ecbe9398086956c89e6cfc5eef222f9b709c15"
+  },
+  "atlas-review/review.md": {
+    "submitted": "f3ee756ead14a21c1bc52460d33d6f5cd9c1b8652aaf6f75f2b0f9807b2a5eba",
+    "archived": "f3ee756ead14a21c1bc52460d33d6f5cd9c1b8652aaf6f75f2b0f9807b2a5eba"
+  },
+  "cascade/spec.md": {
+    "submitted": "574db1d55649ff587a55579907df6205425c202df48cf1addcfb1d14da64e5c8",
+    "archived": "574db1d55649ff587a55579907df6205425c202df48cf1addcfb1d14da64e5c8"
+  },
+  "cascade-review/review.md": {
+    "submitted": "bb1e8ccd1e5e6cdae9408a83140adb3562a24ba14a79ffddcc13c28c7c1ac466",
+    "archived": "54b9e722dbdb96e47151cba6b1e6b883c4ff59f03e0bb2e4b389c1799051878c"
+  },
+  "beacon/spec.md": {
+    "submitted": "22f43433f7a40d8ee4d8e411928d8fa5ed2c178f5535dda5ab6886afef0e37bd",
+    "archived": "99f30f735e3a46d75406514aac596e3e31975877fdd613bf0f2dcecd9cd9fb62"
+  },
+  "beacon-review/preregistration.md": {
+    "submitted": "a9bfd747c7ac55ea975b361a982d0a8d062b52cf7733b0b8dc48c84bd30c4878",
+    "archived": "a9bfd747c7ac55ea975b361a982d0a8d062b52cf7733b0b8dc48c84bd30c4878"
+  },
+  "beacon-review/review.md": {
+    "submitted": "3fed465cc0bcae5366e227d7ba8b8c68c341a0cc854c25b915ba5d8ac0e623c1",
+    "archived": "18e698e4d57338d74709da1b0ce183bd2543cb63239e1e8a0a45f3ed2deb0304"
+  },
+  "gateway/note.md": {
+    "submitted": "44e5689cbe688df28e099988ca611a955b20eaad7982e78242e4689c1c094a60",
+    "archived": "44e5689cbe688df28e099988ca611a955b20eaad7982e78242e4689c1c094a60"
+  },
+  "gateway-review/review.md": {
+    "submitted": "d5f8da77e5b9533388c7d233b6c92ea524503e43f7947750bc73e7fb5e9cb70a",
+    "archived": "d5f8da77e5b9533388c7d233b6c92ea524503e43f7947750bc73e7fb5e9cb70a"
+  }
+}
