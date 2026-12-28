@@ -22,7 +22,7 @@ One reducer probe obtains the three pinned TypeScript files from Git. The indepe
 | [admission.py](admission.py) | Prefix rollback, re-import under a different writer, prior suppression, restored database, writer and incarnation fences | A memory object stands in for a separate authority. No distributed durability claim. |
 | [continuity.py](continuity.py) | Replay two real pilot selections, collapse a common source, support, refute, expire and revalidate, remove a root, check range and retry behavior | A small deterministic validator. Synthetic body digests and origins are test data. |
 | [snapshot.py](snapshot.py) | Private challenge and term isolation, public challenge, derivative removal, bounded SQL rejection and stale authorization | In-process examples only. Never accept untrusted SQL using this harness. |
-| [hub-contract.mjs](hub-contract.mjs) | Reducer behavior for family and exact-version subscriptions, expiry, acknowledgment, path overlap and late completion | Runs actual pinned reducer logic offline. |
+| [hub-contract.mjs](hub-contract.mjs) | Reducer behavior for family and exact-version subscriptions, expiry, acknowledgment, path overlap and late completion | Runs pinned reducer logic offline. The [producer exchange and recovery checks](../evaluation.md#two-agents-on-disjoint-scopes) require real clients and remain future tests. |
 | [editions.py](editions.py) | Orderings of track updates, stale proof, migration, verification, retries and withdrawals | Atomic single-authority model. |
 | [slots.py](slots.py) | Protected and contrary candidates, empty matches, identical ranks and bounded displacement | Synthetic deterministic lists. |
 | [replay.py](replay.py) | Fixed request hashes, visible interfaces, all recorded synthetic calls, responses and first dispatch against a separate fixed answer key | No fresh model call. |
@@ -33,6 +33,16 @@ One reducer probe obtains the three pinned TypeScript files from Git. The indepe
 | [wire.py](wire.py) | Real CLI requests against a loopback-only stub, normal and incomplete stream | Excluded from the offline command. |
 
 Individual JSON files share their script's basename. Outside the separate [model studies](quality/README.md), the client and API summaries are [scored.json](scored.json), [wire.json](wire.json), [wire-faults.json](wire-faults.json) and [provider.json](provider.json). The full alternative checks, including [Atlas](../evidence/atlas/probe.mjs), [Beacon](../evidence/beacon/spec.md), [Cascade](../evidence/cascade/probe.py), [Beacon review](../evidence/beacon-review/review.md) and [gateway review](../evidence/gateway-review/probe.py), are adjacent.
+
+## Checking the two-agent example
+
+This additional manual check uses the [reducer](../../../../src/celld/domain/reducer.ts) and [snapshot queries](../../../../src/celld/domain/queries.ts) at `cea8094`. It is separate from `verify.py`. Use in-memory state and synthetic commands as in [hub-contract.mjs](hub-contract.mjs). Check that applying each command’s events to the prior state reproduces its returned state.
+
+1. For each case create a fresh workspace as A, join as B, create and claim B’s invoice problem, then declare B’s `invoices` read scope. Issue the six commands one second apart starting at second 1, with the report as command 6.
+2. Have A report `pricing`, family `currency` and assumption `amountUnits`. Give B the same family only, assumption only, both, family expiring at second 6, or neither. Other leases expire at second 50. Check A’s `list_impacts` results. Expect **1, 1, 1, 0, 0** impacts respectively, with two reasons in the third case. B’s channel is still empty.
+3. Using the known problem ID, post A’s opening, read it as B, post B’s reply citing the first message ID, then read the reply as A. Check the IDs and authors. Both posts emit `message_posted`. In the matched cases verify the impact remains pending until B explicitly acknowledges it. In the other cases there is no impact to acknowledge.
+
+This exercises the two logical actors in process. It bypasses clients, network transport, authentication and durable storage. The [direct-use plan](../evaluation.md#two-agents-on-disjoint-scopes) tests those boundaries separately.
 
 ## Optional local CLI fixture
 

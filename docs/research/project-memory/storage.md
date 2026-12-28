@@ -35,7 +35,7 @@ One event per fact, many events per turn. The `turns` SQL view groups them witho
 |---|---|---|
 | Host and launcher | Session opened / resumed / closed, parent-child creation, input submitted, model step attempted, visible assistant response, compaction boundary, context reset, selected tool request | A hook invocation need not imply that a request was transmitted. Never seek private chain of thought, credentials, private control text or opaque reasoning payloads. |
 | Tool and file observers | Proposed operation, permission outcome, dispatched call, error, result, return to host, reviewed file digest before and after, test exit and trusted measurement | A request is insufficient evidence of execution. A changed file alone cannot identify the writer. A timeout may leave a side effect. |
-| Hub journal | Membership and task changes, intents, actual messages, reported changes, impacts and acknowledgment as allowed | Coverage of local commands or all project members’ sessions. Treat a reported test success as a report until separately verified. |
+| Hub journal | Permitted membership, ownership and task changes, intents, reported changes, impacts, channel posts, replies and acknowledgments | A stored message establishes a post. Confirm actual delivery, agreement and output correctness separately. The journal misses unreported local edits. |
 | Explicit agent statement | Observation, uncertainty, hypothesis, falsifier, cited spans, handoff or correction | Truth, independence or authority to act. |
 | Optional cooperating host | Candidate list, receipt for exact assembly and submission, resulting context epoch, tool catalog version | Whether a model understood it. [Gateway observations](gateway.md) are optional and have distinct witnesses. |
 | Control plane | Enrollment, policy changes, stream cut, known drop, revocation and purge receipts | New corroborating evidence. Keep operational events out of agent search unless a separate authorized view permits a specific field. |
@@ -89,6 +89,14 @@ accept(envelope, binding, fence):
 - Bound gap sizes and require an authorized producer to witness a lost interval. Gaps can never overlap receipts. A later recovered fact arrives as a new linked event with original coordinates. It does not overwrite the gap. Versioned repair requires explicit reconciliation. A receipt sequence gap by itself says nothing about a missing fact.
 - In one batch use all-or-nothing semantics. A failed trigger can abort just one statement. Explicitly roll back the transaction. No `INSERT OR REPLACE`, generic mutation API or editable backing file. Enforce an operation allowlist at the writer. Index rebuilding and retention have separate privileges. Recovery is at-least-once transport with idempotent acceptance.
 - Proposed local capture budget is 25 ms to durable admission or a bounded owner-only sanitized pending file. Create exclusively, sync, atomically rename and sync the parent. Cap pending files at 8 MiB per vault and 24 hours. When unavailable, surface degraded coverage and drop unapproved or over-limit bodies. A missing hook before durable intake may be undetectable. Never block the unrelated wiki hook, infer success or declare completeness from consecutive local numbers.
+
+### Where XREF obligations live
+
+The [XREF registry](contracts.md#who-needs-to-know) retains the source, consumption evidence, review positions and active responsibility for an output. The Hub owns its conversations. An operational record links the change, affected work, assignment and [outstanding communication](protocol.md#delivery-and-recovery). The archive can import permitted observations for historical questions. Deleting an optional history, shutting down search or expiring an agent’s lease cannot mark a required notification complete.
+
+Store the checked source position, last contiguous reviewed position and any intervening open reviews independently of the Hub event cursor, channel read position and memory import checkpoint. Preserve the producer’s original change, the actual speaker on each side, the recipient’s disposition and the producer’s readback as separate observations where witnessed. Acknowledging delivery to a storage service below has no effect on coordination.
+
+Apply the operational retention and access rules at each destination. Keep only the permitted routing evidence needed to recover the exchange. If an authority withdraws access, withhold the body and re-resolve the route. Missing required evidence leaves the relevant claim unverified. Never reconstruct restricted content from the archive to fill a gap.
 
 ### Hub import
 

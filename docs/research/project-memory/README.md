@@ -1,18 +1,25 @@
 # Project memory and recirculation in Unicomplex
 
-**Research proposal · No runtime change · No rollout decision**
+**Research specification · Producer responsibility agreed · Build and rollout pending**
 
 The durable asset is a project history a new agent can interrogate. The research bet is that yesterday's verified interpretation can change what today's agent finds *before* it spends another model call. These two benefits can be tested independently.
 
+**When a change affects another agent.** As the producer makes the change, Unicomplex shows them who needs to know and why. The producer starts a conversation in each affected task’s channel and can check whether the right owner replied. A clear acknowledgment can settle a straightforward case. When the consequences are disputed, both agents work through the options in that channel and return the outcome to the producer. This applies even when the agents never touch the same file.
+
+An **external reference (XREF)** connects a piece of work to an independently maintained input. It records the property and exact version the work relied on. The workspace resolves who owns that work now. The proposed harness polls the source for changes and also uses the existing impact events to get an agent’s attention quickly. Independent checks can find recorded changes even after a missed event. A notification never silently replaces a running agent’s inputs.
+
+[Walk through one change](contracts.md#who-needs-to-know) · [See both sides of the exchange](protocol.md#the-producer-opens-the-conversation) · [Test what happens if a message goes missing](evaluation.md#two-agents-on-disjoint-scopes)
+
 **A measured result.** In a [fresh, locked model trial](lab/quality/replication-results.md), two workers saw the same earlier model decision. Using that decision to select one retrieved example raised correct actions from **82/240 to 103/240** when the dependency stayed fixed. That is **+8.75 percentage points** on this synthetic benchmark, pooled over two pinned snapshots, with a two-sided family randomization p of 0.0352. The gain was concentrated in one endpoint. When the dependency changed, unchecked feedback scored 72 against 85. A simple current-key lookup did better overall. The [earlier studies](lab/quality/README.md) include a negative result for an optional text command and an inconclusive first routing comparison.
 
-**What to build first.** Give an enrolled agent a private append-only SQL history of observable events and an exact, typed read. Use a verified current binding wherever one exists. Test recovery after context loss, then explicitly authorized handoff to another agent across clients and worktrees. Keep automatic feedback off by default. The unresolved question is whether it adds value beyond direct lookup and query rewriting on real work whose dependencies cannot be resolved by key.
+**Two independent questions before a build.** Can an affected owner respond reliably when a producer changes a dependency? Can a new agent recover an earlier observation? Test the first with explicit references and the Hub, even with optional memory disabled. For the second, give an enrolled agent a private append-only SQL history of observable events and an exact, typed read. Use a verified current binding wherever one exists. Test recovery after context loss, then explicitly authorized handoff to another agent across clients and worktrees. Keep automatic feedback off by default. The unresolved question is whether it adds value beyond direct lookup and query rewriting on real work whose dependencies cannot be resolved by key.
 
 | I want to understand… | Start here |
 |---|---|
 | Whether changing model context changed executable choices | [Model studies and independent replication](lab/quality/README.md) |
 | What we built to investigate this and what failed | [Comparative review, actual outcomes and rejected designs](evidence/README.md) |
-| How contract changes affect a running team, including AutoCAD precedents | [Contract editions, manifests and publication](contracts.md) |
+| Who must initiate contact and how people and agents find out about a change | [XREFs, stakeholders and change review](contracts.md) |
+| How to keep a run reproducible while another team publishes a change | [Editions, manifests and adoption](contracts.md#start-use-change-release) |
 | What each agent can contribute, who can read it and what can be deleted | [Capture, SQL layout, replication and recovery](storage.md) |
 | How to pass an address between agents, query SQL or recursively inspect a log | [Agent and service interfaces](protocol.md) |
 | How a graph, a conclusion and a counterexample affect the next retrieval | [State, active resources and recirculation](feedback.md) |
@@ -20,7 +27,7 @@ The durable asset is a project history a new agent can interrogate. The research
 | What a routed model request could establish, independently of the proposal | [Optional gateway exploration](gateway.md) |
 | How to reproduce the probes | [Lab guide](lab/README.md) |
 
-This directory is the synthesized specification. The independent alternatives under `evidence/` are preserved for scrutiny. Their incompatible schemas and thresholds have no authority over these pages. “Must” describes an invariant **if** the relevant part is implemented. Budgets, capacities and numerical thresholds are proposed experiment settings. They are open to calibration before a trial.
+This directory is the synthesized specification. Producer responsibility, in-context stakeholder discovery, a reliable two-way channel and a return path for agreement are design requirements. Polling and impact events can coexist. The particular records, intervals, release rules and transport described below are proposals for review. The independent alternatives under `evidence/` are preserved for scrutiny. Their incompatible schemas and thresholds have no authority over these pages. “Must” describes an invariant **if** the relevant part is implemented. Budgets, capacities and numerical thresholds are proposed experiment settings. They are open to calibration before a trial.
 
 ## A question the design should answer
 
@@ -30,7 +37,7 @@ This directory is the synthesized specification. The independent alternatives un
 2. It asks for earlier invoice investigations. A project query finds a retained test result, an agent report citing it, and a second agent repeating that report. An exact read opens the relevant bytes. A coverage note says an older tool invocation lacks a result.
 3. The report was correct under i4 and c2. Both agents depended on the same underlying observation. The current task gets one historical lead, zero independent confirmations for c3, and an unchanged raw search. The agent can compare the old and new contracts.
 4. Two fresh, independently grounded checks support a units mismatch in a particular importer. The agent submits a bounded claim with source addresses and a test that could refute it. An eligible claim can appear in the next task resource. In the experimental feedback arm only, it can also promote importer evidence and suggest a units diagnostic in the next search.
-5. A new test contradicts the claim. The broker withdraws the boost, follows the supporting links to dependent claims, preserves the older observations as history while permitted, and offers the counterexample. If this affects another team’s work, the responsible agent uses the existing impact procedure. A new contract requires separate adoption.
+5. A new test contradicts the claim. The broker withdraws the boost, follows the supporting links to dependent claims, preserves the older observations as history while permitted, and offers the counterexample. If withdrawing the claim changes how another team should work, the agent making the correction sees the dependent tasks and opens the exchange with their owners. The original observation stays attributed to its author. A new contract requires separate adoption.
 6. A future reader can ask three different questions. What was observed then? What is supported now? What may I act on now? Each has its own evidence and authority.
 
 ## What the sources contribute
@@ -48,7 +55,7 @@ The three investigations started on [main at 8f95a1f](https://github.com/Kastali
 |---|---|---|
 | [Project enrollment](../../../plugins/unicomplex-impact/project.mjs) | A Git-common marker links worktrees, a private local record tracks sessions and impact progress, and explicit bindings can skip automatic enrollment. | A separate opt-in memory binding. Verify project, authority, host, session and child. A new clone requires explicit association. |
 | [Workspace persistence](../../../src/celld/worker/workspace-cell.ts) and [routing](../../../src/celld/routed-handler.ts) | A mutation can write a command receipt, multiple events and a new workspace snapshot. Membership is checked in the route for journal reads. | Import authorized coordination facts via sequence into a separate archive. Never copy every turn into snapshots or call the transport behind its authorization check. |
-| [Intent and impact reducer](../../../src/celld/domain/reducer.ts) | Exact contract strings and segment-based path overlaps govern live impact detection. An acknowledgment can unblock completion. | Publish a stable family, pin actual editions separately and verify output dependencies at release. |
+| [Intent and impact reducer](../../../src/celld/domain/reducer.ts) | The Hub matches reported changes to other agents’ active declarations by contract, assumption or overlapping scope. An acknowledgment can unblock completion. | Show the producer affected owners, include long-lived dependencies, start the conversation and verify the result independently. |
 | [Identity resolver](../../../src/hub/identity-resolver.ts) | The trusted local interface accepts agent identity inputs. Those are insufficient to authenticate remote readers. | Bind an independent principal to each approved memory operation. Shared mode waits for a real authority. |
 | [Code Mode](../../../src/code-mode/execute-tool.ts), [variables](../../../src/code-mode/vars-operations.ts), [discovery](../../../src/code-mode/search-index.ts) | Variables can hold values within a runtime. Tool discovery and explicit thought/session records cover part of the work. | Use small handles in variables. Add a scoped adapter and optional per-request suggestion list. Never put raw payloads in shared runtime state or rank the global catalog in place. |
 | [Server factory](../../../src/server-factory.ts), [resources](../../../src/resources/static-registry.ts), [impact stream](../../../src/http/impact-events.ts) | Session and request lifetimes differ. Impact notifications are hints. A static resource cannot force context into a client. | Use an authenticated dynamic resource or standalone sidecar where the host can consume it. Keep refresh and impact cursors separate. |
@@ -92,6 +99,7 @@ The project can present one logical address space with many enrolled sessions. T
 3. **Accessibility precedes inference.** Private records cannot affect another audience's counts, rank, status, graph topology, suggestions or gap signals. A private observation can be useful to its owner without being public evidence.
 4. **Memory grants no authority.** Current permissions, local governing decisions, pins, impacts and release checks remain independent. An archive entry cannot approve an edit, run a tool, acknowledge a change or promote itself into policy.
 5. **Corrections beat repetition.** Count distinct attested origins and dependencies. A claim losing support stops influencing the next eligible read. Old claims cannot reappear merely because their disproof expired.
-6. **Each layer can fail separately.** Losing search, a state view, automatic injection or a research ranker restores a known simpler path. A missing permission, uncertain deletion barrier or required contract fails closed for the dependent operation. No memory failure silently weakens the existing gate.
+6. **The producer initiates.** The workspace identifies affected work and supports delivery in both directions. The consumer assesses the consequence. Both parties can inspect the outcome. A post, a wake-up and a decision are distinct observations.
+7. **Each layer can fail separately.** Losing search, a state view, automatic injection or a research ranker restores a known simpler path. A missing permission, uncertain deletion barrier or required contract fails closed for the dependent operation. No memory failure silently weakens the existing gate.
 
-The next engineering decision is whether the private evidence pilot clears the [first acceptance gates](evaluation.md). Shared history, automatic delivery, changed ranking, optional embeddings and a routed provider are separate decisions.
+Before deciding to build, review the [two-agent scenarios and remaining choices](evaluation.md#review-before-a-build). Shared history, automatic memory injection, changed ranking, optional embeddings and a routed provider are separate decisions.

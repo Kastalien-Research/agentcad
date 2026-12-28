@@ -2,7 +2,59 @@
 
 [Overview](README.md) · [Storage and permissions](storage.md) · [State and feedback](feedback.md) · [Tests](evaluation.md)
 
-These are **proposed** interfaces. The existing Hub and `tb.vars` exercise below is the exception. A host without the new broker advertises no memory operations. No schema here changes an existing Hub return value or adds an implicit approval.
+The [Hub operations](../../reference/hub.md) and the `tb.vars` exercise below exist today. The XREF workflow around them and the memory interfaces are proposed. A host without the new broker advertises no memory operations. The coordination path must work with optional memory disabled. No schema here changes an existing Hub return value or adds an implicit approval.
+
+## The producer opens the conversation
+
+An agent making a materially disruptive change owns the first message. Unicomplex supplies the [stakeholder review](contracts.md#who-needs-to-know) at the change, carries messages in both directions and shows the producer which responses are missing. Use the channel of the **affected task**. Opening means starting a traceable exchange there. Reuse the channel and preserve its history.
+
+### What each agent sees
+
+A changes pricing from cents (c2) to decimal units (c3). B maintains invoice import. Their files are disjoint. The names and messages below illustrate the proposed experience.
+
+> **A sees during publication** — B owns invoice import and consumes amounts in cents. Currency c3 changes the unit. Open the invoice channel to review the conversion.
+>
+> **A → B** — I’m releasing c3 for decimal amounts. Where c2 returned 1250, c3 returns 12.50. Your importer divides by 100. Can this release keep using c2, or should we migrate together?
+
+Two valid paths follow.
+
+**One reply can be enough.** B replies, “We’re shipping against the still-supported c2 endpoint. I checked the invoice target and its units test. No change for this release.” B includes the test result and records `not_applicable` for this c2 release if there is a matching impact. A reads the reply and checks that the proposed release really retains c2. A separate round of chat adds nothing if the question is settled.
+
+**A disagreement needs a decision.** B replies, “We switch endpoints on Friday. Removing the division now would break Thursday’s invoices.” A wants to retire c2 today. B needs it until Friday. They settle on keeping c2 available through Thursday while B adds an adapter that divides only c2 amounts. Both confirm the cutover. B posts a test showing that c2’s 1250 and c3’s 12.50 produce the same invoice total. A checks the result and confirms the endpoint schedule in the same channel. If the owners understand the conflict and cannot agree, send their alternatives and consequences to the user. Keep the dependent decision open and relay the ruling back into that channel.
+
+A bare “seen” confirms contact. It can satisfy an informational notice that asked only for receipt. It cannot settle an outstanding compatibility question. A material case can close in a single reasoned reply when it answers the question and the producer verifies that outcome. No minimum number of turns.
+
+### Mapping onto the current Hub
+
+1. **Declare and discover.** B uses `declareWorkIntent` for its task, including the stable family or shared assumption even when paths differ. The proposed registry also records persistent XREFs. A sees the permitted owner, affected work, reliance, proposed delta, urgency, suggested check and channel action. Revalidate ownership and scope before sending.
+2. **Report once.** A calls `recordWorkChange` with actual scopes, any shared family in `contractRefs`, relevant `assumptionIds`, kind, concise summary and `advisory` or `blocking` severity. Correlate the returned change and impact IDs with the source revision or publication. Use `listImpacts` and the matching records to confirm actual targets, problems, generations and reasons. Preserve extra affected work discovered by either path.
+3. **Open.** A uses `postMessage` on each affected problem. Include what changed, why it matters here, the proposed next step or question, the relevant revision and an authorized evidence locator. Link the exact change and any real impact. Record the returned message ID. The harness may dispatch an opening authorized by the producer. Preserve its initiator and the actual sender. Never manufacture a producer message from a poll or from inferred memory.
+4. **Check and reply.** B reads the opening with `readChannel`. For a Hub impact, B checks its own `listImpacts` entry and locates the matching `work_change_recorded` via `readWorkspaceEvents`, paging by sequence. Check the current task and assignment. B responds in the same channel. Only the targeted agent uses `acknowledgeImpact`, with `accepted` or `not_applicable` and a reason. Keep an undecided impact pending. A receipt-only reply is a message, never a third Hub disposition.
+5. **Return the result.** A follows the same channel for replies, including after restart. Match the author, task, change and referenced message before crediting a response. For a negotiated outcome, preserve both parties’ confirmation of the same terms or the user’s ruling. Record responsible owners, work and checks. Each owner reports its result. A verifies the return. Where work changes, read back the output and actual evidence, cite the real `sourceImpactId` for an accepted impact, and report any new material downstream change.
+
+The [existing handoff instructions](../../../skills/impact-handoff/SKILL.md) cover a recipient with a real impact. A producer may also find a durable dependency with no matching live intent. Retain the obligation, use the assigned problem’s channel when permitted and correlate by the exchange ID. Never invent an impact ID, issue a false acknowledgment or silently reassign an old agent’s impact. If that impact still blocks work, keep the hold visible for authorized reconciliation.
+
+### Delivery and recovery
+
+**Delivery objective.** For every known affected responsibility the producer can distinguish a queued opening, a saved message, a confirmed recipient response and an outstanding or escalated case. Use durable, retryable dispatch with duplicate suppression in both directions. An offline recipient cannot be guaranteed to respond. A failed or uncertain attempt must remain visible until reconciled. A case never succeeds because a timer expired.
+
+| Evidence available to the producer | What it establishes | What happens next |
+|---|---|---|
+| Pending dispatch in the authoritative work record | The workspace owes a communication. | Dispatch or retry. Expose any missing owner or permitted route. |
+| Message ID read back from the target channel | The intended text is stored under the expected author. | Seek receipt. A wake request alone gives no proof of client receipt. |
+| Bound client receipt, if observable | The intended client received the identified message at that boundary. | Await the recipient’s own reply. Unknown receipt remains explicit. |
+| Authorized reply referring to the opening | The current owner has responded. | Check whether the reply satisfies the request, asks a question or disputes the proposed action. |
+| Recorded disposition or agreement returned to A | Both sides can inspect the selected course. | A checks the outcome. Verify changed outputs and eligibility independently. |
+
+**Identity and retries.** Give each change a stable source identity shared by the report and the [independent source check](contracts.md#poll-the-reference-and-listen-for-events). Key one logical exchange by project, that change and affected responsibility. Keep distinct tasks separate even for the same agent. Each exchange retains the assignment generation, producer, current recipient, channel, publication if any, Hub IDs, message and reply IDs, review status, next retry, escalation and result evidence. A new material revision gets its own review. A stale reply cannot close a later revision.
+
+Commit the obligation with the authoritative change when the registry controls publication. For other observed changes, persist the obligation before advancing the source checkpoint. Send separately. Each Hub mutation uses the bound identity and a fresh `command.id` per logical operation, reusing it with identical content on ambiguous retry. Re-read before retrying an uncertain effect. A duplicate wake resumes missing steps. It must never repeat an edit or decision. Revalidate permissions and ownership on every delivery. A successor gets the outstanding question under a new assignment, preserving the old thread where permitted.
+
+**Example of correlation.** For publication `p91` and invoice task `invoice-7`, link exchange `x5` to A’s opening `m1`. B’s reply `m2` cites `x5` and `m1`. A checks the stored `m2` author against the current assignment and records its disposition against `x5`. A later publication `p92` gets a separate exchange even in the same channel. These are illustrative identifiers in the proposed coordination record. Use the real Hub IDs and preserve links outside the plain message body. Text alone cannot authenticate the speaker.
+
+**Race to handle explicitly.** The [current watcher](../../../plugins/unicomplex-impact/hub.mjs) polls for `impact_detected`. [Posting a message](../../../src/celld/domain/reducer.ts) emits `message_posted`. An impact can arrive before A posts, and a later reply alone need not wake A. If the channel is still empty, retain the pending exchange and check again. After a message is stored, request a targeted wake where supported. Both ends poll their outstanding exchanges and channels independently of the impact cursor, including on resume. A producer awaiting a response remains reachable by a durable task route. If A leaves, transfer follow-up to the current owner of A’s change or escalate an unowned route. A poll that finds no opening prompts the producer to complete it. Keep waiting for an actual reply.
+
+**Failure policy for review.** Use bounded backoff, a configured response deadline and a named escalation owner. On timeout or undeliverable contact, show A the outstanding case and escalate once per unresolved assignment. Continue reconciliation after escalation. A missing or unauthorized channel leaves the obligation open. Never post restricted details to a broader audience to get around that failure. Hold the affected commitment where correctness depends on an unanswered question. Permit unrelated work and a still-authorized, independently verified old target. If a source is withdrawn, stop affected use immediately. Test these rules [with real clients](evaluation.md#two-agents-on-disjoint-scopes).
 
 ## 1. Addressing without passing the transcript
 

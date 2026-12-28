@@ -70,6 +70,8 @@ One useful first view would answer “Which workers need a recheck when currency
 | Only an opaque handle or uncovered route is known | Exposure is unresolved | Require fresh evidence for sensitive release. Never assert non-exposure. |
 | A tool actually consumed c2, with an executor receipt | A dependency was used even if no prompt mentioned it | Follow actual consumption to the artifact and reverify under the applicable edition. |
 
+For [producer-initiated contact](protocol.md#the-producer-opens-the-conversation), an observed opening in B’s submitted request can help diagnose a missed handoff. It cannot establish B’s response, A’s readback or an agreement. A and B still use the affected task’s channel. Source polling and follow-up must also work with no gateway.
+
 A **logical inference** is an intended request from a run and agent. There may be several client attempts, and each relay may make several upstream attempts. One user turn can cause several logical inferences. Use explicit correlation from a trusted launcher. Keep unlinked attempts unlinked. Never infer retries solely from identical bytes.
 
 | Record | Candidate fields |

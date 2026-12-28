@@ -97,6 +97,14 @@ Both first means the intended document ranked first in the document list **and**
 
 The fixture is intentionally small, paired by sense, written by the investigator, and scored on the same examples used to explore the weights. It does not estimate how often a real claim is stale, measure coding outcomes, establish neural equivalence or authorize embedding project data. An independent held-out corpus, real model rewrites and a measured invalidation path are essential before extrapolating.
 
+## What the handoff evidence establishes
+
+The observed handoffs above establish that agents can exchange messages and inspect replies. The [reducer probe](../lab/hub-contract.json) shows why a version string alone can miss a consumer. It also returns zero impacts for the expired declaration. In a [separate offline check](../lab/README.md#checking-the-two-agent-example) of the current reducer and queries, one shared contract, one shared assumption, or both together produced one impact per case. An expired declaration and unrelated scopes without a shared key each produced zero. In all five cases, a producer that **already knew the task** could post there and read the other agent’s reply. A channel post emitted a message event, leaving any pending impact unacknowledged.
+
+These checks ran in memory. They cannot establish client wake-up, automatic discovery of an omitted change, delivery after reassignment, producer-side stakeholder presentation or agreement between real agents.
+
+The later [XREF design](../contracts.md#who-needs-to-know) places responsibility for opening the exchange on the producer. The [two-agent acceptance cases](../evaluation.md#two-agents-on-disjoint-scopes) spell out the evidence needed. The archived teams’ submissions and model scores remain as recorded.
+
 ## Gateway and versioning
 
 [Native client fault test](../gateway.md#evidence-from-two-actual-clients) · [Real API experiment](../gateway.md#what-came-back-from-real-apis) · [Model comparison](gateway-review/results.json) · [Contract races](../contracts.md#local-model-check)
