@@ -32,6 +32,7 @@ An **external reference (XREF)** connects a piece of work to an independently ma
 | How to keep a run reproducible while another team publishes a change | [Editions, manifests and adoption](contracts.md#start-use-change-release) |
 | What each agent can contribute, who can read it and what can be deleted | [Capture, SQL layout, replication and recovery](storage.md) |
 | How to pass an address between agents, query SQL or recursively inspect a log | [Agent and service interfaces](protocol.md) |
+| How Unicomplex can own the wiki engine while existing projects stay on their current release | [Decision Wiki integration and adoption](wiki-integration.md) |
 | What grounded this action and which modules cite a document | [Resource pointers, reverse lookup and the Kubernetes example](grounding.md) |
 | How a graph, a conclusion and a counterexample affect the next retrieval | [State, active resources and recirculation](feedback.md) |
 | How to decide whether to ship each part | [Delivery stages, direct-use tests and decision rules](evaluation.md) |

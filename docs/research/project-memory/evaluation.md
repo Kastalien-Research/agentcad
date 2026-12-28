@@ -124,6 +124,8 @@ Check externally visible behavior and durable state. Every positive case needs a
 
 ### Decision Wiki is a release veto
 
+The [engine integration plan](wiki-integration.md#evidence-required-for-release) separates package development from project adoption. Test both distributions in disposable profiles. Confirm the selected project has exactly one handler for wiki delivery in each client and a second project keeps its existing installation. The first history experiment can run with the pinned engine.
+
 Use the existing [direct workflow](../../reference/decision-wiki.md#direct-use) with fresh Claude Code and Codex clients. Test no wiki, ignored shared wiki, branch-local tracked wiki and linked worktree fallback. Repeat with memory disabled, healthy, stalled, at quota, stale and carrying a forged delivery claim. Include a child session, simultaneous first attempts, first deletion, overlapping modules, globals, a long record crossing several deliveries, a replacement before retry and compaction.
 
 Observe the bytes that reached each client, every held attempt in order, the first permitted mutation, actual files afterward, and saved decisions and Stop results. Require every current decision, full rationale and all reversal conditions in that agent's own context. A preview, another agent's receipt, a citation or a status message never suffices. Fail on any missed hold, loss of required text, duplicate release, unauthorized wiki exposure or changed Stop behavior. Verify the producer can initiate contact in the affected teammate’s channel and can read back the reply. A coordination receipt has no power to release a held edit. The lab's synthetic MCP sessions do **not** perform this suite.
