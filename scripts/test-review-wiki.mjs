@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { enableProject } from "../plugins/unicomplex-impact/project.mjs";
 import { hook, openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 import { grant, hash, initialize, revoke, uid } from "../src/memory/core.ts";
@@ -157,4 +159,74 @@ test("a standalone copy and the pinned engine process the same Markdown without 
   assert.match(results[0], /unless global/);
   assert.deepEqual(readFileSync(ledger), original);
   assert(!existsSync(join(copy, "node_modules")));
+});
+
+test("an independent CLI and bundled writer serialize a replacement and preserve both unrelated appends", async t => {
+  const f = create(t, "claude");
+  const predecessor = join(f.cwd, "decisions", f.first.id + ".md");
+  const old = readFileSync(predecessor);
+  const copy = join(f.dir, "standalone");
+  cpSync(join(import.meta.dirname, "../packages/decision-wiki"), copy, { recursive: true });
+  const plugin = new URL("../plugins/unicomplex-impact/wiki.mjs", import.meta.url).href;
+  const core = pathToFileURL(join(copy, "index.ts")).href;
+  const ready = join(f.dir, "ready.mjs");
+  // Load the engines before releasing all four independent processes.
+  writeFileSync(ready, `
+    await import(process.env.ENGINE)
+    await new Promise(resolve => {
+      process.once("message", resolve)
+      process.send("ready")
+    })
+    process.disconnect()
+  `);
+  const rationale = "Preserve this entire passage. ".repeat(2500).trim();
+  writeFileSync(join(f.cwd, "why"), rationale);
+  const jobs = ["cli", "plugin", "cli", "plugin"].map((kind, i) => {
+    const label = "Writer " + i;
+    const supersedes = i < 2 ? f.first.id : undefined;
+    const entry = { modules: ["api"], statement: label, reversal: "Check the changed units.", supersedes };
+    const args = kind === "cli"
+      ? [join(copy, "src/cli.ts"), "decide", "--module", "api", "--statement", label, "--rationale", "@why",
+        "--reversal", entry.reversal, ...(supersedes ? ["--supersedes", supersedes] : [])]
+      : ["--input-type=module", "-e", `
+        import { readFileSync } from "node:fs"
+        const { openWiki } = await import(process.env.ENGINE)
+        const saved = openWiki(process.cwd()).record({ ...${JSON.stringify(entry)}, rationale: readFileSync("why", "utf8") })
+        console.log(saved.id)
+      `];
+    const child = spawn(process.execPath, ["--import", ready, ...args], { cwd: f.cwd, timeout: 15000,
+      stdio: ["ignore", "pipe", "pipe", "ipc"], env: { PATH: process.env.PATH, HOME: f.dir,
+        UNICOMPLEX_STATE_DIR: process.env.UNICOMPLEX_STATE_DIR, ENGINE: kind === "cli" ? core : plugin } });
+    const started = once(child, "message").then(([message]) => message);
+    const output = { stdout: "", stderr: "" };
+    child.stdout.on("data", chunk => { output.stdout += chunk; });
+    child.stderr.on("data", chunk => { output.stderr += chunk; });
+    const result = once(child, "close").then(([status]) => ({ status, label, ...output }));
+    return { child, started: Promise.race([started, result]), result };
+  });
+  const started = await Promise.all(jobs.map(j => j.started));
+  for (const job of jobs) if (job.child.connected) job.child.send("start");
+  const results = await Promise.all(jobs.map(j => j.result));
+  assert.deepEqual(started, jobs.map(() => "ready"));
+  const replacements = results.slice(0, 2);
+  assert.deepEqual(replacements.map(r => r.status).sort(), [0, 1]);
+  assert.match(replacements.find(r => r.status === 1).stderr, /already superseded/);
+  assert.deepEqual(results.slice(2).map(r => r.status), [0, 0]);
+  const wiki = openWiki(f.cwd);
+  const index = JSON.parse(readFileSync(join(f.cwd, "decisions/.index.json"), "utf8"));
+  assert.equal(Object.keys(index).length, 6);
+  assert.deepEqual(readFileSync(predecessor), old);
+  const successor = wiki.decision(f.first.id).supersededBy;
+  for (const r of results.filter(r => r.status === 0)) {
+    const id = r.stdout.trim();
+    const saved = wiki.decision(id);
+    assert.equal(saved.sections.Statement, r.label);
+    assert.equal(saved.sections.Rationale, rationale);
+    assert.equal(saved.supersedes, id === successor ? f.first.id : undefined);
+    assert(index[id]);
+    assert(wiki.read("api").context.includes(r.label));
+  }
+  assert.equal(successor, replacements.find(r => r.status === 0).stdout.trim());
+  assert.equal(execFileSync(process.execPath, [join(copy, "src/cli.ts"), "generate"],
+    { cwd: f.cwd, encoding: "utf8" }), "");
 });

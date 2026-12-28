@@ -20,6 +20,7 @@ import { formatFinding, lint } from './core/lint.ts';
 import { generate } from './core/render.ts';
 import { modulesForPaths } from './core/modules.ts';
 import { readState } from './core/state.ts';
+import { withLedgerWrite } from './core/publication.ts';
 
 const USAGE = `usage: decision-wiki <command> [options]
 
@@ -101,23 +102,26 @@ function cmdDecide(argv: string[]): number {
       throw new UsageError(`--module is required: session ${values.session} touched no file in a configured module, so none can be inferred`);
     }
   }
-  const rec = writeDecision(
-    repo,
-    {
-      statement,
-      rationale,
-      alternatives: readTextFlag(values.alternatives),
-      evidence: readTextFlag(values.evidence),
-      reversal: readTextFlag(values.reversal),
-      modules,
-      supersedes: values.supersedes,
-      provisional: values.provisional,
-      session: values.session,
-      files,
-    },
-    new Date(),
-  );
-  generate(repo);
+  const decision = {
+    statement,
+    rationale,
+    alternatives: readTextFlag(values.alternatives),
+    evidence: readTextFlag(values.evidence),
+    reversal: readTextFlag(values.reversal),
+    modules,
+    supersedes: values.supersedes,
+    provisional: values.provisional,
+    session: values.session,
+    files,
+  };
+  const rec = withLedgerWrite(repo, () => {
+    const saved = writeDecision(repo, decision, new Date());
+    try { generate(repo); }
+    catch (error) {
+      throw new LedgerError(`${saved.id} was appended. Inspect it before retrying. ${(error as Error).message}`);
+    }
+    return saved;
+  });
   out(rec.id);
   return 0;
 }

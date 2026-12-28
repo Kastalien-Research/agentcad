@@ -6,3 +6,4 @@ export { moduleTable, runHook } from './src/core/hooks.ts';
 export { contentHash, loadContextLedger, writeDecision } from './src/core/ledger.ts';
 export { generate, modulePagePath, parsePage, renderContext, renderModulePage } from './src/core/render.ts';
 export { modulesForPath } from './src/core/modules.ts';
+export { withLedgerWrite } from './src/core/publication.ts';

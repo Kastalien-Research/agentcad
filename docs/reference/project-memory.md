@@ -351,7 +351,10 @@ pnpm test:wiki:standalone
 ```
 
 The first wiki command builds the bundled plugin and runs both host adapters
-against disposable fixtures, including the pinned package comparison.
+against disposable fixtures, including the pinned package comparison and a
+[race between the CLI and the bundled writer](decision-wiki.md#concurrent-decision-writers).
+The standalone suite checks interrupted writes, reader visibility during
+publication, independent appends and competing supersessions.
 The Vitest suite uses a real in-process celld reducer, a controlled clock and
 injected transport failures. Its routing check is local. A signed-in
 [direct-use run](decision-wiki.md#direct-use), independent client delivery,

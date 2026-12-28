@@ -13,6 +13,13 @@ only when the host has completed delivery. Compaction clears those positions.
 Standalone commands use the same core with no inbox or Hub dependency.
 No change to the project configuration version or decision format is required.
 
+The candidate also serializes local CLI and plugin writers with the same
+[ledger lock](src/core/publication.ts). Supersession is validated after
+acquiring the lock. A writer publishes a complete record with an exclusive
+hard link, then replaces the index and generated pages by atomic rename.
+These changes are local to the package. The external pin retains its
+original behavior and does not participate in the writer lock.
+
 Copy this directory alone to a disposable location with Node 24. From the
 copy run `node --test test/*.test.ts` and `bin/decision-wiki -C /path/to/fixture lint`.
 The outer repository's `pnpm test:wiki` also copies the candidate and pinned

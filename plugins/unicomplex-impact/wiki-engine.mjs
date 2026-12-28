@@ -5,7 +5,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { reviewGate } from "../../src/memory/gate.ts";
 import { CONFIG_RELATIVE_PATH, loadRepoAt, formatFrontmatter, moduleTable, runHook,
   contentHash, loadContextLedger, writeDecision, generate, modulePagePath, parsePage,
-  renderContext, renderModulePage, modulesForPath } from "../../packages/decision-wiki/index.ts";
+  renderContext, renderModulePage, modulesForPath, withLedgerWrite } from "../../packages/decision-wiki/index.ts";
 
 const contract = name => "decision-wiki:" + name;
 
@@ -19,14 +19,14 @@ function checkPath(root, path) {
   }
 }
 
-// Serialize append + projection and preamble edits across independent MCP
-// processes. A process exit releases the existing local project DB lock.
-function write(file, action) {
+// Keep the original project lock for compatibility with other MCP writers.
+// The selected wiki's own lock also coordinates independent CLI processes.
+function write(file, repo, action) {
   const { DatabaseSync } = require("node:sqlite");
   const db = new DatabaseSync(file);
   try {
     db.exec("PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE");
-    return action();
+    return withLedgerWrite(repo, action);
   } finally { db.close(); }
 }
 
@@ -99,7 +99,7 @@ export function open(project, source) {
       return { ...fields, supersededBy: ledger.supersededBy.get(id) };
     },
     record(input) {
-      return write(project.file, () => {
+      return write(project.file, repo, () => {
         validatePaths(source, repo);
         const before = loadContextLedger(repo);
         if (input.modules.some(m => m !== "*" && !names.includes(m))) throw new Error("Unknown module");
@@ -119,7 +119,7 @@ export function open(project, source) {
       });
     },
     curate({ module, revision, preamble }) {
-      return write(project.file, () => {
+      return write(project.file, repo, () => {
         validatePaths(source, repo);
         const current = page(repo, module);
         if (current.revision !== revision) throw new Error("The module changed. Read it again before editing.");

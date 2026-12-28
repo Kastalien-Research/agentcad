@@ -66,6 +66,24 @@ actual code scopes. The Hub can now match a teammate working on another
 file. The recipient checks the impact, discusses it in the affected task’s
 channel and acknowledges it. Recording a decision alone sends no message.
 
+### Concurrent decision writers
+
+The CLI in this checkout and the bundled writer share a temporary lock
+beside the selected ledger. If two writers supersede the same ID, the
+first publishes a complete successor. The second sees that successor and
+fails without allocating another record. Independent appends receive
+distinct IDs. Readers open only completed files. The ledger remains the
+source of truth while the index or generated pages catch up.
+
+Use these writers on one local filesystem with atomic directory rename,
+hard links and one process ID namespace. A writer waits up to five seconds
+for a busy ledger. Only a confirmed process exit permits recovery of an
+abandoned lock. After an interrupted write, inspect the ledger before
+retrying and run `generate` to rebuild incomplete projections. Each file
+is published atomically. A crash can leave a staging file or interrupt the
+sequence between files. The older pinned CLI does not take this lock.
+Do not run it concurrently against the same ledger.
+
 ## Delivery
 
 An attempted change holds the tool call while the plugin delivers the
