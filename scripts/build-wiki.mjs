@@ -26,5 +26,5 @@ copyFileSync(join(root, "node_modules/decision-wiki/LICENSE"), join(outdir, "dec
 const config = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"));
 const wiki = config.mcpServers["unicomplex-wiki"];
 wiki.args[0] = join(plugin, "wiki.mjs");
-wiki.env_vars = ["UNICOMPLEX_STATE_DIR", "XDG_STATE_HOME"];
+wiki.env_vars = ["UNICOMPLEX_STATE_DIR", "AGENTCAD_STATE_DIR", "XDG_STATE_HOME"];
 writeFileSync(join(outdir, "codex-mcp.json"), JSON.stringify(config, null, 2) + "\n");

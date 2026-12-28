@@ -13,8 +13,9 @@ Agents can read and update the existing project wiki through Unicomplex.
 
 ## Quick start
 
-For an existing installation, [keep the current workspace](docs/reference/server.md#keep-an-existing-workspace)
-before running setup under the new name.
+Unicomplex recognizes existing projects at their original paths. You can use
+their wikis immediately after installing the plugin. If you moved a project
+before upgrading or already run a Hub, see [Keep an existing workspace](docs/reference/server.md#keep-an-existing-workspace).
 
 From this checkout, run setup once for the project where the agents will work.
 You need Docker, pnpm, Node 22.13 or newer, and the clients you want to use.

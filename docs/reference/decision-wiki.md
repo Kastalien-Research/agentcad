@@ -91,7 +91,8 @@ governed changes.
 
 After installing and reviewing the plugin, run `pnpm test:wiki:live` with
 signed-in Claude Code and Codex clients. This uses real model sessions and a
-disposable project. Claude Code reads and replaces a decision. The runner renames the checkout,
+disposable project. Claude Code lists modules, updates the service introduction
+and replaces a decision. The runner checks both writes, renames the checkout,
 reopens the saved wiki and checks the enrollment. Codex receives
 an edit task without the new values. The runner observes both files while
 held, checks the saved policy against independently randomized settings

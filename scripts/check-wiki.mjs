@@ -64,7 +64,7 @@ export function checkClaude(claude, cwd) {
   const installed = JSON.parse(execFileSync(claude, ["plugin", "list", "--json"], { cwd, encoding: "utf8" }));
   const active = installed.find(p => p.id === pluginId && p.enabled);
   if (!active) throw new Error("Enable unicomplex-impact in Claude Code before editing.");
-  checkInstall(active.installPath, ["hooks/hooks.json", ".mcp.json"]);
+  checkInstall(active.readFromFolder || active.installPath, ["hooks/hooks.json", ".mcp.json"]);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

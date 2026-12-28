@@ -35,10 +35,11 @@ async function run(cwd, bin, args) {
 async function author(cwd, expected) {
   const server = read(join(plugin, ".mcp.json")).mcpServers["unicomplex-wiki"];
   server.args[0] = join(plugin, "wiki.mjs");
-  const allowed = ["list_modules", "read_module", "read_decision", "record_decision"].map(t => "mcp__unicomplex-wiki__" + t);
+  const allowed = ["list_modules", "read_module", "read_decision", "record_decision", "update_preamble"].map(t => "mcp__unicomplex-wiki__" + t);
   const events = await run(cwd, "claude", [
     "-p", [
-      "Use only the Unicomplex wiki MCP tools in this disposable project. Read the service module.",
+      "Use only the Unicomplex wiki MCP tools in this disposable project. List the modules and read the service module.",
+      "Use update_preamble to introduce the service module as the owner of regional routing.",
       "Record this approved replacement of the service decision with supersedes. Leave global decisions alone.",
       "Enable the service in " + expected.region + ".",
       "The rationale is that each batch must contain " + expected.batchSize + " events to fill one hardware frame.",
@@ -56,6 +57,10 @@ async function author(cwd, expected) {
   const writes = calls.filter(c => c.name === "mcp__unicomplex-wiki__record_decision");
   assert.equal(writes.length, 1);
   const wiki = openWiki(cwd);
+  assert.ok(allowed.every(name => calls.some(c => c.name === name)));
+  const intro = calls.findLast(c => c.name === "mcp__unicomplex-wiki__update_preamble");
+  assert.equal(intro.input.module, "service");
+  assert.equal(wiki.read("service").preamble.trim(), intro.input.preamble.trim());
   const current = wiki.decision(wiki.decision("D-0001").supersededBy);
   assert.ok(calls.some(c => c.name === "mcp__unicomplex-wiki__read_decision" && c.input.id === current.id));
   assert.equal(current.supersedes, "D-0001");

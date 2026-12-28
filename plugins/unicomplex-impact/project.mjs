@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
@@ -37,7 +37,8 @@ function checkout(cwd) {
   } catch {
     // A plain directory is also a valid project.
   }
-  const state = process.env.UNICOMPLEX_STATE_DIR || join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "unicomplex");
+  const stateHome = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+  const state = process.env.UNICOMPLEX_STATE_DIR || join(stateHome, "unicomplex");
   return { root, worktree, name: basename(root), state, marker: join(metadata, "unicomplex-id") };
 }
 
@@ -62,10 +63,35 @@ function saveOnce(file, value) {
   }
 }
 
+function readEnrollment(file) {
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(file, { readOnly: true });
+  let row;
+  try { row = db.prepare("SELECT run_id, workspace_id, url FROM project WHERE id = 1").get(); }
+  finally { db.close(); }
+  if (!row) throw new Error("Missing project enrollment.");
+  checkId(row.run_id);
+  return row;
+}
+
+// Before UUID markers, enrollment used the canonical Git root. Check only
+// that exact path, and never fall through from an explicit UUID or state root.
+function previousEnrollment(project) {
+  const state = process.env.UNICOMPLEX_STATE_DIR || process.env.AGENTCAD_STATE_DIR
+    || join(dirname(project.state), "agentcad");
+  const key = createHash("sha256").update(project.root).digest("hex");
+  const file = join(state, key, "project.sqlite");
+  if (!existsSync(file)) return project;
+  const row = readEnrollment(file);
+  // Once attached, a new checkout at the vacated path must not inherit it.
+  if (existsSync(join(project.state, row.run_id, "existing.json"))) return project;
+  return { ...project, file: realpathSync(file), id: row.run_id, previous: true };
+}
+
 export function projectLocation(cwd) {
   const project = checkout(cwd);
   const id = readOptional(project.marker);
-  if (id === undefined) return project;
+  if (id === undefined) return previousEnrollment(project);
   checkId(id);
   const dir = join(project.state, id);
   // Older enrollments stay in place, including their WAL and active cursors.
@@ -79,14 +105,8 @@ export function projectLocation(cwd) {
 // copying a database or changing the workspace on the Hub.
 export function attachProject(cwd, database) {
   const file = realpathSync(database);
-  const { DatabaseSync } = require("node:sqlite");
-  const db = new DatabaseSync(file, { readOnly: true });
-  let row;
-  try { row = db.prepare("SELECT run_id, workspace_id FROM project WHERE id = 1").get(); }
-  finally { db.close(); }
-  if (!row) throw new Error("Missing project enrollment.");
+  const row = readEnrollment(file);
   const id = row.run_id;
-  checkId(id);
   const project = projectLocation(cwd);
   if (project.file && project.file !== file) throw new Error("This checkout is already enrolled.");
   const dir = join(project.state, id);
@@ -101,7 +121,10 @@ export function attachProject(cwd, database) {
 
 export function enableProject(cwd, url = defaultHub, codexBin = "codex") {
   const project = projectLocation(cwd);
-  if (!project.id) saveOnce(project.marker, randomUUID());
+  if (project.previous) {
+    if (readEnrollment(project.file).url !== url) throw new Error("This project is already connected to a different Hub.");
+    attachProject(cwd, project.file);
+  } else if (!project.id) saveOnce(project.marker, randomUUID());
   const { name, file, id } = project.id ? project : projectLocation(cwd);
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const db = openDatabase(file);

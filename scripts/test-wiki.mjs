@@ -1,9 +1,10 @@
 // Supplemental integration checks. Run the live clients for acceptance.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -82,6 +83,38 @@ test("a rename keeps the enrollment while a new checkout at the old path starts 
   enableProject(original);
   assert.notEqual(projectLocation(original).file, before.file);
   assert.throws(() => attachProject(original, before.file));
+});
+
+test("an existing project exposes its wiki before setup and keeps its UUID when moved after setup", async t => {
+  const root = fixture(t);
+  execFileSync("git", ["init", "-q", root]);
+  enableProject(root);
+  const before = projectLocation(root);
+  const decision = openWiki(root).record(entry);
+  // Recreate the on-disk layout that predates UUID markers.
+  const key = createHash("sha256").update(before.root).digest("hex");
+  const previous = join(before.state, key, "project.sqlite");
+  renameSync(dirname(before.file), dirname(previous));
+  rmSync(before.marker);
+
+  const clientBeforeSetup = await client(t, root);
+  const saved = await call(clientBeforeSetup, "read_decision", { id: decision.id });
+  assert.equal(saved.sections.Rationale, entry.rationale);
+  assert.equal(hook("pre-tool-use", { ...session, cwd: root }).hookSpecificOutput.permissionDecision, "deny");
+  assert.equal(projectLocation(root).file, previous);
+  assert.equal(existsSync(before.marker), false);
+  assert.throws(() => enableProject(root, "http://127.0.0.1:1/"));
+  assert.equal(existsSync(before.marker), false);
+
+  enableProject(root);
+  const moved = join(root, "../renamed");
+  renameSync(root, moved);
+  assert.equal(projectLocation(moved).id, before.id);
+  assert.equal(projectLocation(moved).file, previous);
+  const afterMove = await client(t, moved, "claude");
+  assert.deepEqual(await call(afterMove, "read_decision", { id: decision.id }), saved);
+  execFileSync("git", ["init", "-q", root]);
+  assert.equal(projectLocation(root).file, undefined);
 });
 
 test("attaching a previous enrollment reuses its database in place", t => {

@@ -49,11 +49,15 @@ with the workspace ID, your agent ID as `targetAgentId`, and `status: "pending"`
 
 ## Keep an existing workspace
 
-If your project was enrolled before UUID-based lookup, attach its existing
-`project.sqlite` **before** running setup. Use the database for that project
-from the same account. The command prints the stored workspace ID and
-leaves the database, its write-ahead log and all notification cursors in
-place. The path to the database stays in your private state directory.
+For projects enrolled before UUID-based lookup, the plugin checks the original
+Git root against the previous account state directory. It reuses the existing
+database, workspace, sessions, notification cursors and wiki in place. Opening
+the project requires no setup and writes no marker. Running setup at the
+original path saves the database’s existing UUID for future moves.
+
+If you moved the project before the UUID was saved, attach its original
+`project.sqlite` before running setup. The command prints the stored
+workspace ID. The database path stays in your private state directory.
 
 ```sh
 node plugins/unicomplex-impact/project.mjs attach /path/to/project /path/to/project.sqlite
