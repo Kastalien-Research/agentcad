@@ -72,6 +72,8 @@ One useful first view would answer “Which workers need a recheck when currency
 
 For [producer-initiated contact](protocol.md#the-producer-opens-the-conversation), an observed opening in B’s submitted request can help diagnose a missed handoff. It cannot establish B’s response, A’s readback or an agreement. Only the targeted agent’s acknowledgment or answer stops reminders. A model request containing the wiki cannot acknowledge a message. A and B still use the affected task’s channel. Source polling and follow-up must also work with no gateway.
 
+A submitted request can include the [resource pointer for an action](grounding.md). Keep the agent’s declaration, a retrieved document, evidence of submission and an executor’s verified use distinct. No provider route is required to store an agent’s project history. A gateway alone cannot attest unsubmitted local activity or determine why the agent chose a resource.
+
 A **logical inference** is an intended request from a run and agent. There may be several client attempts, and each relay may make several upstream attempts. One user turn can cause several logical inferences. Use explicit correlation from a trusted launcher. Keep unlinked attempts unlinked. Never infer retries solely from identical bytes.
 
 | Record | Candidate fields |

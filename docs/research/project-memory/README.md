@@ -1,8 +1,14 @@
 # Project memory and recirculation in Unicomplex
 
-**Research specification · Producer responsibility agreed · Build and rollout pending**
+**Research specification · Project history, working beliefs and action sources · Build and rollout pending**
 
-The durable asset is a project history a new agent can interrogate. The research bet is that yesterday's verified interpretation can change what today's agent finds *before* it spends another model call. These two benefits can be tested independently.
+**Start with the history of every agent that works in the project.** A worker investigates a bug, rules out two explanations, makes a change and leaves without writing a handoff. An authorized successor should be able to find the failed checks as well as the fix, inspect the evidence, and see where the record is incomplete. The worker need never have claimed a task or met the successor.
+
+Keep a queryable [SQL event log](storage.md#project-history-before-salience) for each agent. Capture the observable, permitted work from the start of project coverage, independent of predictions about future usefulness. Offer one project view within the reader’s permissions. **Which items deserve promotion into organizational memory is deliberately deferred.** Neither archiving nor a high search score makes that decision.
+
+**Let an explanation guide the investigation while it is still a hypothesis.** Within the space left open by verified facts, it can have full influence over the next search and suggested checks. When new evidence casts doubt on it, [reconsider before the next decision](feedback.md#working-beliefs-and-verified-constraints). Keep the evidence and the agent’s interpretation distinguishable.
+
+**Ask the agent what grounded each action.** Combine its resource pointers with the modules resolved by Decision Wiki. [Follow the links both ways](grounding.md) to see the sources behind a module or the work a changed document might affect. A [BM25 experiment](grounding.md#a-bm25-experiment) tests one way to rank these associations.
 
 **A may publish before B replies.** A is the producer. B owns work that uses A’s output. When a material change affects B, Unicomplex shows A who needs to know and why, even if the two agents never touch the same files. A is responsible for starting the conversation in B’s task channel. If A delays, the proposed fallback is an immediate notice clearly attributed to the workspace. Ideally A sends it just before or just after publishing. Publication can proceed even if A is late or B is silent.
 
@@ -16,7 +22,7 @@ An **external reference (XREF)** connects a piece of work to an independently ma
 
 **A measured result.** In a [fresh, locked model trial](lab/quality/replication-results.md), two workers saw the same earlier model decision. Using that decision to select one retrieved example raised correct actions from **82/240 to 103/240** when the dependency stayed fixed. That is **+8.75 percentage points** on this synthetic benchmark, pooled over two pinned snapshots, with a two-sided family randomization p of 0.0352. The gain was concentrated in one endpoint. When the dependency changed, unchecked feedback scored 72 against 85. A simple current-key lookup did better overall. The [earlier studies](lab/quality/README.md) include a negative result for an optional text command and an inconclusive first routing comparison.
 
-**Two independent questions before a build.** Can an affected owner respond reliably when a producer changes a dependency? Can a new agent recover an earlier observation? Test the first with explicit references and the Hub, even with optional memory disabled. For the second, give an enrolled agent a private append-only SQL history of observable events and an exact, typed read. Use a verified current binding wherever one exists. Test recovery after context loss, then explicitly authorized handoff to another agent across clients and worktrees. Keep automatic feedback off by default. The unresolved question is whether it adds value beyond direct lookup and query rewriting on real work whose dependencies cannot be resolved by key.
+**What to test first.** Can an authorized successor recover a result the original worker never thought to share? Can two affected owners reach each other even with optional memory disabled? Test both directions across clients and worktrees. An owner-only storage pilot can establish local recovery. The project test needs a second identity, no private access and no manual handoff. Keep automatic feedback experimental. Test its incremental value where a current key cannot settle the question.
 
 | I want to understand… | Start here |
 |---|---|
@@ -26,12 +32,13 @@ An **external reference (XREF)** connects a piece of work to an independently ma
 | How to keep a run reproducible while another team publishes a change | [Editions, manifests and adoption](contracts.md#start-use-change-release) |
 | What each agent can contribute, who can read it and what can be deleted | [Capture, SQL layout, replication and recovery](storage.md) |
 | How to pass an address between agents, query SQL or recursively inspect a log | [Agent and service interfaces](protocol.md) |
+| What grounded this action and which modules cite a document | [Resource pointers, reverse lookup and the Kubernetes example](grounding.md) |
 | How a graph, a conclusion and a counterexample affect the next retrieval | [State, active resources and recirculation](feedback.md) |
 | How to decide whether to ship each part | [Delivery stages, direct-use tests and decision rules](evaluation.md) |
 | What a routed model request could establish, independently of the proposal | [Optional gateway exploration](gateway.md) |
 | How to reproduce the probes | [Lab guide](lab/README.md) |
 
-This directory is the synthesized specification. The design requires stakeholder visibility, two-way communication and reminders. The exact records, timing parameters, release rules and transport are proposals for review. The independent alternatives under `evidence/` are preserved for scrutiny. Their incompatible schemas and thresholds have no authority over these pages. “Must” describes an invariant **if** the relevant part is implemented. Budgets, capacities and numerical thresholds are proposed experiment settings. They are open to calibration before a trial.
+This directory is the synthesized specification. The project-wide history, active use of unverified beliefs within verified constraints, prompt revision on doubt, agent-supplied resource pointers and producer communication describe the design target. Record formats, ranking formulas, parameters, release rules and transport remain proposals. The independent alternatives under `evidence/` and recorded trials document earlier designs. Their incompatible schemas and thresholds have no authority over these pages. Nothing here enables capture or changes a running client.
 
 ## A question the design should answer
 
@@ -40,8 +47,8 @@ This directory is the synthesized specification. The design requires stakeholder
 1. The new worker starts under an immutable manifest pinning invoice i5 and currency c3. It can discover a publication for the stable currency family even while running. Live permission and governing decisions still apply.
 2. It asks for earlier invoice investigations. A project query finds a retained test result, an agent report citing it, and a second agent repeating that report. An exact read opens the relevant bytes. A coverage note says an older tool invocation lacks a result.
 3. The report was correct under i4 and c2. Both agents depended on the same underlying observation. The current task gets one historical lead, zero independent confirmations for c3, and an unchanged raw search. The agent can compare the old and new contracts.
-4. Two fresh, independently grounded checks support a units mismatch in a particular importer. The agent submits a bounded claim with source addresses and a test that could refute it. An eligible claim can appear in the next task resource. In the experimental feedback arm only, it can also promote importer evidence and suggest a units diagnostic in the next search.
-5. A new test contradicts the claim. The broker withdraws the boost, follows the supporting links to dependent claims, preserves the older observations as history while permitted, and offers the counterexample. If withdrawing the claim changes how another team should work, the agent making the correction sees the dependent tasks and opens the exchange with their owners. The original observation stays attributed to its author. A new contract requires separate adoption.
+4. The worker suspects the new importer still divides by 100. It records that working belief, cites the result and proposes a check. In the feedback trial the belief can direct the next search and suggest a units test immediately. Later independent measurements can verify the claim. The old c2 evidence alone could never settle it for c3.
+5. A new test casts doubt on the explanation. Before another selection, the broker suspends its influence and follows the supporting links to dependent claims. The new result and competing explanations are available for inspection. If correcting the claim materially changes another task, the producer sees the dependent work and opens the exchange with its owners. A new contract requires separate adoption.
 6. A future reader can ask three different questions. What was observed then? What is supported now? What may I act on now? Each has its own evidence and authority.
 
 ## What the sources contribute
@@ -53,7 +60,7 @@ This directory is the synthesized specification. The design requires stakeholder
 
 ## Where it fits today
 
-The three investigations started on [main at 8f95a1f](https://github.com/Kastalien-Research/unicomplex/tree/8f95a1f833f8a7ce334d6c5ab8d36ec30dc46920). We also checked the [enrollment and rename changes](https://github.com/Kastalien-Research/unicomplex/pull/33), merged while the study was running. This synthesis targets [main at cea8094](https://github.com/Kastalien-Research/unicomplex/tree/cea8094fec631b35f5805736d9b6e8333ddefe06). The coordination reducer was unchanged. Older submissions use the former plugin path. The links below point to the current one.
+The three investigations started on [main at 8f95a1f](https://github.com/Kastalien-Research/unicomplex/tree/8f95a1f833f8a7ce334d6c5ab8d36ec30dc46920). We also checked the [enrollment and rename changes](https://github.com/Kastalien-Research/unicomplex/pull/33), merged while the study was running. The original synthesis targeted [main at cea8094](https://github.com/Kastalien-Research/unicomplex/tree/cea8094fec631b35f5805736d9b6e8333ddefe06). The coordination reducer was unchanged. Older submissions use the former plugin path. The links below point to the current one. This revision follows [the merged specification](https://github.com/Kastalien-Research/unicomplex/pull/34).
 
 | Existing responsibility | Verified boundary | Proposed integration |
 |---|---|---|
@@ -71,16 +78,18 @@ A coordination record is a useful source. It covers only operations that reached
 
 ```mermaid
 flowchart TD
-    Host["Enrolled host, tool or observer"] --> Intake["Consent, attribution, redaction, durable intake"]
+    Host["Enrolled host, tool or observer"] --> Intake["Coverage, permissions, attribution, redaction"]
     Hub["Authorized Hub journal"] --> Intake
-    Intake --> Private[("Private SQL log")]
-    Private --> Release["Explicit publication or preapproved class"]
+    Intake --> Private[("Per-agent SQL history")]
+    Private --> Release["Standing project grant or explicit release"]
     Release --> Shared[("Project SQL log per audience")]
     Private --> Read["Authorized snapshot and exact references"]
     Shared --> Read
+    Read --> Ground["Action sources and module links"]
+    Ground --> Views
     Read --> Agent["Agent investigates and acts"]
     Read --> Views["Rebuildable search, graph and hypothesis views"]
-    Agent --> Evidence["New observations and cited claims"]
+    Agent --> Evidence["Observations, action sources and working beliefs"]
     Evidence --> Intake
     Views --> Packet["Optional bounded task state"]
     Packet --> Agent
@@ -94,7 +103,7 @@ flowchart TD
 
 **Trace through a single turn.** A caller requests a price check. The host proposes a tool call. The executor records its dispatch and a verified result, the host observes a timeout, and a later attempt retrieves the prior receipt. A turn-level row can group these observations but cannot truthfully reduce all of them to “succeeded” or “failed.” Preserve each witness and the causal links. A new model step can obtain an exact permitted result by reference and avoid repeating a completed action. Absence of a receipt still means unknown.
 
-The project can present one logical address space with many enrolled sessions. The first deployment can use one owner-controlled local broker. Cross-machine access requires a project service with independently authenticated readers and writers. Each exact audience has its own log and indexes. Explicit publication creates an authorized copy. The shared service owns the shared order, each source owns its local order, and causal links carry the rest. There is no assumed universal chronology.
+The project presents one logical history across agents and sessions. The first pilot can use one owner-controlled local broker. Cross-machine access requires a project service with independently authenticated readers and writers. Each exact audience has its own log and indexes. A standing grant can publish eligible records as they arrive, including work whose author never prepared a handoff. The shared service owns the shared order, each source owns its local order, and causal links carry the rest. There is no assumed universal chronology.
 
 ### Invariants that govern the synthesis
 
@@ -102,8 +111,8 @@ The project can present one logical address space with many enrolled sessions. T
 2. **Immutability applies after admission.** Correct a fact with a later record. Retention and withdrawal can remove payloads and derived information. An address can become unavailable and can never name different bytes.
 3. **Accessibility precedes inference.** Private records cannot affect another audience's counts, rank, status, graph topology, suggestions or gap signals. A private observation can be useful to its owner without being public evidence.
 4. **Memory grants no authority.** Current permissions, local governing decisions, pins, impacts and release checks remain independent. An archive entry cannot approve an edit, run a tool, acknowledge a change or promote itself into policy.
-5. **Corrections beat repetition.** Count distinct attested origins and dependencies. A claim losing support stops influencing the next eligible read. Old claims cannot reappear merely because their disproof expired.
+5. **Reconsider on doubt.** An unverified explanation may drive the next investigation within verified constraints. A relevant challenge interrupts that influence before the next choice. Repetition cannot verify a claim. An expired disproof cannot revive it.
 6. **Separate the channel from the behavior.** The producer should initiate contact. The workspace must make the exchange possible in either direction. Acknowledging a request stops its reminders without claiming agreement, action or a verified result.
 7. **Each layer can fail separately.** Losing search, a state view, automatic injection or a research ranker restores a known simpler path. A missing permission, uncertain deletion barrier or required contract fails closed for the dependent operation. No memory failure silently weakens the existing gate.
 
-Before deciding to build, review the [communication requirements and evaluation rules](evaluation.md#review-before-a-build). Shared history, automatic memory injection, changed ranking, optional embeddings and a routed provider are separate decisions.
+Before deciding to build, review the [acceptance plan](evaluation.md#review-before-a-build). Exact sharing permissions, retention, salience, deployment, automatic injection, ranking parameters and a routed provider remain separate decisions.
