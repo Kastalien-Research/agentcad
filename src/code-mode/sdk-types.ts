@@ -12,6 +12,13 @@
  * - vars:    src/code-mode/vars-operations.ts (VARS_OPERATIONS catalog)
  */
 
+// Supplied by a trusted, per-client launcher. Never infer a grant from a Hub identity.
+export interface MemoryPort {
+  readonly operations: Readonly<Record<string, { description: string; mutable: boolean }>>;
+  call(method: string, input: Record<string, unknown>): Promise<unknown>;
+  stateUri?: string;
+}
+
 export const TB_SDK_TYPES = `\`\`\`ts
 type HubProfile = "MANAGER" | "ARCHITECT" | "DEBUGGER" | "SECURITY" | "RESEARCHER" | "REVIEWER";
 

@@ -78,6 +78,8 @@ import type { Logger } from './types.js';
 export type { Logger } from './types.js';
 
 export interface CreateMcpServerArgs {
+  /** Optional and bound out of band for a single authorized principal. */
+  memory?: ExecuteToolDeps["memory"];
   /** MCP connection session ID (if available) */
   sessionId?: string;
   /** Server configuration */
@@ -290,12 +292,27 @@ export async function createCodeModeRuntime(
     : undefined;
 
   const searchCatalog = buildSearchCatalog();
+  if (args.memory) {
+    searchCatalog.operations.memory = Object.fromEntries(
+      Object.entries(args.memory.operations).map(([name, entry]) => [name, {
+        title: name,
+        description: entry.description,
+        category: entry.mutable ? "report" : "memory",
+        sdkMethod: "tb.memory." + name,
+      }]),
+    );
+    if (args.memory.stateUri) searchCatalog.resources.push({
+      name: "working-claims", uri: args.memory.stateUri, mimeType: "application/json",
+      description: "Cited working claims under this launcher's current task scope.",
+    });
+  }
   const searchTool = new SearchTool(searchCatalog);
   const executeTool = new ExecuteTool({
     thoughtTool,
     sessionTool,
     hubDispatcher,
     onHubDispatch,
+    memory: args.memory,
   });
 
   return { searchTool, executeTool, searchCatalog, resolveProject };
@@ -363,7 +380,34 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
   };
 
   registerTool(SEARCH_TOOL, searchTool);
-  registerTool(EXECUTE_TOOL, executeTool);
+  const memory = args.memory;
+  registerTool(memory ? {
+    ...EXECUTE_TOOL,
+    description: EXECUTE_TOOL.description +
+      "\nThis launcher also supplies tb.memory. Inspect catalog.operations.memory. Keep only small evidence handles in tb.vars.",
+  } : EXECUTE_TOOL, executeTool);
+  if (memory) {
+    for (const [method, op] of Object.entries(memory.operations)) {
+      server.registerTool("memory_" + method, {
+        description: op.description,
+        inputSchema: { params: z.record(z.unknown()).optional(), requestId: z.string().optional() },
+        annotations: { readOnlyHint: !op.mutable },
+      }, async ({ params, requestId }) => {
+        try {
+          const result = await memory.call(method, { ...params, requestId });
+          return { content: [{ type: "text", text: JSON.stringify(result) }] };
+        } catch (e) {
+          return { isError: true, content: [{ type: "text", text: e instanceof Error ? e.message : "UNAVAILABLE" }] };
+        }
+      });
+    }
+    if (memory.stateUri) {
+      const uri = memory.stateUri;
+      server.registerResource("working-claims", uri, { mimeType: "application/json" }, async () => ({
+        contents: [{ uri, mimeType: "application/json", text: JSON.stringify(await memory.call("state", { part: "claims" })) }],
+      }));
+    }
+  }
 
   logger.info('Code Mode tools registered (search + execute)');
 
@@ -539,7 +583,7 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
   // Escape hatches: both list handlers are generated from the same registry
   // the registrations above use, so the three views cannot drift.
   server.server.setRequestHandler(ListResourcesRequestSchema, async () => ({
-    resources: STATIC_RESOURCES.map((def) => ({
+    resources: searchCatalog.resources.map((def) => ({
       uri: def.uri,
       name: def.name,
       description: def.description,

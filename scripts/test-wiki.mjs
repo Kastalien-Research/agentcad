@@ -1,8 +1,9 @@
 // Supplemental integration checks. Run the live clients for acceptance.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -236,4 +237,106 @@ test("unreadable or redirected wiki paths cannot grant a change", t => {
   assert.equal(hook("pre-tool-use", { cwd, ...session }).hookSpecificOutput.permissionDecision, "deny");
   writeFileSync(join(cwd, ".claude/decision-wiki.json"), "{");
   assert.equal(hook("pre-tool-use", { cwd, ...session }).hookSpecificOutput.permissionDecision, "deny");
+});
+
+const execute = promisify(execFile);
+const cli = join(import.meta.dirname, "../packages/decision-wiki/src/cli.ts");
+
+for (const second of ["standalone", "bundled"]) {
+  test(`standalone and ${second} writers serialize replacements and preserve independent appends`, async t => {
+    const cwd = fixture(t);
+    enableProject(cwd);
+    const wiki = openWiki(cwd);
+    const first = wiki.record(entry);
+    const original = readFileSync(join(cwd, first.path));
+    const write = (type, statement, supersedes) => {
+      const args = type === "standalone"
+        ? ["--experimental-strip-types", cli, "-C", cwd, "decide", "--module", "core", "--statement", statement,
+          "--rationale", entry.rationale, "--reversal", entry.reversal, ...(supersedes ? ["--supersedes", supersedes] : [])]
+        : ["--input-type=module", "-e", `import {openWiki} from ${JSON.stringify(join(plugin, "wiki.mjs"))};
+          openWiki(process.cwd()).record(${JSON.stringify({...entry, statement, supersedes})});`];
+      return execute(process.execPath, args, { cwd, timeout: 15000 });
+    };
+    const results = await Promise.allSettled([write("standalone", "Alpha", first.id), write(second, "Beta", first.id)]);
+    const failed = results.filter(r => r.status === "rejected");
+    assert.equal(failed.length, 1, JSON.stringify(results));
+    assert.match(failed[0].reason.stderr, /already superseded|Concurrent ledger change/);
+    const next = wiki.decision(first.id).supersededBy;
+    assert.equal(wiki.decision(next).sections.Statement, results[0].status === "fulfilled" ? "Alpha" : "Beta");
+    assert.deepEqual(readFileSync(join(cwd, first.path)), original);
+    await Promise.all([write("standalone", "Independent A"), write(second, "Independent B")]);
+    const ids = Object.keys(read(join(cwd, "decisions/.index.json")));
+    assert.equal(ids.length, 4);
+    assert.deepEqual(ids.slice(2).map(id => wiki.decision(id).sections.Statement).sort(), ["Independent A", "Independent B"]);
+    await execute(process.execPath, ["--experimental-strip-types", cli, "-C", cwd, "lint"], {cwd});
+  });
+}
+
+test("scoped requests reopen a complete overlapping read and survive another request and ack during delivery", t => {
+  const cwd = fixture(t);
+  enableProject(cwd);
+  const live = (...args) => {
+    const [op, ...rest] = args;
+    return JSON.parse(execFileSync(process.execPath, ["--import", "tsx", join(import.meta.dirname, "memory-live.mjs"),
+      op, cwd, ...rest], {encoding:"utf8", env:{...process.env, NODE_NO_WARNINGS:"1"}}));
+  };
+  live("init");
+  live("bind", "codex", session.session_id);
+  const wiki = openWiki(cwd);
+  wiki.record(entry);
+  wiki.record({...entry, modules:["api"], statement:"Check field size."});
+  wiki.record({...entry, modules:["*"], statement:"Preserve compatibility."});
+  const fire = (event, extra = {}) => hook(event, {...session, cwd, ...extra}, "codex");
+  const attempt = tool_use_id => fire("pre-tool-use", {tool_use_id});
+  const review = id => {
+    const held = attempt(id).hookSpecificOutput;
+    assert.equal(held.permissionDecision, "deny");
+    for (const part of [entry.statement, entry.rationale, entry.reversal, "Check field size.", "Preserve compatibility."]) {
+      assert.ok(held.additionalContext.includes(part), part);
+    }
+    return held.additionalContext;
+  };
+  fire("session-start");
+  review("first");
+  fire("pre-model-request");
+  assert.equal(attempt("allowed"), null);
+  const seen = live("post", "api", "Already handled.");
+  live("ack", seen.request);
+  assert.equal(attempt("seen"), null);
+  const pending = live("post", "api", "Can clients decode this?");
+  assert.match(review("reread"), /Can clients decode this/);
+  live("ack", pending.request);
+  assert.equal(attempt("sibling").hookSpecificOutput.permissionDecision, "deny");
+  const later = live("post", "api", "Which clients?");
+  fire("pre-model-request");
+  assert.match(review("again"), /Which clients/);
+  fire("pre-model-request");
+  assert.equal(attempt("after"), null);
+  assert.equal(attempt("repeat"), null);
+  assert.equal(live("read", later.exchange).messages[0].ack, null);
+  assert.equal(fire("pre-tool-use", {agent_id:"other"}).hookSpecificOutput.permissionDecision, "deny");
+});
+
+
+test("an isolated standalone package reads the pinned format and the old CLI reads decisions written after cutover", t => {
+  const cwd = fixture(t);
+  const standalone = join(cwd, "../standalone");
+  const pinned = join(cwd, "../pinned");
+  cpSync(realpathSync(join(import.meta.dirname, "../node_modules/decision-wiki")), pinned, {recursive:true});
+  cpSync(dirname(dirname(cli)), standalone, {recursive:true});
+  const run = (pkg, ...args) => execFileSync(process.execPath, ["--experimental-strip-types", join(pkg,"src/cli.ts"),
+    "-C",cwd,...args], {cwd,encoding:"utf8",env:{PATH:process.env.PATH,HOME:dirname(cwd),NODE_NO_WARNINGS:"1"}});
+  const record = (pkg,name,...args) => run(pkg,"decide","--module","core","--statement",name,
+    "--rationale",entry.rationale,"--reversal",entry.reversal,...args);
+  record(pinned,"Original");
+  const prior = readFileSync(join(cwd,"decisions/D-0001.md"));
+  assert.match(run(standalone,"lint"),/0 error/);
+  record(standalone,"Successor","--supersedes","D-0001");
+  const saved = ["decisions/D-0001.md","decisions/D-0002.md","decisions/.index.json",".claude/decision-wiki.json","docs/wiki/core.md"];
+  const capture = () => saved.map(file => readFileSync(join(cwd,file)));
+  const before = capture();
+  assert.match(run(pinned,"lint"),/0 error/);
+  assert.deepEqual(capture(), before);
+  assert.deepEqual(before[0], prior);
+  assert.equal(projectLocation(cwd).file, undefined);
 });

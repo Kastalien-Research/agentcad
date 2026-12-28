@@ -9,7 +9,7 @@
 import * as vm from "node:vm";
 import { z } from "zod";
 import type { CodeModeResult } from "./types.js";
-import { TB_SDK_TYPES } from "./sdk-types.js";
+import { TB_SDK_TYPES, type MemoryPort } from "./sdk-types.js";
 import { HUB_SDK_METHODS } from "./hub-sdk-methods.js";
 import { isBareStatementSubmission } from "./submission-contract.js";
 
@@ -51,6 +51,7 @@ export interface HubDispatcher {
 }
 
 export interface ExecuteToolDeps {
+  memory?: MemoryPort;
   thoughtTool: ThoughtTool;
   sessionTool: SessionTool;
   /**
@@ -326,7 +327,24 @@ export class SessionVarsStore {
 // --- end tb.vars ----------------------------------------------------------
 
 function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: SessionVarsStore): Record<string, unknown> {
-  const { thoughtTool, sessionTool, hubDispatcher } = deps;
+  const { thoughtTool, hubDispatcher } = deps;
+  const memory = deps.memory;
+  let memoryWrite = false;
+  let otherService = false;
+  function enterOtherService() {
+    if (memoryWrite) throw new Error("Separate memory mutations from other service calls.");
+    otherService = true;
+  }
+  function enterMemoryMutation() {
+    if (memoryWrite || otherService) throw new Error("Use one memory mutation in a separate call.");
+    memoryWrite = true;
+  }
+  const sessionTool = {
+    handle(input: SessionToolInput) {
+      enterOtherService();
+      return deps.sessionTool.handle(input);
+    },
+  };
 
   const requireHubDispatcher = (): HubDispatcher => {
     if (!hubDispatcher) {
@@ -342,14 +360,26 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
     hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
+      enterOtherService();
       const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
       deps.onHubDispatch?.(method, hubArgs, result);
       return result;
     };
   }
 
+  const methods: Record<string, (input?: Record<string, unknown>) => Promise<unknown>> = {};
+  if (memory) {
+    for (const [method, op] of Object.entries(memory.operations)) {
+      methods[method] = async (input = {}) => {
+        if (op.mutable) enterMemoryMutation();
+        return memory.call(method, input);
+      };
+    }
+  }
   return {
+    ...(memory ? { memory: Object.freeze(methods) } : {}),
     thought: async (input: ThoughtToolInput) => {
+      enterOtherService();
       const result = unwrapToolResult(await thoughtTool.handle(input));
       const r = result as Record<string, unknown> | null;
       if (r?.sessionId && typeof r.sessionId === 'string') {
