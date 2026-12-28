@@ -11,7 +11,7 @@ const config = ".claude/decision-wiki.json";
 
 export function openWiki(cwd) {
   const project = projectLocation(cwd);
-  if (!existsSync(project.file)) return;
+  if (!project.file || !existsSync(project.file)) return;
   // A tracked wiki follows its branch. An ignored, project-local wiki lives
   // in the main checkout. Always resolve code paths in the agent's worktree.
   const source = existsSync(join(project.worktree, config)) ? project.worktree : project.root;
@@ -29,7 +29,7 @@ export function hook(event, input) {
     return { hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "deny",
-      permissionDecisionReason: "AgentCAD could not deliver the project decisions. " + error.message,
+      permissionDecisionReason: "Unicomplex could not deliver the project decisions. " + error.message,
     } };
   }
 }

@@ -1,4 +1,4 @@
-# Decision Wiki in AgentCAD
+# Decision Wiki in Unicomplex
 
 **Before each agent’s first edit or deletion in a module each session, the
 agent must receive every governing decision for that module, each rationale in
@@ -21,18 +21,20 @@ the editing worktree. This lets linked worktrees use a project’s ignored
 wiki without creating duplicate ledgers. A tracked wiki follows its branch.
 Changes between independently tracked copies travel through Git.
 
-Setup builds the pinned [Decision Wiki engine](https://github.com/Kastalien-Research/decision-wiki/pull/1)
-and packages it for both clients. Run setup again if the AgentCAD checkout
+Setup bundles the pinned [Decision Wiki engine](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
+with the [local wiki tools and hooks](../../plugins/unicomplex-impact) for both clients.
+The project's own configuration selects its ledger and module pages. A Hub
+enrollment alone never creates or replaces a ledger. Run setup again if the Unicomplex checkout
 moves because the Codex MCP command uses the checkout’s absolute path.
 Use one set of delivery hooks in a project. Disable duplicate standalone wiki
 hooks there if you previously installed them separately.
 
 ## Client check
 
-Open fresh sessions after installation. Review AgentCAD in each client’s
+Open fresh sessions after installation. Review Unicomplex in each client’s
 `/hooks` view. Codex skips untrusted or modified hooks even when the plugin’s
 tools are available. Setup checks the active configuration without changing
-trust. To repeat just that check, run this from the AgentCAD checkout with
+trust. To repeat just that check, run this from the Unicomplex checkout with
 the clients you use.
 
 ```sh
@@ -45,7 +47,7 @@ also queries the client for enabled events, trust and full context delivery.
 
 ## Read and change the wiki
 
-The local `agentcad-wiki` MCP server selects the current project from the
+The local `unicomplex-wiki` MCP server selects the current project from the
 client’s working directory. Calls reopen the ledger to see other agents’
 changes.
 
@@ -89,7 +91,9 @@ governed changes.
 
 After installing and reviewing the plugin, run `pnpm test:wiki:live` with
 signed-in Claude Code and Codex clients. This uses real model sessions and a
-disposable project. Claude Code reads and replaces a decision. Codex receives
+disposable project. Claude Code lists modules, updates the service introduction
+and replaces a decision. The runner checks both writes, renames the checkout,
+reopens the saved wiki and checks the enrollment. Codex receives
 an edit task without the new values. The runner observes both files while
 held, checks the saved policy against independently randomized settings
 including values deep inside a long decision, then confirms the deletion.

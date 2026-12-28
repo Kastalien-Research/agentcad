@@ -32,16 +32,53 @@ These variables configure the server.
 | `HUB_CELLD_REQUEST_TIMEOUT_MS` | `10000` | Per-request timeout to celld. |
 
 Project setup stores the workspace, each native session’s Hub agent ID, and its
-last impact cursor in `$XDG_STATE_HOME/agentcad` (default
-`~/.local/state/agentcad`). Startup hooks reuse these when a session resumes.
+last impact cursor in `$XDG_STATE_HOME/unicomplex` (default
+`~/.local/state/unicomplex`). Startup hooks reuse these when a session resumes.
+Setup saves the enrollment UUID in `unicomplex-id` in the Git common directory.
+Linked worktrees share it. Plain directories use `.claude/state/unicomplex-id`.
+Only setup or explicit attachment writes this ID. A fresh clone and a new
+project at a reused path start unenrolled. The private database maps the
+UUID to the Hub workspace and each agent's session. Set `UNICOMPLEX_STATE_DIR`
+in both clients and setup to override the account's state directory.
+
 The plugin polls `/mcp/modern` for impacts targeting that agent. Claude receives
 them through its monitor and Codex through its local thread queue. Both clients
 use `/mcp` for calls to the Hub. To inspect pending work, call `listImpacts`
 with the workspace ID, your agent ID as `targetAgentId`, and `status: "pending"`.
 [Project setup](../../README.md#quick-start)
 
-Launchers that already manage a workspace can set `AGENTCAD_CLAUDE_BINDING`
-or `AGENTCAD_CODEX_BINDING` to a JSON file containing `url` (the modern MCP
+## Keep an existing workspace
+
+For projects enrolled before UUID-based lookup, the plugin checks the original
+Git root against the previous account state directory. It reuses the existing
+database, workspace, sessions, notification cursors and wiki in place. Opening
+the project requires no setup and writes no marker. Running setup at the
+original path saves the database’s existing UUID for future moves.
+
+If you moved the project before the UUID was saved, attach its original
+`project.sqlite` before running setup. The command prints the stored
+workspace ID. The database path stays in your private state directory.
+
+```sh
+node plugins/unicomplex-impact/project.mjs attach /path/to/project /path/to/project.sqlite
+```
+
+For an existing Docker deployment, use `docker compose ls` to find the
+project that serves the Hub. Set `COMPOSE_PROJECT_NAME` to that exact name
+in this checkout's ignored `.env` file to keep using its volumes. Fresh
+deployments use the Compose project name `unicomplex` across folder renames.
+
+Run [setup](../../README.md#quick-start) to install
+`unicomplex-impact@unicomplex`. Disable the previous plugin in each client
+when switching over so that only one set of hooks runs. Update explicit
+MCP bindings to `unicomplex`, `unicomplex-wiki` and, if used,
+`unicomplex-channel`. If the plugin source checkout itself moves, rebuild
+and reinstall so Codex has the current absolute path to the wiki server.
+
+## Session bindings
+
+Launchers that already manage a workspace can set `UNICOMPLEX_CLAUDE_BINDING`
+or `UNICOMPLEX_CODEX_BINDING` to a JSON file containing `url` (the modern MCP
 endpoint), `workspaceId`, and `agentId`. A Codex binding also supplies the
 `appServer` URL and `threadId` of the loaded thread.
 
@@ -77,7 +114,7 @@ can still be served if a celld service is down. [Celld storage design](../rfcs/0
 
 ## Optional Claude Code SSE channel
 
-The `team-hub-channel` adapter is a Claude Code research-preview channel.
+The `unicomplex-channel` adapter is a Claude Code research-preview channel.
 It follows `/events` and can deliver a targeted impact at a turn boundary.
 Its feed is best-effort. A reconnect produces a `channel_reconnected` notice,
 and `listImpacts` can recover pending work. For the session watchers used by
@@ -90,10 +127,10 @@ Substitute the path to the built channel and this Claude session’s durable age
 ```json
 {
   "mcpServers": {
-    "team-hub-channel": {
+    "unicomplex-channel": {
       "type": "stdio",
       "command": "node",
-      "args": ["/absolute/path/to/agentcad/dist/channel/index.js"],
+      "args": ["/absolute/path/to/unicomplex/dist/channel/index.js"],
       "env": {
         "HUB_EVENTS_URL": "http://127.0.0.1:1731/events",
         "HUB_CHANNEL_AGENT_ID": "<your agent ID>"
@@ -108,7 +145,7 @@ reads `args` literally. Inspect the configuration with `claude mcp list`.
 Launch with a claude.ai login and the `server:` prefix to enable channel delivery.
 
 ```sh
-claude --dangerously-load-development-channels server:team-hub-channel
+claude --dangerously-load-development-channels server:unicomplex-channel
 ```
 
 | Channel variable | Effect |
@@ -123,7 +160,7 @@ run the launcher from the project the teammate will work on. The optional
 `--workspace` flag joins and filters to an existing workspace.
 
 ```sh
-node /absolute/path/to/agentcad/scripts/teammate-launch.mjs adapter --workspace "$WORKSPACE_ID"
+node /absolute/path/to/unicomplex/scripts/teammate-launch.mjs adapter --workspace "$WORKSPACE_ID"
 ```
 
 The launcher registers `teammate-adapter` once, saves the ID and MCP config

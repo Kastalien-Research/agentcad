@@ -1,16 +1,17 @@
 // Supplemental integration checks. Run the live clients for acceptance.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { enableProject } from "../plugins/agentcad-impact/project.mjs";
-import { hook, openWiki } from "../plugins/agentcad-impact/wiki.mjs";
+import { attachProject, enableProject, projectLocation } from "../plugins/unicomplex-impact/project.mjs";
+import { hook, openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 
-const plugin = join(import.meta.dirname, "../plugins/agentcad-impact");
+const plugin = join(import.meta.dirname, "../plugins/unicomplex-impact");
 const config = { version: 1, modules: {
   core: { globs: ["src/**"], gate: true }, api: { globs: ["src/api/**"] }, ui: { globs: ["ui/**"] },
 } };
@@ -21,9 +22,9 @@ const session = { session_id: "example", turn_id: "turn", tool_use_id: "call", t
 const read = p => JSON.parse(readFileSync(p, "utf8"));
 
 function fixture(t) {
-  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "agentcad wiki-")));
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "unicomplex wiki-")));
   const root = join(tmp, "main");
-  process.env.AGENTCAD_STATE_DIR = join(tmp, "agentcad");
+  process.env.UNICOMPLEX_STATE_DIR = join(tmp, "unicomplex");
   mkdirSync(join(root, ".claude"), { recursive: true });
   writeFileSync(join(root, ".claude/decision-wiki.json"), JSON.stringify(config));
   t.after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -33,10 +34,10 @@ function fixture(t) {
 async function client(t, cwd, host = "codex") {
   const codex = host === "codex";
   const path = join(plugin, codex ? "dist/codex-mcp.json" : ".mcp.json");
-  const settings = read(path).mcpServers["agentcad-wiki"];
+  const settings = read(path).mcpServers["unicomplex-wiki"];
   const transport = new StdioClientTransport({
     command: settings.command, args: settings.args.map(a => a.replace("${CLAUDE_PLUGIN_ROOT}", plugin)),
-    cwd, env: { ...getDefaultEnvironment(), AGENTCAD_STATE_DIR: process.env.AGENTCAD_STATE_DIR },
+    cwd, env: { ...getDefaultEnvironment(), UNICOMPLEX_STATE_DIR: process.env.UNICOMPLEX_STATE_DIR },
   });
   const c = new Client({ name: "project-test", version: "1" });
   await c.connect(transport);
@@ -50,7 +51,7 @@ async function call(c, name, args = {}) {
   return result.structuredContent;
 }
 
-test("a wiki alone or an AgentCAD enrollment alone cannot expose tools or create state", async t => {
+test("a wiki alone or a Unicomplex enrollment alone cannot expose tools or create state", async t => {
   const cwd = fixture(t);
   const c = await client(t, cwd);
   assert.deepEqual((await c.listTools()).tools, []);
@@ -61,6 +62,74 @@ test("a wiki alone or an AgentCAD enrollment alone cannot expose tools or create
   enableProject(plain);
   assert.deepEqual((await (await client(t, plain)).listTools()).tools, []);
   assert.equal(hook("pre-tool-use", { ...session, cwd: plain }), undefined);
+});
+
+test("a rename keeps the enrollment while a new checkout at the old path starts unbound", t => {
+  const original = fixture(t);
+  execFileSync("git", ["init", "-q", original]);
+  enableProject(original);
+  const before = projectLocation(original);
+  const decision = openWiki(original).record(entry);
+  const moved = join(original, "../renamed");
+  renameSync(original, moved);
+  enableProject(moved);
+  const after = projectLocation(moved);
+  assert.equal(after.id, before.id);
+  assert.equal(after.file, before.file);
+  assert.equal(openWiki(moved).decision(decision.id).sections.Statement, entry.statement);
+
+  execFileSync("git", ["init", "-q", original]);
+  assert.equal(projectLocation(original).file, undefined);
+  enableProject(original);
+  assert.notEqual(projectLocation(original).file, before.file);
+  assert.throws(() => attachProject(original, before.file));
+});
+
+test("an existing project exposes its wiki before setup and keeps its UUID when moved after setup", async t => {
+  const root = fixture(t);
+  execFileSync("git", ["init", "-q", root]);
+  enableProject(root);
+  const before = projectLocation(root);
+  const decision = openWiki(root).record(entry);
+  // Recreate the on-disk layout that predates UUID markers.
+  const key = createHash("sha256").update(before.root).digest("hex");
+  const previous = join(before.state, key, "project.sqlite");
+  renameSync(dirname(before.file), dirname(previous));
+  rmSync(before.marker);
+
+  const clientBeforeSetup = await client(t, root);
+  const saved = await call(clientBeforeSetup, "read_decision", { id: decision.id });
+  assert.equal(saved.sections.Rationale, entry.rationale);
+  assert.equal(hook("pre-tool-use", { ...session, cwd: root }).hookSpecificOutput.permissionDecision, "deny");
+  assert.equal(projectLocation(root).file, previous);
+  assert.equal(existsSync(before.marker), false);
+  assert.throws(() => enableProject(root, "http://127.0.0.1:1/"));
+  assert.equal(existsSync(before.marker), false);
+
+  enableProject(root);
+  const moved = join(root, "../renamed");
+  renameSync(root, moved);
+  assert.equal(projectLocation(moved).id, before.id);
+  assert.equal(projectLocation(moved).file, previous);
+  const afterMove = await client(t, moved, "claude");
+  assert.deepEqual(await call(afterMove, "read_decision", { id: decision.id }), saved);
+  execFileSync("git", ["init", "-q", root]);
+  assert.equal(projectLocation(root).file, undefined);
+});
+
+test("attaching a previous enrollment reuses its database in place", t => {
+  const root = fixture(t);
+  const existing = join(root, "../existing");
+  mkdirSync(existing);
+  enableProject(existing);
+  const before = projectLocation(existing);
+  process.env.UNICOMPLEX_STATE_DIR = join(root, "../another-state");
+  attachProject(root, before.file);
+  assert.equal(projectLocation(root).file, before.file);
+  enableProject(root);
+  assert.equal(projectLocation(root).id, before.id);
+  assert.equal(projectLocation(root).file, before.file);
+  assert.ok(openWiki(root));
 });
 
 test("two host transports share the saved ledger and guard stale edits to the introduction", async t => {

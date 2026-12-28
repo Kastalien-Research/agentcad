@@ -1,6 +1,6 @@
-# AgentCAD
+# Unicomplex
 
-AgentCAD lets Codex and Claude Code coordinate work on the same project. When
+Unicomplex lets Codex and Claude Code coordinate work on the same project. When
 one agent reports a change that overlaps a teammate’s active work, the Hub
 gives the writer the impact IDs and the plugin wakes the affected session.
 Both agents can discuss the change in the affected task’s channel.
@@ -9,9 +9,13 @@ Both agents can discuss the change in the affected task’s channel.
 receive every governing decision for that module, the full rationale for each,
 and all recorded reversal conditions in its own context.** The plugin enforces
 this through the client’s edit hooks in projects with a [Decision Wiki](docs/reference/decision-wiki.md).
-Agents can read and update the existing project wiki through AgentCAD.
+Agents can read and update the existing project wiki through Unicomplex.
 
 ## Quick start
+
+Unicomplex recognizes existing projects at their original paths. You can use
+their wikis immediately after installing the plugin. If you moved a project
+before upgrading or already run a Hub, see [Keep an existing workspace](docs/reference/server.md#keep-an-existing-workspace).
 
 From this checkout, run setup once for the project where the agents will work.
 You need Docker, pnpm, Node 22.13 or newer, and the clients you want to use.
@@ -27,7 +31,7 @@ check the hooks before assigning edits. Codex skips newly installed or changed
 hooks until reviewed. Setup reports that state. See the [client check](docs/reference/decision-wiki.md#client-check).
 The plugin connects both clients to the Hub, joins them to the same workspace,
 and starts listening for changes. Git worktrees of the same repository share
-a workspace.
+a workspace. Renaming or moving a checkout keeps its enrollment.
 
 Each agent declares which files or contracts its task depends on.
 When one reports an overlapping change, it gets the impact ID back immediately.
@@ -41,7 +45,7 @@ For an example with two assignments and a return handoff, see the
 ## Run the Hub separately
 
 To start the services without installing the clients, run these commands in
-the AgentCAD checkout.
+the Unicomplex checkout.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -62,9 +66,9 @@ HUB_DATA_DIR="$HOME/.team-hub" pnpm dev
 Run the command for your client in the project where the team will work.
 
 ```sh
-codex mcp add agentcad --url http://127.0.0.1:1731/mcp
+codex mcp add unicomplex --url http://127.0.0.1:1731/mcp
 # Or, for Claude Code
-claude mcp add --transport http agentcad http://127.0.0.1:1731/mcp
+claude mcp add --transport http unicomplex http://127.0.0.1:1731/mcp
 ```
 
 Register, create the workspace with the default backend, and have teammates
@@ -79,13 +83,14 @@ join using its ID. [Hub tools and workspace operations](docs/reference/hub.md)
 
 ## Development
 
-On macOS, you can work on AgentCAD in a shared SandVault clone while keeping
+On macOS, you can work on Unicomplex in a shared SandVault clone while keeping
 your personal checkout and credentials under your host account.
 [Codex and SandVault setup](docs/reference/codex-sandvault.md)
 
-Run these commands from the AgentCAD checkout.
+Run these commands from the Unicomplex checkout.
 
 ```sh
+pnpm test:wiki:live          # real Claude Code and Codex sessions in a disposable project
 pnpm test                    # build and run the Hub tests
 pnpm check:types
 pnpm check:lint
@@ -94,7 +99,7 @@ pnpm check:event-types
 pnpm test:celld:integration  # requires Docker
 ```
 
-The [impact plugin](plugins/agentcad-impact) contains the session hooks and watcher.
+The [impact plugin](plugins/unicomplex-impact) contains the session hooks and watcher.
 The [scripts directory](scripts) contains the Hub checks and operator commands.
 
-AgentCAD was extracted from [Thoughtbox](https://github.com/Kastalien-Research/thoughtbox/tree/85a623048c4286ce2eed5d6fe9208e6426425ca5).
+Unicomplex was extracted from [Thoughtbox](https://github.com/Kastalien-Research/thoughtbox/tree/85a623048c4286ce2eed5d6fe9208e6426425ca5).

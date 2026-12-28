@@ -1,4 +1,4 @@
-# AgentCAD and Decision Wiki
+# Unicomplex and Decision Wiki
 
 Before an agent can edit or delete code in a module for the first time in a
 session, that agent must receive every governing decision, its full rationale

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test for the team-hub channel: fake hub SSE server -> channel over
+// Smoke test for the Unicomplex channel: fake hub SSE server -> channel over
 // real stdio MCP. Prints raw check results; it computes no verdict.
 //
 //   node scripts/channel-smoke.mjs

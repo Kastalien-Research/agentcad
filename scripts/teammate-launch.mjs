@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * teammate-launch — give a teammate Claude Code session its OWN durable
- * team-hub identity and its OWN channel (one command, idempotent).
+ * Unicomplex identity and its OWN channel (one command, idempotent).
  *
- *   node team-hub/scripts/teammate-launch.mjs <name> [--workspace <id>] [--cwd <dir>]
+ *   node unicomplex/scripts/teammate-launch.mjs <name> [--workspace <id>] [--cwd <dir>]
  *                                                     [--hub <url>] [--team-run <id>]
  *                                                     [--inherit-mcp] [--print-only]
  *
@@ -19,14 +19,14 @@
  *   3. --workspace: joins that workspace (tolerates already-a-member) and
  *      filters the channel to it.
  *   4. Writes `<name>.mcp.json` beside the identity: the hub MCP server plus a
- *      team-hub-channel entry whose env carries THIS teammate's agentId. The
+ *      unicomplex-channel entry whose env carries THIS teammate's agentId. The
  *      channel binary is this repo's own `dist/channel/index.js` (resolved
  *      from this script's location — build it with `pnpm build:local`).
  *   5. Prints the launch line and the identity block to paste into the brief.
  *
  * Probe-verified 2026-09-01 (Claude Code 2.1.257): `--mcp-config <file>
  * --strict-mcp-config --dangerously-load-development-channels
- * server:team-hub-channel` spawns the channel with the per-file env; channel
+ * server:unicomplex-channel` spawns the channel with the per-file env; channel
  * entries MUST be tagged `server:<name>`.
  */
 
@@ -39,7 +39,7 @@ const DEFAULT_HUB = "http://localhost:1731";
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 function usage(exitCode) {
-  const text = `usage: node team-hub/scripts/teammate-launch.mjs <name> [options]
+  const text = `usage: node unicomplex/scripts/teammate-launch.mjs <name> [options]
   --workspace <id>   join this workspace as the teammate; filter its channel to it
   --cwd <dir>        directory the printed launch line cd's into (default: cwd)
   --hub <url>        hub base URL (default ${DEFAULT_HUB})
@@ -158,15 +158,15 @@ async function main() {
   if (args.workspace !== undefined) env.HUB_CHANNEL_WORKSPACE_ID = args.workspace;
   const config = {
     mcpServers: {
-      "team-hub": { type: "http", url: `${args.hub}/mcp` },
-      "team-hub-channel": { type: "stdio", command: "node", args: [channelBin], env },
+      "unicomplex": { type: "http", url: `${args.hub}/mcp` },
+      "unicomplex-channel": { type: "stdio", command: "node", args: [channelBin], env },
     },
   };
   writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
 
   const strict = args.inheritMcp ? "" : " --strict-mcp-config";
   console.log(`\nconfig: ${configPath}`);
-  console.log(`\nlaunch:\n  cd ${args.cwd} && claude --mcp-config ${configPath}${strict} --dangerously-load-development-channels server:team-hub-channel`);
+  console.log(`\nlaunch:\n  cd ${args.cwd} && claude --mcp-config ${configPath}${strict} --dangerously-load-development-channels server:unicomplex-channel`);
   console.log(`\nidentity block for the brief:\n  agentId: ${identity.agentId}\n  hub: ${args.hub}` +
     (args.workspace !== undefined ? `\n  workspaceId: ${args.workspace}` : "") +
     `\n  teamRunId: ${args.teamRun}\n  (pass agentId on every hub call; never register — this identity is durable)`);

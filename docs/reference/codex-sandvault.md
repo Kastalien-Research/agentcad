@@ -3,7 +3,7 @@
 You can stay signed in to Codex as yourself and run a project command as a
 different Mac user. For example, if `pnpm test` starts a script that tries to
 read a private file in your home directory, SandVault runs that script as the
-guest. The guest can read and edit its copy of AgentCAD. macOS denies it access
+guest. The guest can read and edit its copy of Unicomplex. macOS denies it access
 to your personal copy. Everyone working in this guest account shares one
 project clone. Running tests this way needs no guest Codex login.
 [SandVault security model](https://github.com/webcoyote/sandvault#security-model)
@@ -12,14 +12,14 @@ Codex already has a built-in sandbox. It can run a command as your Mac user
 and ask macOS to restrict what that command may read, write or reach over the
 network. SandVault adds a separate Mac user with its own home and filesystem
 permissions, and applies its own sandbox rules. The Codex project file enables
-the existing AgentCAD impact plugin in a trusted checkout. The command you use
+the existing Unicomplex impact plugin in a trusted checkout. The command you use
 to launch the process determines which Mac account runs it.
 [Codex sandbox](https://openai.com/index/inside-the-codex-sandbox/) ·
 [Project configuration](../../.codex/config.toml) · [Codex project plugins](https://developers.openai.com/plugins/build/plugins)
 
 ## Prepare the shared clone
 
-If this Mac already has the default SandVault profile and its `agentcad` clone,
+If this Mac already has the default SandVault profile and its `unicomplex` clone,
 skip to the next section. On a new Mac, run these commands under your normal
 account. The first build needs administrator approval to create the limited
 account. The clone command opens a guest shell when it finishes.
@@ -27,7 +27,7 @@ account. The clone command opens a guest shell when it finishes.
 ```sh
 brew install sandvault
 env -u SANDVAULT_ARGS sv --profile default build
-env -u SANDVAULT_ARGS sv-clone --profile default https://github.com/Kastalien-Research/agentcad.git -- shell
+env -u SANDVAULT_ARGS sv-clone --profile default https://github.com/Kastalien-Research/unicomplex.git -- shell
 ```
 
 Type `exit` in that guest shell to return to your host terminal.
@@ -44,7 +44,7 @@ A build or test can use the same entry point. It uses your existing Codex
 session for the conversation and needs no guest Codex login.
 
 ```sh
-vault_clone="/Users/Shared/sv-$(id -un)/repos/agentcad"
+vault_clone="/Users/Shared/sv-$(id -un)/repos/unicomplex"
 env -u SANDVAULT_ARGS sv --profile default --no-build shell "$vault_clone" -- git status --short --branch
 ```
 
@@ -60,7 +60,7 @@ account. From the host, check the guest CLI version and start it in the clone.
 The first command allows SandVault to install Codex if needed.
 
 ```sh
-vault_clone="/Users/Shared/sv-$(id -un)/repos/agentcad"
+vault_clone="/Users/Shared/sv-$(id -un)/repos/unicomplex"
 env -u SANDVAULT_ARGS sv --profile default codex "$vault_clone" -- --version
 env -u SANDVAULT_ARGS sv --profile default --no-build codex "$vault_clone"
 ```
@@ -79,7 +79,7 @@ env -u SANDVAULT_ARGS sv --profile default --no-build codex "$vault_clone" -- lo
 env -u SANDVAULT_ARGS sv --profile default --no-build codex "$vault_clone" -- login status
 ```
 
-For automatic AgentCAD handoffs, first start the celld-backed Hub on the host.
+For automatic Unicomplex handoffs, first start the celld-backed Hub on the host.
 Open the guest shell from the host with
 `env -u SANDVAULT_ARGS sv --profile default --no-build shell "$vault_clone"`.
 Run the following inside it. This requires Node with built-in SQLite (22.13
@@ -89,8 +89,8 @@ or newer) and a Codex CLI with the `queue` subcommand for wakeups.
 curl --fail --silent --show-error http://127.0.0.1:1731/health
 codex help queue
 codex plugin marketplace add "$PWD"
-codex plugin add agentcad-impact@agentcad
-node plugins/agentcad-impact/project.mjs enable "$PWD" "$(command -v codex)"
+codex plugin add unicomplex-impact@unicomplex
+node plugins/unicomplex-impact/project.mjs enable "$PWD" "$(command -v codex)"
 ```
 
 If `codex help queue` reports an unknown subcommand, the guest can still
@@ -119,7 +119,7 @@ commands. The expected user is `sandvault-<your username>` and the expected
 directory is the guest clone.
 
 ```sh
-vault_clone="/Users/Shared/sv-$(id -un)/repos/agentcad"
+vault_clone="/Users/Shared/sv-$(id -un)/repos/unicomplex"
 env -u SANDVAULT_ARGS sv --profile default --no-build shell "$vault_clone" -- id -un
 env -u SANDVAULT_ARGS sv --profile default --no-build shell "$vault_clone" -- pwd -P
 ```

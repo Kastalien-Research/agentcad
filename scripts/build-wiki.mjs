@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const plugin = join(root, "plugins/agentcad-impact");
+const plugin = join(root, "plugins/unicomplex-impact");
 const outdir = join(plugin, "dist");
 await build({
   entryPoints: [join(plugin, "wiki-engine.mjs"), join(plugin, "wiki-server.mjs")],
@@ -24,7 +24,7 @@ copyFileSync(join(root, "node_modules/decision-wiki/LICENSE"), join(outdir, "dec
 // plugin variables in args. Preserve the session cwd, which identifies the
 // project, and bind the script path at setup time.
 const config = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"));
-const wiki = config.mcpServers["agentcad-wiki"];
+const wiki = config.mcpServers["unicomplex-wiki"];
 wiki.args[0] = join(plugin, "wiki.mjs");
-wiki.env_vars = ["AGENTCAD_STATE_DIR", "XDG_STATE_HOME"];
+wiki.env_vars = ["UNICOMPLEX_STATE_DIR", "AGENTCAD_STATE_DIR", "XDG_STATE_HOME"];
 writeFileSync(join(outdir, "codex-mcp.json"), JSON.stringify(config, null, 2) + "\n");

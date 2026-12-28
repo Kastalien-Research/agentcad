@@ -45,9 +45,9 @@ export const STATIC_RESOURCES: StaticResourceDef[] = [
   },
   {
     key: "status",
-    name: "Claude Teams Hub Server Status",
+    name: "Unicomplex Server Status",
     uri: "system://status",
-    description: "Health snapshot of the Claude Teams Hub server",
+    description: "Health snapshot of the Unicomplex server",
     mimeType: "application/json",
   },
   {

@@ -1,7 +1,7 @@
 {
-  "name": "@kastalien-research/claude-teams-hub",
+  "name": "@kastalien-research/unicomplex",
   "version": "0.1.0",
-  "description": "Multi-agent collaboration hub for Claude Agent Teams: workspaces, problems, proposals, consensus, channels, and a transitional thought ledger, served over two Code Mode MCP tools with a live SSE event stream.",
+  "description": "Unicomplex connects Claude Code and Codex through a project Decision Wiki, shared workspaces, impact notifications and task channels.",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -46,6 +46,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Kastalien-Research/claude-teams-hub.git"
+    "url": "git+https://github.com/Kastalien-Research/unicomplex.git"
   }
 }

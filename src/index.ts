@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Team Hub MCP Server - Entry Point (Streamable HTTP, local-only)
+ * Unicomplex MCP Server - Entry Point (Streamable HTTP, local-only)
  */
 
 import crypto from "node:crypto";
@@ -293,7 +293,7 @@ async function startHttpServer() {
     res.json({
       status: "ok",
       transport: "streamable-http",
-      server: "team-hub",
+      server: "unicomplex",
       version: SERVER_VERSION,
     })
   );
@@ -301,7 +301,7 @@ async function startHttpServer() {
   app.get("/info", (_: Request, res: Response) =>
     res.json({
       status: "ok",
-      server: { name: "team-hub-server", version: SERVER_VERSION },
+      server: { name: "unicomplex", version: SERVER_VERSION },
       workspaceId: LOCAL_WORKSPACE_ID,
       dataDir,
       tools: ["thoughtbox_search", "thoughtbox_execute"],
@@ -323,7 +323,7 @@ async function startHttpServer() {
   eventStream.mount(app);
 
   const httpServer = app.listen(port, host, () => {
-    console.log(`Claude Teams Hub MCP Server listening on port ${port}`);
+    console.log(`Unicomplex MCP Server listening on port ${port}`);
   });
 
   const shutdown = async () => {

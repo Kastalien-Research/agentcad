@@ -3,7 +3,7 @@
  *
  * Provenance: extracted from the Thoughtbox MCP server's
  * `src/auth/static-workspace.ts`. That module resolved a slug to a workspace
- * UUID and, when Supabase was configured, upserted the matching row. Team Hub
+ * UUID and, when Supabase was configured, upserted the matching row. Unicomplex
  * is filesystem-only and single-tenant, so only the ID derivation survives —
  * there is no database round-trip and no auth path to resolve a slug from.
  *

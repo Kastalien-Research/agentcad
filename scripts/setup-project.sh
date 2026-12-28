@@ -21,7 +21,7 @@ if [[ -z $codex_bin && -z $claude_bin ]]; then
   exit 1
 fi
 if ! node -e 'require("node:sqlite")' 2>/dev/null; then
-  echo "AgentCAD project setup requires Node with built-in SQLite (22.13 or newer)." >&2
+  echo "Unicomplex project setup requires Node with built-in SQLite (22.13 or newer)." >&2
   exit 1
 fi
 
@@ -40,13 +40,13 @@ curl -fsS --max-time 3 --retry 20 --retry-all-errors --retry-delay 1 "$health" >
 
 if [[ -n $codex_bin ]]; then
   "$codex_bin" plugin marketplace add "$repo"
-  "$codex_bin" plugin add agentcad-impact@agentcad
+  "$codex_bin" plugin add unicomplex-impact@unicomplex
 fi
 if [[ -n $claude_bin ]]; then
-  "$claude_bin" plugin install agentcad-impact --marketplace "$repo"
+  "$claude_bin" plugin install unicomplex-impact --marketplace "$repo"
 fi
-node "$repo/plugins/agentcad-impact/project.mjs" enable "$project" "${codex_bin:-codex}"
-echo "AgentCAD is installed for $project. Open a new session there in each client you use."
+node "$repo/plugins/unicomplex-impact/project.mjs" enable "$project" "${codex_bin:-codex}"
+echo "Unicomplex is installed for $project. Open a new session there in each client you use."
 clients=()
 if [[ -n $claude_bin ]]; then clients+=("$claude_bin"); fi
 if [[ -n $codex_bin ]]; then clients+=("$codex_bin"); fi

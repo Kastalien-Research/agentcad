@@ -36,7 +36,7 @@ export async function requireLoadedThread(appServer, threadId) {
       socket.addEventListener("open", () => { clearTimeout(timer); resolve(); }, { once: true });
       socket.addEventListener("error", () => { clearTimeout(timer); reject(new Error("Codex app-server connection failed")); }, { once: true });
     });
-    await call("initialize", { clientInfo: { name: "agentcad-ide", version: "1" }, capabilities: { experimentalApi: true } });
+    await call("initialize", { clientInfo: { name: "unicomplex-ide", version: "1" }, capabilities: { experimentalApi: true } });
     socket.send(JSON.stringify({ method: "initialized" }));
     let cursor;
     do {

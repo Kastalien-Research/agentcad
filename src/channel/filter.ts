@@ -93,7 +93,7 @@ function decideImpact(
   const content = [
     `Work-change impact: change ${changeId} overlaps ${targetLine} (severity: ${severity}).`,
     reasons.length > 0 ? `Overlap: ${reasons.join("; ")}.` : undefined,
-    `Review before continuing in the overlapping scope, then acknowledge via the team-hub MCP: ` +
+    `Review before continuing in the overlapping scope, then acknowledge via the Unicomplex MCP: ` +
       `tb.hub.acknowledgeImpact({ workspaceId: "${event.workspaceId}", impactId: "${impactId}", ` +
       `disposition: "accepted" | "not_applicable", agentId: <your agentId> }).`,
   ]

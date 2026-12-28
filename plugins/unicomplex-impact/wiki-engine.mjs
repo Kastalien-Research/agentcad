@@ -67,14 +67,14 @@ export function open(project, source) {
       const result = runHook(event, input, now, repo);
       if (event === "session-start") {
         result.hookSpecificOutput.additionalContext = [
-          "AgentCAD uses this project's Decision Wiki. Before your first edit or deletion in each module this session you must receive every governing decision, full rationale and reversal conditions. Review each held result and retry for any remaining context.",
+          "Unicomplex uses this project's Decision Wiki. Before your first edit or deletion in each module this session you must receive every governing decision, full rationale and reversal conditions. Review each held result and retry for any remaining context.",
           "Use list_modules, read_module and read_decision to consult the wiki. Use record_decision to append an authorized decision or supersede one. update_preamble edits the module introduction. Gated modules require a decision before Stop.",
           "Use decision-wiki:<module> as a contract reference for governing decisions your work depends on. Report relevant changes with recordWorkChange and discuss impacts in the affected task's channel.",
           moduleTable(repo),
         ].join("\n");
       }
       if (event === "stop" && result?.decision === "block") {
-        result.reason = "Use the AgentCAD wiki tool record_decision for the modules below.\n" + result.reason;
+        result.reason = "Use the Unicomplex wiki tool record_decision for the modules below.\n" + result.reason;
       }
       return result;
     },

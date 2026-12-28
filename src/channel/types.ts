@@ -1,10 +1,10 @@
 /**
- * Team-hub channel — shared types.
+ * Unicomplex channel — shared types.
  *
  * The channel is a one-way bridge: it subscribes to the hub's SSE stream at
  * /events and forwards selected events into a live Claude Code session as
  * `notifications/claude/channel` notifications. It exposes no tools — the
- * session already holds full `tb.hub` write access through the team-hub MCP
+ * session already holds full `tb.hub` write access through the Unicomplex MCP
  * server, so acknowledgements and replies go through `thoughtbox_execute`.
  */
 

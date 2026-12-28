@@ -5,10 +5,10 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { openWiki } from "../plugins/agentcad-impact/wiki.mjs";
+import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 
-const pluginId = "agentcad-impact@agentcad";
-const plugin = join(import.meta.dirname, "../plugins/agentcad-impact");
+const pluginId = "unicomplex-impact@unicomplex";
+const plugin = join(import.meta.dirname, "../plugins/unicomplex-impact");
 
 async function codexHooks(codex, cwd) {
   const server = spawn(codex, ["app-server"], { cwd, stdio: ["pipe", "pipe", "ignore"] });
@@ -17,7 +17,7 @@ async function codexHooks(codex, cwd) {
   const lines = createInterface({ input: server.stdout });
   try {
     send({ id: 1, method: "initialize", params: {
-      clientInfo: { name: "agentcad-setup", version: "1" }, capabilities: { experimentalApi: true },
+      clientInfo: { name: "unicomplex-setup", version: "1" }, capabilities: { experimentalApi: true },
     } });
     for await (const line of lines) {
       const reply = JSON.parse(line);
@@ -38,10 +38,10 @@ async function codexHooks(codex, cwd) {
 }
 
 function checkInstall(location, files) {
-  for (const name of ["wiki.mjs", "dist/wiki-engine.cjs", "dist/wiki-server.cjs", ...files]) {
+  for (const name of ["project.mjs", "wiki.mjs", "dist/wiki-engine.cjs", "dist/wiki-server.cjs", ...files]) {
     if (!existsSync(join(location, name)) ||
         !readFileSync(join(location, name)).equals(readFileSync(join(plugin, name)))) {
-      throw new Error("The installed plugin is missing or stale. Reinstall AgentCAD before editing. " + name);
+      throw new Error("The installed plugin is missing or stale. Reinstall Unicomplex before editing. " + name);
     }
   }
 }
@@ -52,19 +52,19 @@ export async function checkCodex(codex, cwd) {
   const events = new Set(hooks.map(h => h.eventName));
   if (!pre || !["sessionStart", "preModelRequest", "postCompact", "stop"].every(e => events.has(e))
       || pre.additionalContextLimit !== 0 || !["Bash", "apply_patch"].every(t => new RegExp(pre.matcher).test(t))) {
-    throw new Error("Codex did not load the complete AgentCAD wiki hook configuration. Reinstall the current plugin.");
+    throw new Error("Codex did not load the complete Unicomplex wiki hook configuration. Reinstall the current plugin.");
   }
   checkInstall(dirname(pre.sourcePath), ["codex-hooks.json", "dist/codex-mcp.json"]);
   if (hooks.some(h => !h.enabled || !["managed", "trusted"].includes(h.trustStatus))) {
-    throw new Error("Codex has disabled or unreviewed AgentCAD hooks. Open /hooks in Codex, review and enable them, then check again before editing.");
+    throw new Error("Codex has disabled or unreviewed Unicomplex hooks. Open /hooks in Codex, review and enable them, then check again before editing.");
   }
 }
 
 export function checkClaude(claude, cwd) {
   const installed = JSON.parse(execFileSync(claude, ["plugin", "list", "--json"], { cwd, encoding: "utf8" }));
   const active = installed.find(p => p.id === pluginId && p.enabled);
-  if (!active) throw new Error("Enable agentcad-impact in Claude Code before editing.");
-  checkInstall(active.installPath, ["hooks/hooks.json", ".mcp.json"]);
+  if (!active) throw new Error("Enable unicomplex-impact in Claude Code before editing.");
+  checkInstall(active.readFromFolder || active.installPath, ["hooks/hooks.json", ".mcp.json"]);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -79,7 +79,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           console.log("Claude Code has the current plugin enabled. Confirm project hooks in /hooks before editing.");
         } else {
           await checkCodex(bin, cwd);
-          console.log("Codex has the current plugin and its AgentCAD hooks are trusted and enabled.");
+          console.log("Codex has the current plugin and its Unicomplex hooks are trusted and enabled.");
         }
       }
     } else {

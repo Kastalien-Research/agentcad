@@ -4,7 +4,7 @@ import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-sc
 import type { Request, Response } from "express";
 import { z } from "zod/v4";
 import { EXECUTE_TOOL, SEARCH_TOOL } from "../code-mode/index.js";
-import { createCodeModeRuntime, SERVER_VERSION, TEAM_HUB_INSTRUCTIONS, type CreateMcpServerArgs } from "../server-factory.js";
+import { createCodeModeRuntime, SERVER_VERSION, UNICOMPLEX_INSTRUCTIONS, type CreateMcpServerArgs } from "../server-factory.js";
 import { EVENTS_EXTENSION, impactDescriptor, pollImpacts, pollSchema, type EventBackend } from "./impact-events.js";
 import { impactHandoff, impactResource, SKILLS_EXTENSION, skillList, skillResult } from "../resources/impact-handoff.js";
 
@@ -21,8 +21,8 @@ const tools = ([["searchTool", SEARCH_TOOL], ["executeTool", EXECUTE_TOOL]] as c
 
 export function createModernMcp(createArgs: () => CreateMcpServerArgs, backend?: EventBackend) {
   const handler = createMcpHandler(() => {
-    const server = new McpServer({ name: "team-hub-server", version: SERVER_VERSION }, {
-      instructions: TEAM_HUB_INSTRUCTIONS,
+    const server = new McpServer({ name: "unicomplex", version: SERVER_VERSION }, {
+      instructions: UNICOMPLEX_INSTRUCTIONS,
       capabilities: { extensions: { [EVENTS_EXTENSION]: {}, [SKILLS_EXTENSION]: {} } },
     });
     server.registerResource(impactHandoff.frontmatter.name, impactHandoff.uri, {
