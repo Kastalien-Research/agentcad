@@ -8,7 +8,7 @@
  * until a dashboard silently drops the event.
  *
  * Upstream (Thoughtbox) this same check ran against a live Postgres CHECK
- * constraint on `protocol_history.event_type`. Team Hub has no database and no
+ * constraint on `protocol_history.event_type`. Unicomplex has no database and no
  * protocol table; the authority is now src/events/types.ts, so the check is
  * purely static and needs no credentials.
  *

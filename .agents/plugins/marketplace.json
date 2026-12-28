@@ -1,10 +1,10 @@
 {
-  "name": "agentcad",
-  "interface": { "displayName": "AgentCAD" },
+  "name": "unicomplex",
+  "interface": { "displayName": "Unicomplex" },
   "plugins": [
     {
-      "name": "agentcad-impact",
-      "source": { "source": "local", "path": "./plugins/agentcad-impact" },
+      "name": "unicomplex-impact",
+      "source": { "source": "local", "path": "./plugins/unicomplex-impact" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
       "category": "Developer Tools"
     }

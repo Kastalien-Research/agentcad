@@ -9,13 +9,13 @@ const read = { readOnlyHint: true, openWorldHint: false };
 const edit = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
 export async function serve(openWiki) {
-  const server = new McpServer({ name: "agentcad-wiki", version: "0.3.0" });
+  const server = new McpServer({ name: "unicomplex-wiki", version: "0.4.0" });
   function tool(name, description, schema, annotations, run) {
     server.registerTool(name, { description, inputSchema: z.object(schema).strict(), annotations }, input => {
       // Reopen on each call to see other agents' changes. Only the client
       // working directory can select a project.
       const wiki = openWiki();
-      if (!wiki) throw new Error("This project has no active AgentCAD decision wiki.");
+      if (!wiki) throw new Error("This project has no active Unicomplex decision wiki.");
       const value = run(wiki, input);
       return { content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value };
     });
@@ -24,7 +24,7 @@ export async function serve(openWiki) {
     server.server.registerCapabilities({ tools: {} });
     server.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [] }));
   } else {
-    tool("list_modules", "List this project's decision modules, code globs and AgentCAD contract references.",
+    tool("list_modules", "List this project's decision modules, code globs and Unicomplex contract references.",
       {}, read, wiki => ({ modules: wiki.list() }));
     tool("read_module", "Read a module's current decisions, rationales, reversal conditions and introduction.",
       { module: moduleName }, read, (wiki, input) => wiki.read(input.module));

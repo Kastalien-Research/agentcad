@@ -24,8 +24,8 @@ async function start() {
   const input = fromHook ? JSON.parse(readFileSync(0, "utf8"))
     : { cwd: process.cwd(), session_id: process.env.CLAUDE_CODE_SESSION_ID };
   if (fromHook && !input.session_id) throw new Error("Codex SessionStart did not supply a session ID.");
-  const file = fromHook ? process.env.AGENTCAD_CODEX_BINDING
-    : arg || (host === "claude" ? process.env.AGENTCAD_CLAUDE_BINDING : process.env.AGENTCAD_CODEX_BINDING);
+  const file = fromHook ? process.env.UNICOMPLEX_CODEX_BINDING
+    : arg || (host === "claude" ? process.env.UNICOMPLEX_CLAUDE_BINDING : process.env.UNICOMPLEX_CODEX_BINDING);
   if (!file) {
     if (!fromHook && host === "codex") throw new Error("Supply a Codex binding file or --session-hook.");
     return watchSession(host, input);
@@ -48,6 +48,6 @@ async function start() {
 try {
   await start();
 } catch (error) {
-  console.error("AgentCAD:", error.message);
+  console.error("Unicomplex:", error.message);
   process.exitCode = 1;
 }

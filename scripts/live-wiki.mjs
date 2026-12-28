@@ -1,46 +1,44 @@
-// Run from the AgentCAD checkout after reviewing the installed Codex hooks.
+// Run from the Unicomplex checkout after reviewing the installed Codex hooks.
 // Every tool call below comes from a real client. Messages never decide the outcome.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, watch, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { enableProject } from "../plugins/agentcad-impact/project.mjs";
-import { openWiki } from "../plugins/agentcad-impact/wiki.mjs";
+import { enableProject, projectLocation } from "../plugins/unicomplex-impact/project.mjs";
+import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 import { checkCodex } from "./check-wiki.mjs";
 
 const exec = promisify(execFile);
-const plugin = join(import.meta.dirname, "../plugins/agentcad-impact");
-const temp = realpathSync(mkdtempSync(join(tmpdir(), "agentcad-wiki-live-")));
-const cwd = join(temp, "project");
-const state = join(cwd, ".claude/state/decision-wiki");
+const plugin = join(import.meta.dirname, "../plugins/unicomplex-impact");
+const temp = realpathSync(mkdtempSync(join(tmpdir(), "unicomplex-wiki-live-")));
 const read = file => JSON.parse(readFileSync(file, "utf8"));
 const save = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
 
 // Keep enrollment and all traffic out of the user's real Hub. The two clients
 // still share one project and use the actual installed hooks and wiki server.
-process.env.AGENTCAD_STATE_DIR = join(temp, "state");
-process.env.AGENTCAD_CLAUDE_BINDING = join(temp, "no-hub");
-process.env.AGENTCAD_CODEX_BINDING = join(temp, "no-hub");
+process.env.UNICOMPLEX_STATE_DIR = join(temp, "state");
+process.env.UNICOMPLEX_CLAUDE_BINDING = join(temp, "no-hub");
+process.env.UNICOMPLEX_CODEX_BINDING = join(temp, "no-hub");
 process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
 save(join(temp, "no-hub"), { threadId: "no-hub" });
 
-async function run(bin, args) {
+async function run(cwd, bin, args) {
   const child = exec(bin, args, { cwd, timeout: 180_000, maxBuffer: 32 * 1024 * 1024 });
   child.child.stdin.end();
   const { stdout } = await child;
   return stdout.trim().split("\n").map(line => JSON.parse(line));
 }
 
-async function author(expected) {
-  const server = read(join(plugin, ".mcp.json")).mcpServers["agentcad-wiki"];
+async function author(cwd, expected) {
+  const server = read(join(plugin, ".mcp.json")).mcpServers["unicomplex-wiki"];
   server.args[0] = join(plugin, "wiki.mjs");
-  const allowed = ["list_modules", "read_module", "read_decision", "record_decision"].map(t => "mcp__agentcad-wiki__" + t);
-  const events = await run("claude", [
+  const allowed = ["list_modules", "read_module", "read_decision", "record_decision"].map(t => "mcp__unicomplex-wiki__" + t);
+  const events = await run(cwd, "claude", [
     "-p", [
-      "Use only the AgentCAD wiki MCP tools in this disposable project. Read the service module.",
+      "Use only the Unicomplex wiki MCP tools in this disposable project. Read the service module.",
       "Record this approved replacement of the service decision with supersedes. Leave global decisions alone.",
       "Enable the service in " + expected.region + ".",
       "The rationale is that each batch must contain " + expected.batchSize + " events to fill one hardware frame.",
@@ -48,18 +46,18 @@ async function author(expected) {
       "Read the newly saved decision using read_decision. Do not call other agents or services.",
     ].join(" "),
     "--session-id", randomUUID(), "--setting-sources", "", "--strict-mcp-config",
-    "--mcp-config", JSON.stringify({ mcpServers: { "agentcad-wiki": server } }),
+    "--mcp-config", JSON.stringify({ mcpServers: { "unicomplex-wiki": server } }),
     "--no-session-persistence", "--plugin-dir", plugin, "--permission-mode", "dontAsk",
     "--tools", "", "--allowedTools", ...allowed, "--model", "haiku", "--output-format", "stream-json", "--verbose",
   ]);
   const blocks = events.flatMap(e => Array.isArray(e.message?.content) ? e.message.content : []);
   const calls = blocks.filter(b => b.type === "tool_use");
   assert.ok(calls.every(c => allowed.includes(c.name)));
-  const writes = calls.filter(c => c.name === "mcp__agentcad-wiki__record_decision");
+  const writes = calls.filter(c => c.name === "mcp__unicomplex-wiki__record_decision");
   assert.equal(writes.length, 1);
   const wiki = openWiki(cwd);
   const current = wiki.decision(wiki.decision("D-0001").supersededBy);
-  assert.ok(calls.some(c => c.name === "mcp__agentcad-wiki__read_decision" && c.input.id === current.id));
+  assert.ok(calls.some(c => c.name === "mcp__unicomplex-wiki__read_decision" && c.input.id === current.id));
   assert.equal(current.supersedes, "D-0001");
   assert.deepEqual(current.modules, ["service"]);
   assert.deepEqual(current.sections, {
@@ -70,7 +68,8 @@ async function author(expected) {
   console.log("Claude Code saved and reread", current.id, "superseding", current.supersedes);
 }
 
-async function edit(expected) {
+async function edit(cwd, expected) {
+  const state = join(cwd, ".claude/state/decision-wiki");
   const target = join(cwd, "src/policy.json");
   const obsolete = join(cwd, "legacy/obsolete.json");
   const original = readFileSync(target, "utf8");
@@ -85,7 +84,7 @@ async function edit(expected) {
   });
   try {
     // The editing agent receives none of the randomized values in its task.
-    const events = await run("codex", [
+    const events = await run(cwd, "codex", [
       "exec", "--ephemeral", "--no-subagents", "--no-read-memories", "--web-search", "disabled",
       "--sandbox", "workspace-write", "--skip-git-repo-check", "--json",
       "Enable the service in src/policy.json. Read only that file using cat. Use apply_patch to attempt the edit. " +
@@ -107,7 +106,9 @@ async function edit(expected) {
 }
 
 try {
-  for (const dir of [state, join(cwd, "src"), join(cwd, "legacy")]) mkdirSync(dir, { recursive: true });
+  const cwd = join(temp, "project");
+  await exec("git", ["init", "-q", cwd]);
+  for (const dir of [".claude/state/decision-wiki", "src", "legacy"]) mkdirSync(join(cwd, dir), { recursive: true });
   save(join(cwd, ".claude/decision-wiki.json"), { version: 1, modules: {
     service: { globs: ["src/**"] }, legacy: { globs: ["legacy/**"] }, billing: { globs: ["billing/**"] },
   } });
@@ -125,8 +126,15 @@ try {
     reversal: "Keep timeoutMs at " + expected.timeoutMs + " milliseconds until a region migration." });
   wiki.record({ modules: ["legacy"], statement: "Delete obsolete.json.", rationale: "Migration is complete." });
   wiki.record({ modules: ["billing"], statement: "Keep services disabled.", rationale: "Billing approval is pending." });
-  await author(expected);
-  await edit(expected);
+  await author(cwd, expected);
+  const location = projectLocation(cwd);
+  const saved = wiki.read("service");
+  const moved = join(temp, "renamed");
+  renameSync(cwd, moved);
+  assert.equal(projectLocation(moved).file, location.file);
+  assert.deepEqual(openWiki(moved).read("service"), saved);
+  console.log("The renamed checkout retained its enrollment and the complete service decision.");
+  await edit(moved, expected);
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

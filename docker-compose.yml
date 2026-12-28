@@ -1,4 +1,4 @@
-# Standing team-hub stack with celld workspace routing (RFC 0001).
+# Standing Unicomplex stack with celld workspace routing (RFC 0001).
 #
 # Bring-up (CELLD_IMAGE defaults to the arm64 pin below; on another arch,
 # resolve it first — multiarch tags are not published for celld):
@@ -9,6 +9,8 @@
 # workspaces) even when the celld chain is down — HUB_CELLD_REQUIRED stays
 # unset here, unlike the canary stack. MinIO and the celld nodes are bound to
 # the compose network only; nothing but :1731 is published.
+name: unicomplex
+
 services:
   team-hub:
     build:

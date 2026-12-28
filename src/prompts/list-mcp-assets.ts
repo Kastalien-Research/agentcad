@@ -35,13 +35,13 @@ export function getListMcpAssetsContent(): string {
     (t) => `| \`${t.uriTemplate}\` | ${t.description} |`
   ).join("\n");
 
-  return `# Claude Teams Hub MCP Server - Capabilities
+  return `# Unicomplex MCP Server - Capabilities
 
 ## Overview
 
-**Package:** \`@kastalien-research/claude-teams-hub\`
+**Package:** \`@kastalien-research/unicomplex\`
 
-Claude Teams Hub is a multi-agent collaboration surface for Claude Agent Teams:
+Unicomplex is a multi-agent collaboration surface for Claude Code and Codex:
 workspaces, problems, proposals, consensus, and channels, plus a transitional
 thought/session ledger. Storage is filesystem-only — no database, no auth, no
 telemetry.

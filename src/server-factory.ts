@@ -148,7 +148,7 @@ function serializeToolError(err: unknown): Record<string, unknown> {
   return payload;
 }
 
-export const TEAM_HUB_INSTRUCTIONS = `Claude Teams Hub is a multi-agent coordination server using Code Mode.
+export const UNICOMPLEX_INSTRUCTIONS = `Unicomplex is a multi-agent coordination server using Code Mode.
 
 Two tools:
 - \`thoughtbox_search\`: query the operation/prompt/resource catalog (\`catalog\` is in scope)
@@ -318,10 +318,10 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
   const taskMessageQueue = new InMemoryTaskMessageQueue();
 
   const server = new McpServer({
-    name: "team-hub-server",
+    name: "unicomplex",
     version: SERVER_VERSION,
   }, {
-    instructions: TEAM_HUB_INSTRUCTIONS,
+    instructions: UNICOMPLEX_INSTRUCTIONS,
     capabilities: { extensions: { [SKILLS_EXTENSION]: {} } },
     taskStore,
     taskMessageQueue,
@@ -443,7 +443,7 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
     status: () =>
       JSON.stringify(
         {
-          name: "team-hub",
+          name: "unicomplex",
           version: SERVER_VERSION,
           tools: 2,
           namespaces: ["hub", "thought", "session", "vars"],

@@ -19,7 +19,7 @@ export function connectHub(url) {
       },
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params: { ...params, _meta: {
         "io.modelcontextprotocol/protocolVersion": version,
-        "io.modelcontextprotocol/clientInfo": { name: "agentcad-impact", version: "0.2.1" },
+        "io.modelcontextprotocol/clientInfo": { name: "unicomplex-impact", version: "0.4.0" },
         "io.modelcontextprotocol/clientCapabilities": { extensions: { [extension]: {} } },
       } } }),
       signal: AbortSignal.timeout(30_000),
