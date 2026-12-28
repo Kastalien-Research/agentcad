@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Repo } from './config.ts';
+import { publishFile, withLedgerWrite } from './publication.ts';
 import { formatImporters, importersOf } from './deps.ts';
 import { formatFrontmatter, splitDocument } from './frontmatter.ts';
 import type { Frontmatter } from './frontmatter.ts';
@@ -206,6 +207,10 @@ export function renderIndexPage(repo: Repo, ledger: Ledger, existing: string | n
 }
 
 export function generate(repo: Repo, now: Date = new Date()): string[] {
+  return withLedgerWrite(repo, () => generateLatest(repo, now));
+}
+
+function generateLatest(repo: Repo, now: Date): string[] {
   const ledger = loadLedger(repo);
   const written: string[] = [];
   mkdirSync(repo.wikiDir, { recursive: true });
@@ -214,7 +219,7 @@ export function generate(repo: Repo, now: Date = new Date()): string[] {
     const existing = existsSync(p) ? readFileSync(p, 'utf8') : null;
     const { text, changed } = renderModulePage(repo, ledger, module, existing, now);
     if (changed) {
-      writeFileSync(p, text);
+      publishFile(p, text, 'replace');
       written.push(`${repo.config.paths.wikiDir}/${module}.md`);
     }
   }
@@ -222,7 +227,7 @@ export function generate(repo: Repo, now: Date = new Date()): string[] {
   const existingIndex = existsSync(ip) ? readFileSync(ip, 'utf8') : null;
   const idx = renderIndexPage(repo, ledger, existingIndex, now);
   if (idx.changed) {
-    writeFileSync(ip, idx.text);
+    publishFile(ip, idx.text, 'replace');
     written.push(`${repo.config.paths.wikiDir}/${INDEX_PAGE}`);
   }
   if (updateIndex(repo, ledger)) written.push(`${repo.config.paths.decisionsDir}/.index.json`);

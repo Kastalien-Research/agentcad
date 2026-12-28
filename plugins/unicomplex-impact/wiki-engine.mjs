@@ -1,11 +1,11 @@
 // Built with the same decision-wiki sources used by the standalone plugin.
 // Only project data is loaded from the checkout. No project code is imported.
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import {
   CONFIG_RELATIVE_PATH, loadRepoAt, formatFrontmatter, moduleTable, runHook, contentHash,
   loadContextLedger, writeDecision, generate, modulePagePath, parsePage, renderContext,
-  renderModulePage, modulesForPath, toRepoRelative, changePaths,
+  renderModulePage, modulesForPath, toRepoRelative, changePaths, publishFile, withLedgerWrite,
 } from "../../packages/decision-wiki/api.ts";
 
 const contract = name => "decision-wiki:" + name;
@@ -24,17 +24,6 @@ function checkPath(root, path) {
       throw new Error("A project wiki path cannot be a symbolic link. " + current);
     }
   }
-}
-
-// Serialize append + projection and preamble edits across independent MCP
-// processes. A process exit releases the existing local project DB lock.
-function write(file, action) {
-  const { DatabaseSync } = require("node:sqlite");
-  const db = new DatabaseSync(file);
-  try {
-    db.exec("PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE");
-    return action();
-  } finally { db.close(); }
 }
 
 function validatePaths(source, repo) {
@@ -117,7 +106,7 @@ export function open(project, source) {
       return { ...fields, supersededBy: ledger.supersededBy.get(id) };
     },
     record(input) {
-      return write(project.file, () => {
+      return withLedgerWrite(repo, () => {
         validatePaths(source, repo);
         const before = loadContextLedger(repo);
         if (input.modules.some(m => m !== "*" && !names.includes(m))) throw new Error("Unknown module");
@@ -137,7 +126,7 @@ export function open(project, source) {
       });
     },
     curate({ module, revision, preamble }) {
-      return write(project.file, () => {
+      return withLedgerWrite(repo, () => {
         validatePaths(source, repo);
         const current = page(repo, module);
         if (current.revision !== revision) throw new Error("The module changed. Read it again before editing.");
@@ -146,9 +135,7 @@ export function open(project, source) {
         const intro = preamble.trim() + "\n\n";
         const next = formatFrontmatter(parsed.frontmatter) + intro + parsed.body.slice(parsed.preamble.length);
         mkdirSync(repo.wikiDir, { recursive: true });
-        const temp = path + "." + process.pid + ".tmp";
-        writeFileSync(temp, next, { flag: "wx" });
-        renameSync(temp, path);
+        publishFile(path, next, "replace");
         const saved = page(repo, module);
         if (saved.parsed.preamble !== intro) throw new Error("Preamble readback failed");
         return { module, revision: saved.revision, contractRef: contract(module) };

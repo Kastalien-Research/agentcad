@@ -1,9 +1,21 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { enableProject } from "../plugins/unicomplex-impact/project.mjs";
 import { hook, openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 
@@ -158,3 +170,133 @@ test("a copied standalone package upgrades and rolls back to the pin without los
   assert.equal(record(pinned, "Third", "--supersedes", "D-0002"), "D-0003");
   run(candidate, "lint");
 });
+
+// Exercise unmodified entry points in separate processes. Each child loads its
+// engine and waits for the other before either can try to replace the record.
+const rendezvous = `
+  import { existsSync, writeFileSync } from "node:fs";
+  await import(process.env.ENGINE);
+  writeFileSync(process.env.LANE + ".ready", "ready");
+  const until = Date.now() + 8000;
+  while (!existsSync("go")) {
+    if (Date.now() > until) throw Error("test rendezvous timed out");
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3);
+  }
+`;
+const bundledWriter = `
+  import { readFileSync } from "node:fs";
+  const {openWiki} = await import(process.env.ENGINE);
+  const result = openWiki(process.cwd()).record({
+    modules:["api"], statement:process.env.LANE,
+    rationale:readFileSync("reason","utf8"), reversal:"Recheck units.",
+    supersedes:process.env.REPLACE || undefined,
+  });
+  console.log(result.id);
+`;
+
+for (const [name, kinds, replace] of [
+  ["standalone", ["cli", "cli"], true],
+  ["bundled", ["bundle", "bundle"], true],
+  ["mixed", ["cli", "bundle"], true],
+  ["unrelated appends", ["cli", "bundle", "cli", "bundle"], false],
+])
+  test("concurrent ledger publication with " + name, async (t) => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "pm-writers-")));
+    const cwd = join(root, "work");
+    process.env.UNICOMPLEX_STATE_DIR = join(root, "control");
+    t.after(() => {
+      delete process.env.UNICOMPLEX_STATE_DIR;
+      rmSync(root, { recursive: true, force: true });
+    });
+    mkdirSync(join(cwd, ".claude"), { recursive: true });
+    writeFileSync(
+      join(cwd, ".claude/decision-wiki.json"),
+      JSON.stringify({ version: 1, modules: { api: { globs: ["src/**"] } } })
+    );
+    const reason = "Retain every digit across changes. ".repeat(1800) + "Final condition.";
+    writeFileSync(join(cwd, "reason"), reason);
+    const preload = join(cwd, "start.mjs");
+    writeFileSync(preload, rendezvous);
+    enableProject(cwd);
+    const wiki = openWiki(cwd);
+    wiki.record({ modules: ["api"], statement: "Original", rationale: "Historical reason." });
+    const dir = join(cwd, "decisions");
+    const original = readFileSync(join(dir, "D-0001.md"));
+    const cli = join(import.meta.dirname, "../packages/decision-wiki/src/cli.ts");
+    const runs = kinds.map((kind, index) => {
+      const lane = "lane" + index;
+      const args =
+        kind === "cli"
+          ? [
+              cli,
+              "decide",
+              "--module",
+              "api",
+              "--statement",
+              lane,
+              "--rationale",
+              "@reason",
+              "--reversal",
+              "Recheck units.",
+              ...(replace ? ["--supersedes", "D-0001"] : []),
+            ]
+          : ["--input-type=module", "-e", bundledWriter];
+      const child = spawn(process.execPath, ["--import", preload, ...args], {
+        cwd,
+        env: {
+          PATH: process.env.PATH,
+          UNICOMPLEX_STATE_DIR: process.env.UNICOMPLEX_STATE_DIR,
+          ENGINE:
+            kind === "cli"
+              ? join(import.meta.dirname, "../packages/decision-wiki/api.ts")
+              : join(import.meta.dirname, "../plugins/unicomplex-impact/wiki.mjs"),
+          LANE: lane,
+          REPLACE: replace ? "D-0001" : "",
+        },
+      });
+      let stdout = "",
+        stderr = "";
+      child.stdout.on("data", (chunk) => {
+        stdout += chunk;
+      });
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk;
+      });
+      return {
+        lane,
+        child,
+        done: once(child, "close").then(([status]) => ({ lane, status, id: stdout.trim(), stderr })),
+      };
+    });
+    const ready = () => runs.every((r) => existsSync(join(cwd, r.lane + ".ready")));
+    const until = Date.now() + 6000;
+    while (!ready() && Date.now() < until && runs.every((r) => r.child.exitCode === null)) await delay(5);
+    writeFileSync(join(cwd, "go"), "");
+    const results = await Promise.all(runs.map((r) => r.done));
+    assert.ok(ready(), JSON.stringify(results));
+    const successful = results.filter((r) => r.status === 0);
+    assert.equal(successful.length, replace ? 1 : kinds.length, JSON.stringify(results));
+    if (replace) assert.match(results.find((r) => r.status !== 0).stderr, /already superseded by D-0002/);
+    const ids = ["D-0001", ...successful.map((r) => r.id)].sort();
+    assert.equal(new Set(ids).size, ids.length);
+    assert.deepEqual(
+      readdirSync(dir)
+        .filter((s) => s.endsWith(".md"))
+        .sort(),
+      ids.map((id) => id + ".md")
+    );
+    assert.deepEqual(readFileSync(join(dir, "D-0001.md")), original);
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(dir, ".index.json"), "utf8"))), ids);
+    const reader = openWiki(cwd);
+    assert.equal(reader.decision("D-0001").supersededBy, replace ? "D-0002" : undefined);
+    const page = readFileSync(join(cwd, "docs/wiki/api.md"), "utf8");
+    for (const { lane, id } of successful) {
+      const saved = reader.decision(id);
+      assert.equal(saved.sections.Statement, lane);
+      assert.equal(saved.sections.Rationale, reason);
+      assert.equal(saved.sections["Reversal conditions"], "Recheck units.");
+      assert.equal(saved.supersedes, replace ? "D-0001" : undefined);
+      assert.ok(page.includes(lane));
+    }
+    execFileSync(process.execPath, [cli, "lint", "--strict"], { cwd, env: { PATH: process.env.PATH } });
+  });

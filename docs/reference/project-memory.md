@@ -319,6 +319,24 @@ context again and validate both readers. Roll back the integration by choosing
 the earlier artifact for a fresh session. Never overwrite the current ledger
 with an older snapshot. No live project cutover is part of this pilot.
 
+The bundled tools and standalone CLI share a temporary writer lock beside the
+decisions. Use a local filesystem with atomic renames and hard links, with all
+writers in the same process namespace. Only one replacement of a predecessor
+can win. The other writer gets the new decision ID in its conflict error.
+Read the successor before deciding
+whether another change is warranted. Independent appends receive different
+IDs. Do not run writers from the older pin alongside the candidate.
+
+Each decision appears only after the complete file is staged and flushed.
+Index and page replacements use atomic renames. If a process stops between
+those steps, the immutable decision can already exist. Inspect the ledger
+and run `decision-wiki generate` to refresh derived files after validating
+the records. Interrupted writes may leave hidden `.decision-wiki-*.tmp`
+files. The readers ignore them. A damaged index or missing indexed record
+requires repair before another append. Contenders recover a dead writer's
+lock only when the recorded PID no longer exists. An ambiguous owner or
+reused PID blocks writing until the lock can be verified.
+
 ## Verification and limits
 
 ```sh
@@ -338,9 +356,12 @@ pnpm test:wiki:package
 The [memory tests](../../src/memory/__tests__) cover storage, isolation,
 bounded SQL, causal evidence, revision, suggestions, grounding, source
 polling and two-way channel recovery through the actual cell reducer.
-[Hook tests](../../scripts/test-memory.mjs) cover both host callback shapes,
-compaction, parallel holds, two messages during delivery, unavailable binding
-and standalone rollback. CI also exercises the cross-process demo. The
+[Integration tests](../../scripts/test-memory.mjs) cover both host callback shapes,
+compaction, parallel holds, two messages during delivery, unavailable binding,
+standalone rollback and concurrent writers. The
+[publication tests](../../packages/decision-wiki/test/publication.test.ts)
+pause a writer halfway through each file and stop one process before publication.
+CI also exercises the cross-process demo. The
 [release evaluation](../research/project-memory/evaluation.md) remains open.
 
 - Local authority assumes a trusted OS account, broker and launcher.

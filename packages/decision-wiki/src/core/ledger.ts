@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Repo } from './config.ts';
 import { MODULE_NAME_PATTERN } from './config.ts';
 import { asStringList, formatFrontmatter, splitDocument } from './frontmatter.ts';
+import { publishFile, withLedgerWrite } from './publication.ts';
 
 export const ID_PATTERN = /^D-\d{4}$/;
 export const GLOBAL_MODULE = '*';
@@ -157,8 +158,12 @@ export function loadLedger(repo: Repo): Ledger {
 
 /** Never interpret a lost record or a broken supersession chain as an empty module. */
 export function loadContextLedger(repo: Repo, knownIds: string[] = []): Ledger {
+  // Publication always links the immutable record before indexing it.
+  // Read in reverse order so a concurrent append cannot make a newer
+  // index refer to an entry missing from an older directory snapshot.
+  const indexed = Object.keys(readIndex(repo));
   const ledger = loadLedger(repo);
-  for (const id of new Set([...knownIds, ...Object.keys(readIndex(repo))])) {
+  for (const id of new Set([...knownIds, ...indexed])) {
     if (!ledger.byId.has(id)) throw new LedgerError(`Missing decision ${id}`);
   }
   const checked = new Set<string>();
@@ -205,9 +210,10 @@ export function readIndex(repo: Repo): Record<string, string> {
   if (!existsSync(p)) return {};
   try {
     const raw = JSON.parse(readFileSync(p, 'utf8'));
-    return typeof raw === 'object' && raw !== null ? (raw as Record<string, string>) : {};
+    if (typeof raw !== 'object' || !raw || Array.isArray(raw)) throw new Error('Invalid decision index');
+    return raw as Record<string, string>;
   } catch {
-    return {};
+    throw new LedgerError('Unreadable Decision Wiki index. Restore the index before continuing.');
   }
 }
 
@@ -217,7 +223,14 @@ export function readIndex(repo: Repo): Record<string, string> {
  * Returns true when the file changed.
  */
 export function updateIndex(repo: Repo, ledger: Ledger, overwrite: Set<string> = new Set()): boolean {
+  return withLedgerWrite(repo, () => publishIndex(repo, ledger, overwrite));
+}
+
+function publishIndex(repo: Repo, ledger: Ledger, overwrite: Set<string>): boolean {
   const index = readIndex(repo);
+  for (const id of Object.keys(index)) {
+    if (!ledger.byId.has(id)) throw new LedgerError(`Missing decision ${id}`);
+  }
   const next: Record<string, string> = {};
   for (const r of ledger.records) {
     next[r.id] = index[r.id] !== undefined && !overwrite.has(r.id) ? index[r.id] : contentHash(r.raw);
@@ -226,12 +239,18 @@ export function updateIndex(repo: Repo, ledger: Ledger, overwrite: Set<string> =
   const p = indexPath(repo);
   if (existsSync(p) && readFileSync(p, 'utf8') === text) return false;
   mkdirSync(repo.decisionsDir, { recursive: true });
-  writeFileSync(p, text);
+  publishFile(p, text, 'replace');
   return true;
 }
 
 export function writeDecision(repo: Repo, input: NewDecision, now: Date): DecisionRecord {
-  const ledger = loadLedger(repo);
+  return withLedgerWrite(repo, () => appendDecision(repo, input, now));
+}
+
+function appendDecision(repo: Repo, input: NewDecision, now: Date): DecisionRecord {
+  // Validate the predecessor and allocate its successor from the same current
+  // ledger. A collision must never advance an ID using a stale supersession.
+  const ledger = loadContextLedger(repo);
   if (input.modules.length === 0) throw new LedgerError('at least one module is required');
   for (const m of input.modules) {
     if (m === GLOBAL_MODULE) continue;
@@ -276,34 +295,16 @@ export function writeDecision(repo: Repo, input: NewDecision, now: Date): Decisi
     },
   };
   mkdirSync(repo.decisionsDir, { recursive: true });
-  // Exclusive create: two concurrent decide calls that computed the same next id cannot both
-  // win; the loser moves to the next id. Ids are re-derived from the directory listing, not the
-  // parsed ledger, so an unparseable record still reserves its number.
-  let id = allocateId(ledger);
-  for (let attempt = 0; attempt < 50; attempt++) {
-    const raw = formatRecord({ ...draft, id });
-    const rel = `${repo.config.paths.decisionsDir}/${recordFileName(id)}`;
-    const abs = join(repo.decisionsDir, recordFileName(id));
-    try {
-      writeFileSync(abs, raw, { flag: 'wx' });
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'EEXIST') {
-        id = nextIdAfter(id, ledgerIds(repo));
-        continue;
-      }
-      throw e;
-    }
-    const rec = parseRecord(raw, rel);
+  const raw = formatRecord(draft);
+  const rel = `${repo.config.paths.decisionsDir}/${recordFileName(draft.id)}`;
+  const rec = parseRecord(raw, rel);
+  publishFile(join(repo.decisionsDir, recordFileName(draft.id)), raw, 'append');
+  try {
     updateIndex(repo, loadLedger(repo));
-    return rec;
+  } catch (error) {
+    throw new LedgerError(`${rec.id} was appended but indexing failed. Inspect it before retrying. ${(error as Error).message}`);
   }
-  throw new LedgerError('could not allocate a decision id after 50 attempts');
-}
-
-function nextIdAfter(id: string, taken: string[]): string {
-  let n = Number(id.slice(2));
-  for (const t of taken) n = Math.max(n, Number(t.slice(2)));
-  return `D-${String(n + 1).padStart(4, '0')}`;
+  return rec;
 }
 
 const MARKER_RE = /<!--\s*(BEGIN|END) GENERATED/;
