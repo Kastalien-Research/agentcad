@@ -175,6 +175,22 @@ operations list only what the current token may see.
 | `ground` | `{"action":"ACTION_REF","grounding":{"status":"cited","sources":[{"resource":"pricing/terms","revision":"c2","property":"amount in cents"}]}}`. A correction names the prior declaration in `supersedes`. |
 | `investigate` | Uses the search filter for a bounded programmatic sample of exact ranges, with coverage and open questions. No autonomous child or model calls. |
 
+For `encoding: "text"`, both offsets must fall between complete Unicode
+graphemes, even when `lo` equals `hi`. A cut inside a UTF-8 scalar, a base
+and its combining mark, a joined emoji or a CRLF pair fails with
+`BYTE_BOUNDARY` and no text. No byte offset is rounded. For example, the
+decomposed string `e\u0301` occupies three bytes. Use `[0,3)` to open the
+character or read arbitrary individual bytes in base64. Adjacent base64
+pages can cross a character at the 64 KiB limit and reconstruct the exact
+representation. The broker never normalizes the stored bytes.
+
+The broker uses Node's local ICU `Intl.Segmenter` on complete, authenticated
+event bytes for complex boundaries. Keep the same Node and ICU version for
+reproducible Unicode rules. A missing segmenter prevents an ambiguous text
+read. Search and SQL trim their display previews to whole graphemes within
+the preview budget. A cluster longer than the budget may yield an empty
+preview. Use the exact handle to recover its bytes.
+
 A [cooperating host](../../project_memory/host.py) records a declaration with a
 proposal before dispatch. Its independent executor records a check and the
 selected representation of the result. Grounding can be `cited`, `unknown` or

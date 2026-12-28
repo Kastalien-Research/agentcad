@@ -12,7 +12,7 @@ const help = {
   turns: "Read a session's ordered events. Supply session and optional from, to, verbatim.",
   coverage: "List observed gaps and sessions. Absence cannot prove an event never occurred.",
   search: "Literal search using terms (array), optional kinds, session, scope, before, after, selection and limit.",
-  read: "Verify and open an exact ref. Optional lo, hi, encoding text or base64. Up to 65536 bytes.",
+  read: "Open a verified byte range [lo, hi) up to 65536 bytes. Base64 works at any offset. Text requires complete graphemes at both ends, including empty ranges.",
   query: "Bounded SELECT with sql and primitive bindings. Use describe for tables. Limit 50 rows.",
   select: "Freeze matches for terms as a short-lived selection.",
   neighbors: "Find linked records by ref. Optional direction forward, reverse or both, depth 1 or 2.",

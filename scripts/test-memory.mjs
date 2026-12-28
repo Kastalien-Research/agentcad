@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { createRoutedHubHandler } from "../src/celld/routed-handler.ts";
 import { createBackendRegistry } from "../src/celld/backend-registry.ts";
 import { WorkspaceCell } from "../src/celld/worker/workspace-cell.ts";
@@ -17,6 +19,7 @@ import { enableProject } from "../plugins/unicomplex-impact/project.mjs";
 import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 
 const plugin = resolve(import.meta.dirname, "../plugins/unicomplex-impact");
+const run = promisify(execFile);
 const python = (args, input = {}) => execFileSync("python3", ["-m", "project_memory", ...args], {
   input: JSON.stringify(input), encoding: "utf8",
 });
@@ -110,6 +113,84 @@ test("separate authenticated processes recover private-safe project evidence via
   python(["revoke", state], { grant: grantId });
   await assert.rejects(call("memory_sessions", { params: {} }), /UNAUTHENTICATED/);
 });
+
+test("native MCP and Code Mode enforce the same grapheme boundaries after restart", async t => {
+  const { state, cwd, grant } = fixture(t);
+  python(["init", state, cwd], { enabled: ["capture", "bodies", "publish", "team", "model"] });
+  const writer = connect(grant("producer", ["observer"], {
+    host: "claude", classes: ["message"], bodies: ["message"], standing: ["message"],
+  }), cwd);
+  const reader = grant("consumer", ["reader"], { host: "codex", destination: "model", projectRead: true });
+  const stop = await broker(t, state);
+  const prefix = "ledger " + " ".repeat(65528);
+  const text = prefix + "€e\u0301👩🏽‍🔧";
+  const privateCopy = await writer("capture", { kind: "message", text });
+  await stop();
+  await broker(t, state);
+  const call = await client(t, cwd, reader);
+  const audience = "project";
+  const [{ ref }] = (await call("memory_search", { params: { terms: ["ledger"] }, audience })).items;
+  assert.notEqual(ref, privateCopy.ref);
+  const read = (lo, hi, encoding = "text") => call("memory_read", { params: { ref, lo, hi, encoding }, audience });
+  const execute = (lo, hi) => call("thoughtbox_execute", {
+    code: "async () => tb.memory.read(" + JSON.stringify({ ref, lo, hi, encoding: "text", audience }) + ")",
+  });
+  for (const [lo, hi] of [[65536, 65536], [65538, 65539], [65539, 65541], [65539, 65539], [65541, 65545]]) {
+    await assert.rejects(read(lo, hi), /BYTE_BOUNDARY/);
+    const answer = await execute(lo, hi);
+    assert.match(answer.error, /BYTE_BOUNDARY/);
+    assert.equal(answer.result, null);
+  }
+  assert.equal((await execute(65538, 65541)).result.items[0].value, "e\u0301");
+  assert.equal((await read(65541, 65541)).items[0].value, "");
+  const bytes = Buffer.from(text);
+  const parts = [];
+  for (const [lo, hi] of [[0, 65536], [65536, 65539], [65539, bytes.length]]) {
+    const item = (await read(lo, hi, "base64")).items[0];
+    assert.deepEqual(item.range, [lo, hi]);
+    parts.push(Buffer.from(item.value, "base64"));
+  }
+  assert.deepEqual(Buffer.concat(parts), bytes);
+});
+
+for (const pair of [["standalone", "standalone"], ["bundled", "bundled"], ["standalone", "bundled"]]) {
+  test(pair.join(" + ") + " writers reject competing successors and preserve independent appends", async t => {
+    const { cwd } = fixture(t);
+    writeFileSync(join(cwd, ".claude/decision-wiki.json"), JSON.stringify({
+      version: 1, modules: { payments: { globs: ["src/**"] } },
+    }));
+    enableProject(cwd, "http://127.0.0.1:1");
+    const wiki = openWiki(cwd);
+    const entry = { modules: ["payments"], statement: "Original", rationale: "Unit precision", reversal: "Review" };
+    const first = wiki.record(entry);
+    const original = readFileSync(join(cwd, first.path));
+    const cli = resolve(import.meta.dirname, "../packages/decision-wiki/src/cli.ts");
+    const pluginPath = pathToFileURL(join(plugin, "wiki.mjs")).href;
+    const write = (variant, statement, supersedes) => run(process.execPath, variant === "standalone"
+      ? [cli, "-C", cwd, "decide", "--module", "payments", "--statement", statement,
+        "--rationale", entry.rationale, "--reversal", entry.reversal,
+        ...(supersedes ? ["--supersedes", supersedes] : [])]
+      : ["--input-type=module", "--eval",
+        "const { openWiki } = await import(process.argv[1]); openWiki(process.cwd()).record(JSON.parse(process.argv[2]));",
+        pluginPath, JSON.stringify({ ...entry, statement, supersedes })],
+    { cwd, timeout: 10000 });
+    const attempts = await Promise.allSettled(pair.map((kind, i) => write(kind, "Contender " + i, first.id)));
+    const failed = attempts.filter(a => a.status === "rejected");
+    assert.equal(failed.length, 1);
+    assert.match(failed[0].reason.stderr, /already superseded/);
+    const saved = wiki.decision(first.id);
+    assert.equal(saved.supersededBy, "D-0002");
+    assert.equal(wiki.decision(saved.supersededBy).sections.Statement,
+      "Contender " + attempts.findIndex(a => a.status === "fulfilled"));
+    await Promise.all(pair.map((kind, i) => write(kind, "Independent " + i)));
+    const index = JSON.parse(readFileSync(join(cwd, "decisions/.index.json"), "utf8"));
+    assert.deepEqual(Object.keys(index), ["D-0001", "D-0002", "D-0003", "D-0004"]);
+    assert.deepEqual(readFileSync(join(cwd, first.path)), original);
+    const { context } = openWiki(cwd).read("payments");
+    assert.match(context, /Independent 0/);
+    assert.match(context, /Independent 1/);
+  });
+}
 
 for (const host of ["claude", "codex"]) {
   test(host + " blocks parallel changes, advances covered requests only on host return, then permits without reply", async t => {

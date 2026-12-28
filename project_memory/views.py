@@ -8,6 +8,7 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
+from .graphemes import exact_text, previews
 from .validation import CHUNK, Fault, bounded, canonical, digest, fields, ident, integer, require
 
 
@@ -23,15 +24,7 @@ def exact(v, p):
         hi = min(hi, len(body))
     require(lo <= hi <= len(body))
     span = body[lo:hi]
-    try:
-        if encoding == "text":
-            # Empty spans inside a scalar have no valid text boundary either.
-            require(all(i == len(body) or body[i] & 0xC0 != 0x80 for i in (lo, hi)), "BYTE_BOUNDARY")
-            value = span.decode()
-        else:
-            value = base64.b64encode(span).decode()
-    except UnicodeError:
-        raise Fault("BYTE_BOUNDARY") from None
+    value = exact_text(body, lo, hi) if encoding == "text" else base64.b64encode(span).decode()
     links = [dict(r) for r in v.sql("SELECT relation,target FROM #edges WHERE source=?", row["ref"])]
     return {
         "ref": row["ref"],
@@ -94,23 +87,26 @@ def search(v, p, cap=2000):
         *args,
         cap,
     )
+
+    def candidates():
+        for row in rows:
+            # An exact match can straddle any two chunks. A Unicode token match
+            # with no literal byte match gets an explicitly labelled prefix.
+            raw = v.bytes(row)
+            folded = raw.lower()
+            match = min(
+                (at for term in p["terms"] if (at := folded.find(term.encode().lower())) >= 0), default=-1
+            )
+            yield (row, match), raw, max(0, match - 80)
+
     hits = []
-    for row in rows:
-        # An exact match can straddle any two chunks. A Unicode token match
-        # with no literal byte match gets an explicitly labelled prefix.
-        raw = v.bytes(row)
-        folded = raw.lower()
-        match = min((at for term in p["terms"] if (at := folded.find(term.encode().lower())) >= 0), default=-1)
-        start = max(0, match - 80)
-        while start and start < len(raw) and raw[start] & 0xC0 == 0x80:
-            start -= 1
-        snippet = raw[start : start + 256].decode(errors="ignore")
+    for (row, match), start, end, snippet in previews(candidates(), 256):
         hits.append(
             {
                 "ref": row["ref"],
-                "range": [start, start + len(snippet.encode())],
+                "range": [start, end],
                 "snippet": snippet,
-                "literalMatch": match >= 0,
+                "literalMatch": start <= match < end,
                 "kind": row["kind"],
                 "session": row["sid"],
                 "turn": row["turn"],
@@ -402,12 +398,11 @@ def sql_query(v, p, claims):
     }
     by_session = defaultdict(int)
     turns = {}
+    entries = ((r["ref"], v.bytes(r), 0) for r in rows if r["size"] is not None and r["fidelity"] != "binary")
+    excerpts = {ref: text for ref, _, _, text in previews(entries, 512)}
     for r in rows:
         sid = r["sid"]
         by_session[sid] += 1
-        text = None
-        if r["size"] is not None and r["fidelity"] != "binary":
-            text = v.bytes(r)[:512].decode(errors="ignore")
         relations["events"].append(
             {
                 "ref": r["ref"],
@@ -423,7 +418,7 @@ def sql_query(v, p, claims):
                 "fidelity": "excerpt" if (r["size"] or 0) > 512 else r["fidelity"],
                 "scope_ref": r["scope"],
                 "run_ref": r["run"],
-                "text": text,
+                "text": excerpts.get(r["ref"]),
             }
         )
         turn = turns.setdefault(
