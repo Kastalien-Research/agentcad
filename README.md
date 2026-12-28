@@ -42,6 +42,12 @@ either direction works the same way. You can follow their work in the
 For an example with two assignments and a return handoff, see the
 [payment contract walkthrough](examples/payment-handoff/README.md).
 
+To try [project memory and change reviews](docs/reference/project-memory.md)
+on disposable data, run `pnpm demo:memory` after installing dependencies.
+It exercises a fresh reader in another worktree, two failed checks, the fix,
+withdrawal and two-way contact. Project setup leaves capture, sharing,
+review routing and feedback disabled.
+
 ## Run the Hub separately
 
 To start the services without installing the clients, run these commands in

@@ -1,5 +1,5 @@
 // Plugin installs copy a directory without the Hub's node_modules. Package the
-// pinned decision engine once for both hosts and keep the SDK off the hook path.
+// local Decision Wiki engine once for both hosts and keep the SDK off the hook path.
 import { build } from "esbuild";
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,7 +18,7 @@ await build({
   outExtension: { ".js": ".cjs" },
   legalComments: "linked",
 });
-copyFileSync(join(root, "node_modules/decision-wiki/LICENSE"), join(outdir, "decision-wiki.LICENSE"));
+copyFileSync(join(root, "packages/decision-wiki/LICENSE"), join(outdir, "decision-wiki.LICENSE"));
 
 // Codex resolves relative MCP cwd against the plugin and does not interpolate
 // plugin variables in args. Preserve the session cwd, which identifies the

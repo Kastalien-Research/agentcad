@@ -51,6 +51,12 @@ export interface HubDispatcher {
 }
 
 export interface ExecuteToolDeps {
+  /** Host-held, destination-bound broker. Never obtained from SDK inputs. */
+  memory?: {
+    operations: string[];
+    mutations: readonly string[];
+    call: (name: string, args: Record<string, unknown>) => unknown;
+  };
   thoughtTool: ThoughtTool;
   sessionTool: SessionTool;
   /**
@@ -340,8 +346,21 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   };
 
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
+  let mutation = false;
+  function claimMutation() {
+    if (mutation) throw new Error("One mutation per execution with project memory attached.");
+    mutation = true;
+  }
+  const memory = deps.memory;
+  const operations = memory && Object.fromEntries(memory.operations.map(name => [name,
+    async (args: Record<string, unknown> = {}) => {
+      if (memory.mutations.includes(name)) claimMutation();
+      return memory.call(name, args);
+    }]));
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
     hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
+      if (memory && !/^(list|read|get|whoami|workspace|ready|blocked|consult)/.test(method)) claimMutation();
+      if (memory && Object.hasOwn(hubArgs, "operation")) throw new Error("Cannot override a Hub operation.");
       const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
       deps.onHubDispatch?.(method, hubArgs, result);
       return result;
@@ -349,7 +368,9 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   }
 
   return {
+    ...(operations ? { memory: operations } : {}),
     thought: async (input: ThoughtToolInput) => {
+      if (memory) claimMutation();
       const result = unwrapToolResult(await thoughtTool.handle(input));
       const r = result as Record<string, unknown> | null;
       if (r?.sessionId && typeof r.sessionId === 'string') {

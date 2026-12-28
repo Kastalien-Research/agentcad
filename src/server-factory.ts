@@ -3,6 +3,7 @@ import { ErrorCode, ListResourcesRequestSchema, ListResourceTemplatesRequestSche
 import { z as z4 } from "zod/v4";
 import { impactHandoff, impactResource, SKILLS_EXTENSION, skillList, skillResult } from "./resources/impact-handoff.js";
 import { z } from "zod";
+import { MEMORY_SDK_HELP } from "./code-mode/sdk-types.js";
 import type { HubStorage } from "./hub/hub-types.js";
 import type { HubEvent, HubHandler as HubHandlerInstance } from "./hub/hub-handler.js";
 import { createHubToolHandler } from "./hub/hub-tool-handler.js";
@@ -78,6 +79,8 @@ import type { Logger } from './types.js';
 export type { Logger } from './types.js';
 
 export interface CreateMcpServerArgs {
+  /** One externally authorized connection, never a global environment token. */
+  memory?: ExecuteToolDeps["memory"];
   /** MCP connection session ID (if available) */
   sessionId?: string;
   /** Server configuration */
@@ -290,8 +293,15 @@ export async function createCodeModeRuntime(
     : undefined;
 
   const searchCatalog = buildSearchCatalog();
+  if (args.memory) {
+    searchCatalog.operations.memory = Object.fromEntries(args.memory.operations.map(name => [name, {
+      title: name, category: "memory", sdkMethod: "tb.memory." + name,
+      description: "Project history or review operation. " + MEMORY_SDK_HELP,
+    }]));
+  }
   const searchTool = new SearchTool(searchCatalog);
   const executeTool = new ExecuteTool({
+    memory: args.memory,
     thoughtTool,
     sessionTool,
     hubDispatcher,
@@ -363,7 +373,7 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
   };
 
   registerTool(SEARCH_TOOL, searchTool);
-  registerTool(EXECUTE_TOOL, executeTool);
+  registerTool(args.memory ? { ...EXECUTE_TOOL, description: EXECUTE_TOOL.description + MEMORY_SDK_HELP } : EXECUTE_TOOL, executeTool);
 
   logger.info('Code Mode tools registered (search + execute)');
 
@@ -536,15 +546,27 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
     contents: [getInterleavedGuideForUri(`thoughtbox://interleaved/${guide as string}`)],
   }));
 
+  const scopedResources = args.memory?.operations.includes("state")
+    ? ["claims", "entities", "constraints", "unresolved", "changes"].map(kind => ({
+      uri: "ucmem://local/task/" + kind, name: "project-" + kind,
+      description: "Revisable private task " + kind, mimeType: "application/json",
+    })) : [];
+  for (const entry of scopedResources) {
+    server.registerResource(entry.name, entry.uri, entry, async uri => ({
+      contents: [{ uri: uri.toString(), mimeType: entry.mimeType,
+        text: JSON.stringify(await args.memory!.call("state", { kind: uri.pathname.split("/").at(-1) })) }],
+    }));
+  }
+
   // Escape hatches: both list handlers are generated from the same registry
   // the registrations above use, so the three views cannot drift.
   server.server.setRequestHandler(ListResourcesRequestSchema, async () => ({
-    resources: STATIC_RESOURCES.map((def) => ({
+    resources: [...scopedResources, ...STATIC_RESOURCES.map((def) => ({
       uri: def.uri,
       name: def.name,
       description: def.description,
       mimeType: def.mimeType,
-    })),
+    }))],
   }));
 
   server.server.setRequestHandler(

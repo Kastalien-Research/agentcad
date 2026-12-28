@@ -2,11 +2,10 @@
 // Only project data is loaded from the checkout. No project code is imported.
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { CONFIG_RELATIVE_PATH, loadRepoAt } from "decision-wiki/src/core/config.ts";
-import { formatFrontmatter } from "decision-wiki/src/core/frontmatter.ts";
-import { moduleTable, runHook } from "decision-wiki/src/core/hooks.ts";
-import { contentHash, loadContextLedger, writeDecision } from "decision-wiki/src/core/ledger.ts";
-import { generate, modulePagePath, parsePage, renderContext, renderModulePage } from "decision-wiki/src/core/render.ts";
+import { reviewGate } from "../../src/memory/gate.ts";
+import { CONFIG_RELATIVE_PATH, loadRepoAt, formatFrontmatter, moduleTable, runHook,
+  contentHash, loadContextLedger, writeDecision, generate, modulePagePath, parsePage,
+  renderContext, renderModulePage, modulesForPath } from "../../packages/decision-wiki/index.ts";
 
 const contract = name => "decision-wiki:" + name;
 
@@ -58,13 +57,19 @@ export function open(project, source) {
   validatePaths(source, repo);
   const names = Object.keys(repo.config.modules);
   return {
+    mapping(path) {
+      return { revision: contentHash(JSON.stringify(repo.config)), modules: modulesForPath(repo, path) };
+    },
     hook(event, input) {
       const now = new Date();
       if (event === "post-compact") {
         runHook("session-start", { ...input, session_start_kind: "compact" }, now, repo);
         return;
       }
-      const result = runHook(event, input, now, repo);
+      const profile = process.env.UNICOMPLEX_REVIEW_CREDENTIAL;
+      const review = profile && ["pre-tool-use", "post-tool-batch", "pre-model-request"].includes(event)
+        ? reviewGate(project.worktree, input, profile) : undefined;
+      const result = runHook(event, review ? { ...input, agent_id: review.agent } : input, now, repo, review?.pending);
       if (event === "session-start") {
         result.hookSpecificOutput.additionalContext = [
           "Unicomplex uses this project's Decision Wiki. Before your first edit or deletion in each module this session you must receive every governing decision, full rationale and reversal conditions. Review each held result and retry for any remaining context.",
