@@ -1,0 +1,14 @@
+{
+  "cases": "80a2e57532a0998a4db99d7e38d6cf999a48c2a83992adf7fe3f41d5c2d0b7ba",
+  "grader/oracle.py": "1716f72a8c9ba8dfa792e0a96d206f0be676785683ba4cc0d74060c263e0851d",
+  "local_only/provider.py": "65059cda16c39325ce8ffbd6c7aadad21fec13ccc6b4da0a2ca8e872b8def8d2",
+  "lock.json": "db332508ed4f512883d545fd30c26a810f495b58c5f09d65e542a3083b680e04",
+  "methods/analysis.py": "ffbea3d35fb7a2ad06a249ce27cb69b7810c4d6cae056b4e76c607cadca4e10a",
+  "observations.jsonl": "fbe180c60427e6a7b33a510376efe601a0988fbef951773330adbb9b828a9e36",
+  "routing-plan.md": "e906b2cbd13304b89529086dd82b47e3af9279cc44a09dd7b45343aab68fba57",
+  "routing.py": "e57f5fb86ea49b1a6f2816a8035e1f7d14e9f49dfd6fb68978e59e4206bebad4",
+  "routing_score.py": "a9c2b63bd43838583039ffe6314e58140851b64afa273e4c1abb3f7fe6510dea",
+  "schedule": "12d764d3ea5c46eab625a53f4507d435e4a951b1a581f3a9a01f604848380703",
+  "study.py": "ec468f33439132846e541163fe8ea357cdae52f872675c6fdc15ed7867814b33",
+  "trial.py": "1a77f431a26cfbd914410361c221f14dd831e30c3ae4e1704a7aeb6f48acc6a7"
+}
