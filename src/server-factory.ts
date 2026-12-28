@@ -77,7 +77,11 @@ export type ServerConfigInput = z.input<typeof configSchema>;
 import type { Logger } from './types.js';
 export type { Logger } from './types.js';
 
+import { includeMemory, type MemoryPort } from "./code-mode/memory.js";
+
 export interface CreateMcpServerArgs {
+  /** Authenticated per-client port. Never inferred from Hub IDs or shared settings. */
+  memory?: MemoryPort;
   /** MCP connection session ID (if available) */
   sessionId?: string;
   /** Server configuration */
@@ -290,8 +294,10 @@ export async function createCodeModeRuntime(
     : undefined;
 
   const searchCatalog = buildSearchCatalog();
+  if (args.memory) includeMemory(searchCatalog, args.memory);
   const searchTool = new SearchTool(searchCatalog);
   const executeTool = new ExecuteTool({
+    memory: args.memory,
     thoughtTool,
     sessionTool,
     hubDispatcher,
@@ -363,7 +369,9 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
   };
 
   registerTool(SEARCH_TOOL, searchTool);
-  registerTool(EXECUTE_TOOL, executeTool);
+  registerTool(args.memory ? {
+    ...EXECUTE_TOOL, description: EXECUTE_TOOL.description + "\nInspect catalog.operations.memory for this session's authorized tb.memory methods. Use a separate call and stable requestId for each write.",
+  } : EXECUTE_TOOL, executeTool);
 
   logger.info('Code Mode tools registered (search + execute)');
 

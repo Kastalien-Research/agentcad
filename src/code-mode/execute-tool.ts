@@ -50,7 +50,10 @@ export interface HubDispatcher {
   handle(input: { operation: string; [key: string]: unknown }): Promise<HubToolResult>;
 }
 
+import { exposeMemory, type MemoryPort } from "./memory.js";
+
 export interface ExecuteToolDeps {
+  memory?: MemoryPort;
   thoughtTool: ThoughtTool;
   sessionTool: SessionTool;
   /**
@@ -327,6 +330,11 @@ export class SessionVarsStore {
 
 function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: SessionVarsStore): Record<string, unknown> {
   const { thoughtTool, sessionTool, hubDispatcher } = deps;
+  let changed = false;
+  function mutation() {
+    if (changed) throw new Error("Only one mutation per memory-enabled execution.");
+    changed = true;
+  }
 
   const requireHubDispatcher = (): HubDispatcher => {
     if (!hubDispatcher) {
@@ -342,6 +350,7 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
     hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
+      if (deps.memory && !/^(list|read|get|whoami|workspace|readyProblems|blockedProblems|consult)/.test(method)) mutation();
       const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
       deps.onHubDispatch?.(method, hubArgs, result);
       return result;
@@ -349,7 +358,9 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   }
 
   return {
+    ...(deps.memory ? { memory: exposeMemory(deps.memory, mutation) } : {}),
     thought: async (input: ThoughtToolInput) => {
+      if (deps.memory) mutation();
       const result = unwrapToolResult(await thoughtTool.handle(input));
       const r = result as Record<string, unknown> | null;
       if (r?.sessionId && typeof r.sessionId === 'string') {

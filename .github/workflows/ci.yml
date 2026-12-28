@@ -5,6 +5,22 @@ on:
   pull_request:
 
 jobs:
+  standalone-wiki:
+    name: Standalone Decision Wiki on Node 24
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Exercise the packed CLI without the Hub
+        run: |
+          npm pack ./packages/decision-wiki --pack-destination "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          tar -xzf decision-wiki-*.tgz
+          node --test package/test/*.test.ts
+          node package/src/cli.ts --help
+
   check:
     name: Checks
     runs-on: ubuntu-latest
@@ -24,6 +40,9 @@ jobs:
 
       - name: Test installed wiki tools and hooks
         run: pnpm test:wiki
+
+      - name: Exercise disposable project memory clients
+        run: node --import tsx --test scripts/test-memory-*.mjs
 
       - name: Typecheck
         run: pnpm check:types
