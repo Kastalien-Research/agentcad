@@ -12,6 +12,12 @@
  * - vars:    src/code-mode/vars-operations.ts (VARS_OPERATIONS catalog)
  */
 
+/** Optional uc.memory/1 adapter, supplied only to one authorized runtime. */
+export interface MemoryAdapter {
+  methods: Record<string, {description: string; mutation: boolean}>;
+  call(op: string, input: Record<string, unknown>): unknown;
+}
+
 export const TB_SDK_TYPES = `\`\`\`ts
 type HubProfile = "MANAGER" | "ARCHITECT" | "DEBUGGER" | "SECURITY" | "RESEARCHER" | "REVIEWER";
 

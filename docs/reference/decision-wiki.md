@@ -21,8 +21,12 @@ the editing worktree. This lets linked worktrees use a project’s ignored
 wiki without creating duplicate ledgers. A tracked wiki follows its branch.
 Changes between independently tracked copies travel through Git.
 
-Setup bundles the pinned [Decision Wiki engine](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
+Setup bundles the [shared Decision Wiki engine](../../packages/decision-wiki/)
 with the [local wiki tools and hooks](../../plugins/unicomplex-impact) for both clients.
+It starts from [the pinned implementation](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
+and serializes writes across the standalone CLI and bundled plugin. The original
+dependency stays pinned for comparison. The optional [project memory adapter](project-memory.md)
+can trigger full delivery again on a new, addressed, unanswered question.
 The project's own configuration selects its ledger and module pages. A Hub
 enrollment alone never creates or replaces a ledger. Run setup again if the Unicomplex checkout
 moves because the Codex MCP command uses the checkout’s absolute path.

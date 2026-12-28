@@ -25,6 +25,9 @@ jobs:
       - name: Test installed wiki tools and hooks
         run: pnpm test:wiki
 
+      - name: Test disposable memory clients, recovery and wiki exchanges
+        run: pnpm test:memory
+
       - name: Typecheck
         run: pnpm check:types
 
@@ -41,3 +44,12 @@ jobs:
 
       - name: Event type parity
         run: pnpm check:event-types
+
+  standalone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test packages/decision-wiki/test/*.test.ts
