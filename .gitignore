@@ -35,3 +35,6 @@ __pycache__/
 # Claude Code machine-local state
 .claude/settings.local.json
 .claude/state/
+
+# Letta conversation and session data
+/.letta/
