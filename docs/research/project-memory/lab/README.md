@@ -24,7 +24,7 @@ One reducer probe obtains the three pinned TypeScript files from Git. The indepe
 | [snapshot.py](snapshot.py) | Private challenge and term isolation, public challenge, derivative removal, bounded SQL rejection and stale authorization | In-process examples only. Never accept untrusted SQL using this harness. |
 | [hub-contract.mjs](hub-contract.mjs) | Reducer behavior for family and exact-version subscriptions, expiry, acknowledgment, path overlap and late completion | Runs pinned reducer logic offline. The [producer exchange and recovery checks](../evaluation.md#two-agents-on-disjoint-scopes) require real clients and remain future tests. |
 | [editions.py](editions.py) | Orderings of track updates, stale proof, migration, verification, retries and withdrawals | Atomic single-authority model. |
-| [slots.py](slots.py) | Protected and contrary candidates, empty matches, identical ranks and bounded displacement | Synthetic deterministic lists. |
+| [slots.py](slots.py) | Protected and contrary candidates, empty matches, identical ranks and bounded displacement | Earlier one-slot control only. |
 | [replay.py](replay.py) | Fixed request hashes, visible interfaces, all recorded synthetic calls, responses and first dispatch against a separate fixed answer key | No fresh model call. |
 | [mixing.py](mixing.py) | Recompute all ranks from [saved similarities](similarity.json) | Default is offline. A live rerun is separately gated. |
 | [provider.py](provider.py) | Parses two local synthetic streams and failure responses by default | The opt-in mode spends API quota. |
@@ -33,6 +33,12 @@ One reducer probe obtains the three pinned TypeScript files from Git. The indepe
 | [wire.py](wire.py) | Real CLI requests against a loopback-only stub, normal and incomplete stream | Excluded from the offline command. |
 
 Individual JSON files share their script's basename. Outside the separate [model studies](quality/README.md), the client and API summaries are [scored.json](scored.json), [wire.json](wire.json), [wire-faults.json](wire-faults.json) and [provider.json](provider.json). The full alternative checks, including [Atlas](../evidence/atlas/probe.mjs), [Beacon](../evidence/beacon/spec.md), [Cascade](../evidence/cascade/probe.py), [Beacon review](../evidence/beacon-review/review.md) and [gateway review](../evidence/gateway-review/probe.py), are adjacent.
+
+## Checking the module example
+
+The [worked table](../grounding.md#the-kubernetes-example) specifies eight fictional modules. Compute the mean over all eight, including the four with zero topic hits. With the published inputs, compare score order at `b = 0`, `0.5` and `0.75`. Repeating a citation, opening a file twice or adding a hidden document must leave the visible result unchanged. The two 300-line modules must tie on the Kubernetes score and differ in topic share.
+
+The offline bundle predates the [new behavior tests](../evaluation.md#a-successor-with-no-handoff). The old controls still exercise recovery and selection mechanics. Passing them cannot certify project-wide intake, action declarations, the proposed module ranking or immediate belief revision.
 
 ## Checking the two-agent example
 

@@ -34,7 +34,7 @@ The extra [gateway note](gateway/note.md) was a separate Claude Code exploration
 | Hidden text affected public search | In Atlas, adding private records changed the order of two permitted labels from azure first to cobalt first. A permitted-only index kept the original order. Beacon independently reproduced a rank change. | Partition the corpus before search, counts, graph work and ranking. [Read surface test](../lab/snapshot.json) |
 | Hidden challenges affected public state | [Exact Beacon schema](beacon-review/schema-probe.json) let a private contradiction mark two public claims contested while their visible inputs stayed unchanged. Deleting the middle claim left its copy eligible. | Derive inside the permitted cut and require valid intermediate nodes. A common public withdrawal needs independent authority. |
 | Disproof could expire first | [Cascade review](cascade-review/review.md) showed a refuted claim could become routable when its replacement expired. | Durable invalidation independent of counterexample retention. Revalidate a new claim. [Continuity replay](../lab/continuity.json) |
-| Global weighting buried a useful state-only candidate | The Atlas reviewer reproduced rank 12 of 12, below the eight displayed. | Test one explicit opportunity for a new lead. [192 deterministic shortlist cases](../lab/slots.json) include up to 100 raw distractors and preserve raw and contrary positions. A stale lead can still be wrong. |
+| Global weighting buried a useful state-only candidate | The Atlas reviewer reproduced rank 12 of 12, below the eight displayed. | Use one explicit opportunity for a new lead as a control. [192 deterministic shortlist cases](../lab/slots.json) include up to 100 raw distractors and preserve raw and contrary positions. A stale lead can still be wrong. |
 | Exact version keys missed changes | [Two](beacon-review/pin-probe.json) [reducer probes](../lab/hub-contract.json) showed versions alone missed a change across disjoint paths. Matching the family yielded an impact, and acknowledgment still allowed output citing v1. | Subscribe by family. Pin and verify exact versions separately. See the [contract model](../lab/editions.json). |
 
 ## Model quality versus retrieval quality
@@ -122,6 +122,12 @@ The initial API probe used four short inference requests and two embedding reque
 | [Voyage 4 Lite](https://docs.voyageai.com/docs/pricing) | 754 query, 265 document | $0.02 | $0.00002038 |
 
 The initial probe subtotal at these rates is **$0.00166498**. This is not a billing statement. The reproduction command makes no API requests.
+
+## What the new design still needs to show
+
+The design now targets queryable history for every project agent, a resource declaration on actions and rapid revision of working beliefs. The studies above predate those clarifications. The deterministic lookup in the [replication](../lab/quality/replication-results.md#interpretation) found the target example in 480 of 480 pairs. This leaves a key measurement open. How often, and how usefully, does an unverified explanation change an agent’s next choice when the project has no authoritative lookup?
+
+The [Kubernetes example](../grounding.md#the-kubernetes-example) is arithmetic on invented module sizes and resource counts. It shows that size normalization can change ordering and that equal term scores can conceal different topic shares. It establishes neither the right parameters nor better project outcomes. Assess these against independent evidence of affected work.
 
 ## Limits of the recommendation
 

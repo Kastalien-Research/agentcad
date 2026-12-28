@@ -118,9 +118,9 @@ The range contains 31 bytes. The sender checks that sharing the reference and pu
 
 ## 2. Transport, binding and error model
 
-Start with a local authenticated sidecar on an owner-only socket or a stdio adapter. For shared use require [project authority](storage.md#1-custody-and-trust), authenticated transport, device revocation and per-operation grants. Bind the client out of band to principal, project, session, child, run, task, allowed purposes, destination, source roles and expiry. Separate human administration, host capture, read-only clients, claim reporters, importers, publishers, deletion workers and evaluators. A launcher binds a host. An agent-supplied JSON field cannot elevate it.
+Start with a local authenticated sidecar on an owner-only socket or a stdio adapter. For shared use require [project authority](storage.md#1-custody-and-trust), authenticated transport, device revocation and per-operation grants. Bind the client out of band to principal, project, session, child, run and task where present, allowed purposes, destination, source roles and expiry. Separate human administration, host capture, read-only clients, claim reporters, importers, publishers, deletion workers and evaluators. A launcher binds a host. An agent-supplied JSON field cannot elevate it.
 
-- Negotiate `uc.memory/1` before calls. Return explicit capabilities including body classes, query dialect, maximum page sizes, host observation coverage and support for state delivery. Major version mismatch withholds the affected surface. Ignore additive optional fields only when they cannot alter policy, identity, fidelity, order or interpretation. Reject unknown mandatory features.
+- Negotiate `uc.memory/1` before calls. Return explicit capabilities including body classes, supported action and grounding boundaries, query dialect, maximum page sizes, host observation coverage and support for state delivery. Major version mismatch withholds the affected surface. Ignore additive optional fields only when they cannot alter policy, identity, fidelity, order or interpretation. Reject unknown mandatory features.
 - Each call has `schema, requestId, op, params` and optional `view`. Use random opaque IDs. The authority supplies context. Reject duplicate keys, unknown privileged fields, path-like IDs, oversized messages, non-finite numbers and lossy integers. Encode long counters as decimal strings. Use UTC instants for display. Internal lease and expiry checks use authority clocks.
 - Mutation retries reuse a bound idempotency key for the exact logical input, with a deterministic response receipt. A changed payload conflicts. Receipt replay still checks current privileges. One mutating memory operation per Code Mode invocation. No combined write to memory and the Hub, no auto-acknowledgment and no cross-service atomicity assumption.
 - Each successful read returns `requestId, schema, view, asOf, items, coverage, next?, truncated, warnings`. A view binds reader, destination, vault incarnation, policy and retention epochs, cut, filters, projection versions, sort, earliest relevant expiry and execution pins. Return only opaque tokens. No raw head counters or device paths. A fresh request has no implied snapshot until the broker supplies one.
@@ -146,7 +146,7 @@ Use one service contract across native tools and a proposed `tb.memory` adapter.
 | `capabilities` | Requested major, optional feature list | Negotiated limits, roles, host coverage and disabled paths. No secret configuration. |
 | `describe` | Logical table or event family, optional version | Authorized columns, meaning, units, example safe queries, completeness limitations. |
 | `sessions` | Approved audience, optional actor, scope, task, run, after / before, cursor | Bounded summaries with source, declared start / close, coverage, approved labels and session refs. Include authorized unassigned sessions. |
-| `turns` | Session ref and optional turn bounds | Ordered turn refs, member event refs by available order, step metadata and incomplete-call markers. Never splice different hosts into one turn. |
+| `turns` | Session ref and optional turn bounds | Ordered turn refs, member event refs by available order, step metadata and incomplete-call markers and an option to include the approved verbatim turn window within page limits. Never splice different hosts into one turn. |
 | `search` | Literal terms, optional kinds, scope, contract pins, date, session or selection, sort, limit | Snippets tied to exact spans, fidelity, provenance and rank within the authorized view. A result can cite a report without asserting it true. |
 | `read` | Event ref, optional `lo,hi`, encoding, maximum bytes | Verified bytes with returned range, total admitted length, digest when permitted, fidelity, timing, role, scope and authorized links. Metadata-only reports cannot be opened as if complete. |
 | `neighbors` | Event ref, relation set, direction and bounds | Authorized nearby source positions or causal neighbors, labeled as such. Bound traversal and report truncation. |
@@ -155,10 +155,14 @@ Use one service contract across native tools and a proposed `tb.memory` adapter.
 | `state` | Task binding and one of `claims, entities, constraints, unresolved, changes` | Cited bounded view with epoch, scope, conflict markers and cut. No local wiki contents. |
 | `suggest` | Task binding, raw query and catalog version | Separate evidence and tool cards with source refs and rank provenance. Off returns canonical raw ranking. |
 | `report` | Typed observation or claim kind, statement, citations, scope, falsifier and client key | New reported event or rejection. Identity assigned by broker. Self-reports never become trusted measurements by assertion. |
+| `ground` | Bound logical action, `grounding`, optional superseded declaration, client key | Agent-authored declaration or correction with a receipt. A tool proposal can carry this field directly. Later corrections are separate events. |
+| `sources` | Module or resource reference, optional relation, edition, window and cursor | Direct links with declaration, version, result and authorized provenance. Exact reverse lookup works without topic ranking. |
 | `challenge` | Prior claim ref, reason kind, citations, client key | New challenge event. The validator decides impact using eligible paths. No destructive edit or promotion. |
 | `coverage` | Named population, interval, kinds and purpose | Closed, partial, open, stale or unknown by eligible stream, with safe reasons. Omit private source descriptions. |
 
 **Trusted-only surfaces.** `enroll / detach / grant / revoke`, `capture / sealStream / reconcile`, `importPage`, `publish / withdraw / acknowledgePublication`, `checkReceipt`, `rebuild / purge / restore`, and `recordExposure` use independent service permissions. Fully specified outcomes are in the [storage lifecycle](storage.md). Publication is an owner or explicit standing-rule action. An agent may draft a candidate. An exposure receipt can only come from a named witness. The separate [run registry](contracts.md) owns edition and acceptance operations.
+
+**Grounding without another model turn.** Let a cooperating host attach the [source field](grounding.md#what-the-agent-records) in the same submission as the proposed action. Record the declaration using the logical action ID before dispatch when the host supports it. The dispatch, outcome and resulting files have their own witnesses. Keep external tool input schemas intact. A separate `ground` call is available where inline metadata is unsupported. If neither path exists, label the integration incomplete. This does not excuse dropping an observed action. Never count a suggested reference as an agent declaration or a declaration as execution.
 
 ### Code Mode sketch
 
@@ -191,16 +195,23 @@ For loss of session state, use a permitted durable citation or repeat the lookup
 
 Offer the simplest tests of the SQL-memory hypothesis first. Allow schema discovery, literal search, bounded joins and exact ranges. The tables below form a **logical query contract**. No arbitrary SQL reaches the broker database. The [layout](lab/contract.sql) uses different physical keys.
 
+Match the four cross-session operations in [Hatchery’s description](https://hatchery.build/blog/the-bitter-lesson-for-agent-memory) with `sessions`, `search`, `turns` plus exact `read`, and `query`. An authorized project reader can follow the trail across agents without knowing who investigated the problem. Preserve session and turn boundaries, other actors’ citations and the covered interval. Include failed and abandoned work. A turn window with missing content must say so. Never recreate omitted text from a summary.
+
 | Logical relation | Initial columns, subject to policy |
 |---|---|
 | `sessions` | `session_ref, actor_ref, host, run_ref, started, closed, coverage` |
 | `turns` | `session_ref, turn_ref, first_ordinal, last_ordinal, status` |
-| `events` | `ref, session_ref, turn_ref, step_ref, call_ref, ordinal, observed_at, kind, provenance, fidelity, scope_ref, run_ref, text` |
+| `events` | `ref, session_ref, turn_ref, step_ref, action_ref, call_ref, ordinal, observed_at, kind, provenance, fidelity, scope_ref, run_ref, text` |
 | `links` | `source, relation, target` |
 | `claims` | `ref, subject, predicate, object, status, scope_ref, expires` |
 | `coverage` | `session_ref, kind, interval_ref, state, reason` |
+| `actions` | `action_ref, proposal_ref, declaration_ref, grounding_status, result, outcome_ref` |
+| `action_sources` | `row_ref, action_ref, declaration_ref, module_ref, resource_ref, revision_ref, locator, property, relation, result` |
+| `module_links` | `row_ref, module_ref, resource_ref, revision_ref, relation, basis_ref, mapping_ref` |
 
 Ordinals are dense **within the exposed source view**. They order eligible items in a session. They cannot be subtracted to count concealed events. `text` is a bounded approved excerpt with a separate explicit fidelity. Include only authorized, non-sensitive metadata. Aggregates count displayed records in the selected cut. An incomplete window cannot prove absence. A worker cannot ask about the database’s hidden structure.
+
+The action tables are proposed, rebuildable views over event records. A logical action can have several attempts and results. `result` gives the state at the cut, including `unknown` or `conflicting` if necessary. Follow `action_ref` into `events` for the complete permitted sequence. `grounding_status` distinguishes explicit citations, no source, uncertainty and missing declarations. `module_ref` includes mapping identity. See [both query directions](grounding.md#query-in-either-direction). An unresolved locator never grants access. A withheld link must not leak through a status, ID, counter or aggregate.
 
 ```sql
 SELECT e.session_ref, e.turn_ref, e.ref, e.fidelity
