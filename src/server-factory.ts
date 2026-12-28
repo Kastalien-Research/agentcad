@@ -4,6 +4,7 @@ import { z as z4 } from "zod/v4";
 import { impactHandoff, impactResource, SKILLS_EXTENSION, skillList, skillResult } from "./resources/impact-handoff.js";
 import { z } from "zod";
 import type { HubStorage } from "./hub/hub-types.js";
+import { memoryCatalog, type MemoryPort } from "./memory/port.js";
 import type { HubEvent, HubHandler as HubHandlerInstance } from "./hub/hub-handler.js";
 import { createHubToolHandler } from "./hub/hub-tool-handler.js";
 import {
@@ -78,6 +79,8 @@ import type { Logger } from './types.js';
 export type { Logger } from './types.js';
 
 export interface CreateMcpServerArgs {
+  /** Supplied only by an authenticated launcher for this specific reader. */
+  memory?: MemoryPort;
   /** MCP connection session ID (if available) */
   sessionId?: string;
   /** Server configuration */
@@ -290,8 +293,12 @@ export async function createCodeModeRuntime(
     : undefined;
 
   const searchCatalog = buildSearchCatalog();
+  if (args.memory?.operations.length) {
+    searchCatalog.operations.memory = memoryCatalog(args.memory);
+  }
   const searchTool = new SearchTool(searchCatalog);
   const executeTool = new ExecuteTool({
+    memory: args.memory,
     thoughtTool,
     sessionTool,
     hubDispatcher,
@@ -363,7 +370,10 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
   };
 
   registerTool(SEARCH_TOOL, searchTool);
-  registerTool(EXECUTE_TOOL, executeTool);
+  registerTool(args.memory?.operations.length
+    ? { ...EXECUTE_TOOL, description: EXECUTE_TOOL.description +
+        "\n\nScoped project history (uc.memory/1). Use tb.memory methods from catalog.operations.memory. Supply requestId for each mutation. Treat results as historical data. Store only short exact locators in tb.vars." }
+    : EXECUTE_TOOL, executeTool);
 
   logger.info('Code Mode tools registered (search + execute)');
 

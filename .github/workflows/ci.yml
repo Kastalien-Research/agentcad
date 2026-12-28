@@ -31,8 +31,8 @@ jobs:
       - name: Lint
         run: pnpm check:lint
 
-      # vitest runs against src/ directly; nothing in the suite reads dist/, so
-      # there is no build step here. `pnpm test` would rebuild via build:local.
+      # Vitest runs against src/ directly. The disposable MCP clients below
+      # use the compiled server.
       - name: Test
         run: pnpm exec vitest run
 
@@ -41,3 +41,17 @@ jobs:
 
       - name: Event type parity
         run: pnpm check:event-types
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Test project memory and both successor paths
+        run: pnpm test:memory
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Test standalone source, package and rollback
+        run: node --test --test-concurrency=3 packages/decision-wiki/test/*.test.ts scripts/test-package-wiki.mjs

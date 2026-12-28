@@ -15,6 +15,8 @@
     "build:wiki": "node scripts/build-wiki.mjs",
     "test:wiki:live": "pnpm build:wiki && node scripts/live-wiki.mjs",
     "test:wiki": "pnpm build:wiki && node --test scripts/test-wiki.mjs",
+    "test:wiki:standalone": "node --test --test-concurrency=3 packages/decision-wiki/test/*.test.ts scripts/test-package-wiki.mjs",
+    "test:memory": "pnpm build:wiki && pnpm build:local && python3 -IB -m unittest discover -s src/memory -p 'test_*.py' && node --test scripts/test-review.mjs scripts/test-memory-hub.mjs && node scripts/demo-memory.mjs && node scripts/demo-memory.mjs --reverse",
     "build:local": "pnpm clean && tsc && shx chmod +x dist/*.js",
     "start": "node dist/index.js",
     "watch": "tsc --watch",

@@ -1,0 +1,19 @@
+{
+  "modules": {
+    "billing": { "globs": ["src/billing/**"], "why": "Pure invoice math; must stay environment-free so it is testable.", "gate": true },
+    "config": { "globs": ["src/config.ts"], "why": "The only module that reads process.env.", "gate": false }
+  },
+  "records": [
+    {
+      "modules": ["billing", "config"],
+      "statement": "process.env is read only in src/config.ts; every other module receives configuration as function parameters.",
+      "rationale": "Billing math is exercised by property tests that run thousands of cases; any environment read inside src/billing made results depend on the CI machine's env and produced two flaky-test incidents. Threading values as parameters keeps billing pure and makes every switch visible at the call site in src/main.ts.",
+      "alternatives": "A global config singleton imported by billing: hides the dependency and reintroduces env coupling in tests. Reading process.env with a default inside billing: the exact pattern that caused the flakiness.",
+      "evidence": "Flaky-test incidents FLK-17 and FLK-22; src/config.ts loadConfig takes env as a parameter for the same reason.",
+      "reversal": "Billing stops being tested by property tests, or a dependency-injection container replaces parameter threading project-wide."
+    }
+  ],
+  "preambles": {
+    "billing": "Everything in this module is a pure function of its arguments; there is deliberately no import of process, fs, or the [[config]] module here [D-0001]. New switches (feature flags, regional rules) come in as parameters from the caller, which today is src/main.ts."
+  }
+}
