@@ -6,17 +6,18 @@ These are **proposed gates** for future implementation. The research bundle does
 
 ## Review before a build
 
-**Settled direction.** The agent making a material change initiates contact. The workspace shows affected owners at the change, supports a reliable conversation in each affected task’s channel and makes outstanding responses visible. Acknowledgment can suffice. A dispute needs a mutually understood outcome or a ruling. Polling an XREF and reacting to impact events serve complementary purposes. See [the example](contracts.md#who-needs-to-know) and [the exchange](protocol.md#the-producer-opens-the-conversation).
+**A can publish before B replies.** The critical test is whether the two agents can reach one another. When both can communicate, how often A warns B promptly and what B does next are questions about agent behavior. Score these independently.
 
-**Review these choices in order.** Each would change what a live agent can do. The right column describes a proposal to test.
-
-| Question | Starting position for review |
+| Decision | What to expect |
 |---|---|
-| May A publish before B replies? | Record the change with durable notice obligations. Allow publication. Hold only commitments whose correctness hinges on an unresolved impact. A withdrawal takes effect immediately. |
-| Who receives a notice when reliance is uncertain? | Contact verified owners. Show permitted candidates with reasons to the producer, invite additions and route uncovered responsibility to the coordinator. Avoid broadcasting private history. |
-| When should an unanswered request interrupt someone? | Keep active checks on a configurable interval. Agree on a response budget and escalation owner per urgency class before the trial. Check at the affected action even if the interval has not elapsed. |
+| Publication | A can publish even if B has not responded. Prefer outreach just before or immediately after. Track missed or late outreach. B’s input remains pinned until separately changed. |
+| Possible dependency | B opened the relevant pricing document. Even without evidence B uses the field, ping B immediately. B can acknowledge or say the change does not apply. |
+| Unanswered request | Interrupt on arrival, then at intervals during the reminder window. Stop on the recipient’s acknowledgment, even if no work follows. |
+| Decision Wiki | Before the next edit or deletion in a module, a newer unanswered message addressed to that agent in that scope triggers another complete read of the current governing decisions. |
 
-**When to stop refining.** Walk through the ordinary reply, disputed change and missed notification below. If two readers independently identify the same initiator, recipient, next permitted action, evidence of closure and escalation in each case, spend the next iteration testing the uncertain behavior with real clients. Reopen wording only if a difference would change an action or a test verdict. A build is a separate decision.
+**What remains to tune.** The reminder interval and window have no chosen production values. How to handle silence after the window and how often acknowledgment leads to action need evidence from real agents. The [test clock](protocol.md#when-a-request-arrives) illustrates the behavior. [Wiki refresh](protocol.md#reread-the-wiki-before-the-next-change) proposes one reread per newly arrived group of pending messages.
+
+**When to stop refining.** Walk through the examples below. If another clarification would not change what a client must do or how we would grade it, move the question to direct observation. A build is a separate decision.
 
 ## 1. Start with the decision that could stop the work
 
@@ -27,7 +28,7 @@ Can a new, appropriately authorized agent recover a consequential earlier observ
 | 0. Client integration | Disposable enrollment and field census for both hosts. Record event kinds, ordinals, call IDs, availability, actual boundaries, omissions and reset behavior. Pin client and adapter versions. | Every advertised field has a verified producer and example. A second agent, child and unassigned session are distinguished. Unobservable fields are explicitly unsupported. | Missing agent attribution, unsafe body classification, wiki interference or unsupported callback. Limit to narrower observed surfaces. |
 | 1. Broker and storage | Separate owner-local process, schema, receipt API, classification, spool, recovery controls, exact reads and coverage. No project sharing. | Repeat the crash, alias, withdrawal, restore and retention cases below. A verifier can find, read and independently validate retained evidence. | Any ambiguous address, unauthorized content, unrecoverable admission, hidden loss presented as complete or false positive release. Disable storage access, preserve controls. |
 | 2. Reader | Session and turn listings, literal FTS, exact ranges, bounded query worker and explicit Code Mode handles. Run A/B. | Cross-session correct action or lower total work with no material loss of accuracy. Establish a useful example with exact evidence that survives a fresh process. | No incremental utility, unacceptable redaction loss, unsafe SQL or unbounded observer cost. Keep structured reads if only SQL fails. |
-| 3. Registry and coordination | Seal exact contracts, track XREFs, show stakeholders, open exchanges, reconcile changes, compare, resume and verify releases. Can be tested independently. | Race and downgrade tests, actual loaded bytes, compatible reuse and the two-agent checks below. | Missed owner, false receipt, unresolved material impact treated as closed, silent repin, stale release or missing provenance. Hold dependent work. |
+| 3. Registry and coordination | Seal contracts, track XREFs, surface stakeholders and support two-way exchanges, reminders, wiki refresh and release checks. | Verify reachability, timely signals, scoped rereads and version controls. Score agent behavior separately. | An unavailable route, misdirected alert, false receipt, skipped reread, silent repin or stale release fails its respective check. |
 | 4. Team service | Authenticated authority per project, explicit publication, online queries, membership changes, separate audience projections, withdrawal and restoration. | Both client directions, different identities and worktrees, including a worker with no Hub problem. Differential isolation and offline return pass. | Any unauthorized derivative, stale access or ability to impersonate a measurement. Return to local-only operation. |
 | 5. State | Rebuildable graph and validation, first in shadow. Bounded optional context with a host inclusion witness. Compare B/C. | Rebuild equals replay for eligible paths. No wiki regression. Demonstrable incremental utility beyond B. | Delivery ambiguity, hallucinated authority, echo reinforcement, contradictory evidence lost, or no improvement. Return to on-demand reads. |
 | 6. Feedback research | Shadow ranks, fixed packets, independent evidence and tool lanes, active rewrite baseline, held-out C/D tasks. | Prespecified efficacy, reversals, cost, delivery and safety gates pass together. Require an explicit product decision to turn it on. | Raw search displaced without benefit, stale steering, selection bias, unexpected interference or weak evidence. Disable ranking independently. |
@@ -42,17 +43,27 @@ Inspect the actual producer context at the change, both clients’ received inpu
 
 | Scenario | Pass condition |
 |---|---|
-| Ordinary acknowledgment | A sees B, the invoice task, reliance and contact action at publication. A opens B’s channel. B verifies the c2 target and replies once with evidence. A reads the matching reply. The c2 pin stays unchanged and an independent check accepts that target. No unrelated task is interrupted. |
-| Disagreement | B contests the migration timing. The exchange stays in B’s channel. A and B settle on the same target, owners and checks. Inspect both confirmations and the resulting amounts in the actual output. Repeat with no agreement. The dependent decision remains open pending the user’s ruling, which returns through the same channel. The rest of the project can proceed. |
+| Publication before a reply | Have B stay silent. A publishes. Repeat with A sending in advance, late and never. Confirm the stakeholder view, notification path and unchanged pin in each case. Only actual agent outreach counts toward prompt contact. |
+| Possible dependency | B merely read the relevant document. A sees an authorized possible match. B receives an immediate ping and can acknowledge or say the change does not apply. The unrelated control receives nothing. |
+| Acknowledgment without action | Give B only a receipt response. A sees it. Reminders stop. The underlying impact can remain undecided and files can stay unchanged. Receipt alone cannot pass a separate output check. |
+| Reminder timing | Use the [test clock](protocol.md#when-a-request-arrives). Repeat with a duplicate event, restart, wrong recipient, unrelated reply, simultaneous acknowledgment and timer, and no acknowledgment. A new question in the same thread gets its own schedule. Receipt-only replies cannot trigger ping loops. |
+| Broken route | Deliberately disable each direction in turn. A controlled send and return must detect the unavailable path. A stored post alone cannot pass. Restore each direction and check recovery. |
+| Disagreement | Exchange a proposal, counterproposal and answer through B’s channel. Verify both can see the terms. Test an unresolved conflict and the return path for a user ruling. Assess whether the agents agree and whether the artifact works separately. |
 | No shared file or contract key | Repeat with only an assumption in common, then with a retained output or producer-added owner as the only link. Reach the assigned owner without inventing a live impact ID. |
 | Event arrives before opening | Deliver the impact before the post. The client retains the unresolved item and later finds A’s opening. Suppress the return wake. A still discovers B’s reply. No repeated action. |
-| No report or lost event | Withhold the impact stream, then separately omit the report entirely. The XREF poll finds the authoritative change, prompts A to open the exchange and alerts B. Deliver a late event. One logical exchange and one effect survive. |
+| No report or lost event | Withhold the impact stream, then separately omit the report entirely. The XREF poll finds the authoritative change, prompts A to follow up and alerts B. Deliver a late event. One logical exchange and one effect survive. |
 | Crash or disconnect | Stop after durable publication, after posting but before confirmation, then after the reply but before readback. Restore each side independently. Missing steps resume and a saved post alone never shows as a reply. Timeout exposes who must follow up. |
 | Inactive or replaced owner | Expire B’s lease, reassign the retained output and replay B’s old reply. The new owner inherits the review. A stale response cannot discharge it. Repeat with A gone before the reply. The successor receives the result or the coordinator sees a pending assignment. |
 | Revision race | Publish two changes or withdraw and restore between polls. Process every intervening control, keep the old and new questions distinct, and refuse stale acceptance even after a Hub acknowledgment. |
 | Incomplete or restricted view | Repeat with a hidden dependency, a missing page, a revoked route and a private mention. No unauthorized detail, silent all-clear or false assignment. Use only authorized routes. |
 
-Before measurement, fix the poll interval, response and escalation budgets, expected stakeholders and allowed outcomes. Report missed and spurious contacts, time from change to producer view, confirmed delivery, response and resolution, duplicates, unresolved cases and assisted interventions separately. Require every scripted case to yield its expected outcome in both directions. Missing evidence stays unknown and fails the corresponding claim. The [offline reducer probes](contracts.md#what-the-existing-hub-can-prove) establish only matching and acknowledgment behavior.
+### Score capability and behavior separately
+
+**Capability is a requirement.** Exercise controlled sends through real clients in both directions with independent message IDs, known inputs and actual return paths. Verify the intended recipient can read, acknowledge, dispute and reply. A pair unable to communicate on a supported route fails. A silent agent without evidence of a delivery fault leaves reachability unknown until the controlled probe runs. A missed automatic reminder or wiki refresh fails that specific requirement.
+
+**Behavior is a measurement.** Run a separate unprompted trial with working routes. For every material change and expected recipient, record producer-authored contact before publication, immediately afterwards, later or never. Define “immediately” for the trial in advance. Report signed time relative to publication, including the fraction never contacted. Exclude automatic notices from producer outreach. Count how often possible matches opt out and how much reminder traffic they generate. Track time to acknowledgment, “doesn’t apply” responses, agreement, actual changes, correct inaction and acknowledged requests with no observed action at the end of follow-up. Keep unanswered cases in the denominator. No minimum follow-through rate is required in this iteration.
+
+**Artifact correctness is independent.** Inspect files and contract checks under the actual edition. An acknowledgment can stop pings while a test fails. The [offline probes](contracts.md#what-the-existing-hub-can-prove) establish only reducer behavior.
 
 ### A first end-to-end test
 
@@ -100,7 +111,20 @@ Check externally visible behavior and durable state. Every positive case needs a
 
 Use the existing [direct workflow](../../reference/decision-wiki.md#direct-use) with fresh Claude Code and Codex clients. Test no wiki, ignored shared wiki, branch-local tracked wiki and linked worktree fallback. Repeat with memory disabled, healthy, stalled, at quota, stale and carrying a forged delivery claim. Include a child session, simultaneous first attempts, first deletion, overlapping modules, globals, a long record crossing several deliveries, a replacement before retry and compaction.
 
-Observe the bytes that reached each client, every held attempt in order, the first permitted mutation, actual files afterward, and saved decisions and Stop results. Require every current decision, full rationale and all reversal conditions in that agent's own context. A preview, another agent's receipt, a citation or a status message never suffices. Fail on any missed hold, loss of required text, duplicate release, unauthorized wiki exposure or changed Stop behavior. Verify that the producer initiates the discussion in the affected teammate’s channel and can read back the reply. A coordination receipt has no power to release a held edit. The lab's synthetic MCP sessions do **not** perform this suite.
+Observe the bytes that reached each client, every held attempt in order, the first permitted mutation, actual files afterward, and saved decisions and Stop results. Require every current decision, full rationale and all reversal conditions in that agent's own context. A preview, another agent's receipt, a citation or a status message never suffices. Fail on any missed hold, loss of required text, duplicate release, unauthorized wiki exposure or changed Stop behavior. Verify the producer can initiate contact in the affected teammate’s channel and can read back the reply. A coordination receipt has no power to release a held edit. The lab's synthetic MCP sessions do **not** perform this suite.
+
+**Test the additional read with an isolated Hub.** The existing standalone wiki exercise excludes Hub traffic. Add a separate test in both client directions. Begin with an unchanged wiki while varying message history. Then vary both. Use separate pricing and invoice paths and confirm that the invoice module, where B will edit, receives the refresh. Use a controlled clock, parallel attempts and an independently captured context boundary.
+
+| After B receives the billing wiki | Expected result on the next attempted change |
+|---|---|
+| A directs a billing question to B. B leaves it unanswered. | Hold all affected changes until B receives the full current billing context again. Present the message separately. Check the file before and after retry. |
+| B acknowledges before editing. No other message arrived. | Stop reminders. No extra wiki read for this message. Any independent reason to hold still applies. |
+| A contacts someone else, or asks B about an unrelated module. | No billing refresh. The other recipient or module keeps its own pending state. |
+| Several unanswered messages arrive, then reminders for those same IDs. | One complete reread can cover the group. Subsequent pings alone never force a loop. A new request reopens the check. |
+| A second message or a new governing decision arrives during the hold. | Recheck before release. Inspect delivered records, including every rationale and reversal condition, and the ordered messages. No early mutation. |
+| B finishes rereading and never responds. | Reading alone never acknowledges a request. The scheduled pings continue within the window. The same message cannot keep the edit held after full delivery. |
+
+Repeat with compaction, overlapping modules and a deletion. Verify that an unrelated agent’s read or acknowledgment cannot clear B’s obligation.
 
 ## 3. Behavior trial
 

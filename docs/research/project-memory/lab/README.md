@@ -42,7 +42,7 @@ This additional manual check uses the [reducer](../../../../src/celld/domain/red
 2. Have A report `pricing`, family `currency` and assumption `amountUnits`. Give B the same family only, assumption only, both, family expiring at second 6, or neither. Other leases expire at second 50. Check A’s `list_impacts` results. Expect **1, 1, 1, 0, 0** impacts respectively, with two reasons in the third case. B’s channel is still empty.
 3. Using the known problem ID, post A’s opening, read it as B, post B’s reply citing the first message ID, then read the reply as A. Check the IDs and authors. Both posts emit `message_posted`. In the matched cases verify the impact remains pending until B explicitly acknowledges it. In the other cases there is no impact to acknowledge.
 
-This exercises the two logical actors in process. It bypasses clients, network transport, authentication and durable storage. The [direct-use plan](../evaluation.md#two-agents-on-disjoint-scopes) tests those boundaries separately.
+This exercises the two logical actors in process. It bypasses clients, network transport, authentication and durable storage. The [direct-use plan](../evaluation.md#two-agents-on-disjoint-scopes) tests those boundaries separately. See the separate [reminder and behavior tests](../evaluation.md#score-capability-and-behavior-separately) and [wiki reread cases](../evaluation.md#decision-wiki-is-a-release-veto).
 
 ## Optional local CLI fixture
 
