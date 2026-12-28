@@ -51,6 +51,11 @@ export interface HubDispatcher {
 }
 
 export interface ExecuteToolDeps {
+  /** Explicit trusted-session capability. Never inferred from a Hub actor. */
+  memory?: {
+    operations: Readonly<Record<string, { write:boolean; description:string }>>;
+    call: (op:string, input:unknown) => Promise<unknown>;
+  };
   thoughtTool: ThoughtTool;
   sessionTool: SessionTool;
   /**
@@ -327,6 +332,17 @@ export class SessionVarsStore {
 
 function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: SessionVarsStore): Record<string, unknown> {
   const { thoughtTool, sessionTool, hubDispatcher } = deps;
+  const boundaries = new Set<"hub" | "memory">();
+  const memory = deps.memory;
+  const memoryMethods = memory ? Object.fromEntries(Object.entries(memory.operations).map(([op, entry]) => [
+    op, async (args:unknown = {}) => {
+      if (entry.write) {
+        if (boundaries.size) throw new Error("Only one memory mutation per invocation. Send Hub mutations separately.");
+        boundaries.add("memory");
+      }
+      return memory.call(op, JSON.parse(JSON.stringify(args)));
+    },
+  ])) : undefined;
 
   const requireHubDispatcher = (): HubDispatcher => {
     if (!hubDispatcher) {
@@ -342,6 +358,10 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
     hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
+      if (memory) {
+        if (boundaries.has("memory")) throw new Error("Send Hub operations separately from a memory mutation.");
+        boundaries.add("hub");
+      }
       const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
       deps.onHubDispatch?.(method, hubArgs, result);
       return result;
@@ -399,6 +419,7 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
     },
 
     hub,
+    ...(memoryMethods ? { memory: memoryMethods } : {}),
 
     // --- tb.vars — durable named variables (RLM-lite) --------------------
     // Session-scoped, in-memory, JSON-only. Catalog:

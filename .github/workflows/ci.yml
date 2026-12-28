@@ -25,6 +25,9 @@ jobs:
       - name: Test installed wiki tools and hooks
         run: pnpm test:wiki
 
+      - name: Recover a disposable project from a separate MCP process
+        run: node --import tsx scripts/demo-memory.mjs
+
       - name: Typecheck
         run: pnpm check:types
 
@@ -41,3 +44,10 @@ jobs:
 
       - name: Event type parity
         run: pnpm check:event-types
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Test the standalone Decision Wiki package
+        run: node --test packages/decision-wiki/test/*.test.ts

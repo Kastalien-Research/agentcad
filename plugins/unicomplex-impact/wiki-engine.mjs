@@ -2,13 +2,19 @@
 // Only project data is loaded from the checkout. No project code is imported.
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { CONFIG_RELATIVE_PATH, loadRepoAt } from "decision-wiki/src/core/config.ts";
-import { formatFrontmatter } from "decision-wiki/src/core/frontmatter.ts";
-import { moduleTable, runHook } from "decision-wiki/src/core/hooks.ts";
-import { contentHash, loadContextLedger, writeDecision } from "decision-wiki/src/core/ledger.ts";
-import { generate, modulePagePath, parsePage, renderContext, renderModulePage } from "decision-wiki/src/core/render.ts";
+import {
+  CONFIG_RELATIVE_PATH, loadRepoAt, formatFrontmatter, moduleTable, runHook, contentHash,
+  loadContextLedger, writeDecision, generate, modulePagePath, parsePage, renderContext,
+  renderModulePage, modulesForPath, toRepoRelative, changePaths,
+} from "../../packages/decision-wiki/api.ts";
 
 const contract = name => "decision-wiki:" + name;
+
+export function resolveHookTargets(project, tool) {
+  const source = existsSync(join(project.worktree, CONFIG_RELATIVE_PATH)) ? project.worktree : project.root;
+  if (!existsSync(join(source, CONFIG_RELATIVE_PATH))) return [];
+  return open(project, source).mapping([], tool).matches.map(entry => entry.target);
+}
 
 function checkPath(root, path) {
   const parts = relative(root, path).split(sep);
@@ -64,7 +70,16 @@ export function open(project, source) {
         runHook("session-start", { ...input, session_start_kind: "compact" }, now, repo);
         return;
       }
-      const result = runHook(event, input, now, repo);
+      const binding = process.env.UNICOMPLEX_REVIEW_BINDING;
+      let reviews;
+      if (binding && ["pre-tool-use", "pre-model-request", "post-tool-batch"].includes(event)) {
+        // A receipt is private to this actor and worktree, even with a shared ignored wiki.
+        const { reviewReader } = require("../../src/memory/wiki.ts");
+        const bound = reviewReader(binding, project, input);
+        reviews = bound.read;
+        input = { ...input, agent_id: bound.context };
+      }
+      const result = runHook(event, input, now, repo, reviews);
       if (event === "session-start") {
         result.hookSpecificOutput.additionalContext = [
           "Unicomplex uses this project's Decision Wiki. Before your first edit or deletion in each module this session you must receive every governing decision, full rationale and reversal conditions. Review each held result and retry for any remaining context.",
@@ -77,6 +92,14 @@ export function open(project, source) {
         result.reason = "Use the Unicomplex wiki tool record_decision for the modules below.\n" + result.reason;
       }
       return result;
+    },
+    mapping(paths, tool) {
+      const targets = tool ? changePaths(repo, tool) : paths.map(path => toRepoRelative(repo, path));
+      if (targets.some(target => !target)) throw new Error("Invalid project target");
+      return {
+        revision: contentHash(JSON.stringify([project.worktree, source, repo.config])),
+        matches: targets.map(target => ({ target, modules: modulesForPath(repo, target) })),
+      };
     },
     list() {
       return names.map(module => ({ module, contractRef: contract(module), ...repo.config.modules[module] }));
