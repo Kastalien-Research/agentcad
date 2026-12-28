@@ -9,7 +9,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const plugin = join(root, "plugins/unicomplex-impact");
 const outdir = join(plugin, "dist");
 await build({
-  entryPoints: [join(plugin, "wiki-engine.mjs"), join(plugin, "wiki-server.mjs")],
+  entryPoints: [join(plugin, "wiki-engine.mjs"), join(plugin, "wiki-server.mjs"), join(plugin, "memory-server.mjs")],
   outdir,
   bundle: true,
   platform: "node",
@@ -18,7 +18,7 @@ await build({
   outExtension: { ".js": ".cjs" },
   legalComments: "linked",
 });
-copyFileSync(join(root, "node_modules/decision-wiki/LICENSE"), join(outdir, "decision-wiki.LICENSE"));
+copyFileSync(join(root, "packages/decision-wiki/LICENSE"), join(outdir, "decision-wiki.LICENSE"));
 
 // Codex resolves relative MCP cwd against the plugin and does not interpolate
 // plugin variables in args. Preserve the session cwd, which identifies the

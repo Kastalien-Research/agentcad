@@ -11,6 +11,10 @@ and all recorded reversal conditions in its own context.** The plugin enforces
 this through the client’s edit hooks in projects with a [Decision Wiki](docs/reference/decision-wiki.md).
 Agents can read and update the existing project wiki through Unicomplex.
 
+The [project memory pilot](docs/reference/project-memory.md) adds an optional
+local history service and a separate contract registry. Try the disposable
+no-handoff exercise with `pnpm memory:demo`. Standard setup leaves the pilot off.
+
 ## Quick start
 
 Unicomplex recognizes existing projects at their original paths. You can use

@@ -1,6 +1,8 @@
 // Host entry point. An unenrolled project or a project without a wiki stays
 // silent. A broken configured wiki must hold a proposed edit.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -23,7 +25,32 @@ export function openWiki(cwd) {
 export function hook(event, input) {
   try {
     const cwd = realpathSync(input.cwd || process.cwd());
-    return openWiki(cwd)?.hook(event, { ...input, cwd });
+    const wiki = openWiki(cwd);
+    if (!wiki) return;
+    const profile = process.env.UNICOMPLEX_COORDINATION;
+    if (!profile) return wiki.hook(event, { ...input, cwd });
+    const { worktree, id } = projectLocation(cwd);
+    // Rotating the grant at the same profile path must never transfer a receipt.
+    const context = createHash("sha256").update(JSON.stringify(
+      [id, worktree, profile, input.session_id, input.agent_id ?? ""],
+    )).update(readFileSync(profile)).digest("hex");
+    const pending = modules => {
+      try {
+        const raw = execFileSync(process.execPath, [join(import.meta.dirname, "memory-client.mjs")], {
+          input: JSON.stringify({ cwd: worktree, params: {
+            session: input.session_id, child: input.agent_id || undefined, modules,
+          } }),
+          encoding: "utf8", timeout: 3500, stdio: ["pipe", "pipe", "ignore"],
+        });
+        const items = JSON.parse(raw);
+        if (!Array.isArray(items) || !items.every(r => Number.isSafeInteger(r.position)
+            && r.position > 0 && Array.isArray(r.modules))) throw new Error();
+        return items;
+      } catch {
+        throw new Error("The scoped message check is unavailable. Retry the held change.");
+      }
+    };
+    return wiki.hook(event, { ...input, cwd }, { context, pending });
   } catch (error) {
     if (event !== "pre-tool-use") throw error;
     return { hookSpecificOutput: {
