@@ -3,6 +3,7 @@ import { ErrorCode, ListResourcesRequestSchema, ListResourceTemplatesRequestSche
 import { z as z4 } from "zod/v4";
 import { impactHandoff, impactResource, SKILLS_EXTENSION, skillList, skillResult } from "./resources/impact-handoff.js";
 import { z } from "zod";
+import { memoryCatalog, type MemoryBinding } from "./code-mode/memory.js";
 import type { HubStorage } from "./hub/hub-types.js";
 import type { HubEvent, HubHandler as HubHandlerInstance } from "./hub/hub-handler.js";
 import { createHubToolHandler } from "./hub/hub-tool-handler.js";
@@ -78,6 +79,8 @@ import type { Logger } from './types.js';
 export type { Logger } from './types.js';
 
 export interface CreateMcpServerArgs {
+  /** Bound by the caller for this one runtime only. */
+  memoryBinding?: MemoryBinding;
   /** MCP connection session ID (if available) */
   sessionId?: string;
   /** Server configuration */
@@ -290,8 +293,13 @@ export async function createCodeModeRuntime(
     : undefined;
 
   const searchCatalog = buildSearchCatalog();
+  if (args.memoryBinding) {
+    const memory = memoryCatalog(args.memoryBinding);
+    if (Object.keys(memory).length) searchCatalog.operations.memory = memory;
+  }
   const searchTool = new SearchTool(searchCatalog);
   const executeTool = new ExecuteTool({
+    memoryBinding: searchCatalog.operations.memory ? args.memoryBinding : undefined,
     thoughtTool,
     sessionTool,
     hubDispatcher,
@@ -363,7 +371,10 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
   };
 
   registerTool(SEARCH_TOOL, searchTool);
-  registerTool(EXECUTE_TOOL, executeTool);
+  registerTool(searchCatalog.operations.memory ? {
+    ...EXECUTE_TOOL,
+    description: EXECUTE_TOOL.description + "\nThis session has tb.memory. Discover its authorized methods via catalog.operations.memory. Pass requestId on each separate mutation.",
+  } : EXECUTE_TOOL, executeTool);
 
   logger.info('Code Mode tools registered (search + execute)');
 

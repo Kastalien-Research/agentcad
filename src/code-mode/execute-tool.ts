@@ -11,6 +11,7 @@ import { z } from "zod";
 import type { CodeModeResult } from "./types.js";
 import { TB_SDK_TYPES } from "./sdk-types.js";
 import { HUB_SDK_METHODS } from "./hub-sdk-methods.js";
+import { memorySdk, type MemoryBinding } from "./memory.js";
 import { isBareStatementSubmission } from "./submission-contract.js";
 
 import type { ThoughtTool, ThoughtToolInput } from "../thought/tool.js";
@@ -51,6 +52,7 @@ export interface HubDispatcher {
 }
 
 export interface ExecuteToolDeps {
+  memoryBinding?: MemoryBinding;
   thoughtTool: ThoughtTool;
   sessionTool: SessionTool;
   /**
@@ -340,16 +342,29 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   };
 
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
+  let memoryWrite = false;
+  let otherWrite = false;
+  function reserveMemory() {
+    if (memoryWrite || otherWrite) throw new Error("Run each memory mutation in its own invocation.");
+    memoryWrite = true;
+  }
+  function reserveOther() {
+    if (memoryWrite) throw new Error("Run each memory mutation in its own invocation.");
+    otherWrite = true;
+  }
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
     hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
-      const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
+      if (deps.memoryBinding && !/^(list|get|read|whoami|workspace|ready|blocked|consult)/.test(method)) reserveOther();
+      const result = unwrapHubResult(await requireHubDispatcher().handle({ ...hubArgs, operation }));
       deps.onHubDispatch?.(method, hubArgs, result);
       return result;
     };
   }
 
   return {
+    ...(deps.memoryBinding ? { memory: memorySdk(deps.memoryBinding, reserveMemory) } : {}),
     thought: async (input: ThoughtToolInput) => {
+      if (deps.memoryBinding) reserveOther();
       const result = unwrapToolResult(await thoughtTool.handle(input));
       const r = result as Record<string, unknown> | null;
       if (r?.sessionId && typeof r.sessionId === 'string') {

@@ -25,14 +25,20 @@ jobs:
       - name: Test installed wiki tools and hooks
         run: pnpm test:wiki
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test project memory and coordinated writers
+        run: pnpm test:memory
+
       - name: Typecheck
         run: pnpm check:types
 
       - name: Lint
         run: pnpm check:lint
 
-      # vitest runs against src/ directly; nothing in the suite reads dist/, so
-      # there is no build step here. `pnpm test` would rebuild via build:local.
+      # The stdio memory adapter uses dist/. Vitest runs against src/ directly.
       - name: Test
         run: pnpm exec vitest run
 
@@ -41,3 +47,14 @@ jobs:
 
       - name: Event type parity
         run: pnpm check:event-types
+
+  standalone-wiki:
+    name: Standalone Decision Wiki
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test --test-concurrency=2 packages/decision-wiki/test/*.test.ts
