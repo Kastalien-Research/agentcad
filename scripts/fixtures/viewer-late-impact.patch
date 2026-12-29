@@ -1,0 +1,31 @@
+--- a/frontend/model.test.mjs
++++ b/frontend/model.test.mjs
+@@ -62,3 +62,3 @@
+     const { journal, problemId, send } = handoff();
+-    const { impactIds } = send('record_work_change', 'a', {
++    const { impactIds, change } = send('record_work_change', 'a', {
+       kind: 'contract',
+@@ -68,2 +68,18 @@
+     });
++    expect(impactIds).toEqual([]);
++    // Replay the late row emitted by 9e13e23 with this run's IDs and time.
++    const { changeId, recordedAt: detectedAt } = change;
++    const impactId = `imp:${changeId}:b:${problemId}:1`;
++    journal.push({
++      ...journal.at(-1), sequence: journal.length + 1, eventId: 'ev-' + journal.length,
++      type: 'impact_detected',
++      data: { impact: {
++        impactId, changeId, targetAgentId: 'b', targetProblemId: problemId, targetIntentGeneration: 1,
++        severity: 'advisory', status: 'pending', detectedAt,
++        matchingReasons: [{ kind: 'contractRef', source: 'method', target: 'method' }],
++      } },
++    });
++    const replay = journal.reduce(apply, null);
++    expect(replay.problems[problemId].status).toBe('resolved');
++    expect(replay.impacts[impactId].status).toBe('pending');
+     const model = project(snapshot, journal);
+@@ -73,3 +89,3 @@
+     expect(drawMap(model, 'overview')).toContain('Resolved · Adapter');
+-    const detail = sidebar(model, { journal, stack: [{ kind: 'impact', id: impactIds[0] }] });
++    const detail = sidebar(model, { journal, stack: [{ kind: 'impact', id: impactId }] });
+     expect(detail).toContain('Affected task · Resolved');

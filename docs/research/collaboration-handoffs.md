@@ -55,6 +55,30 @@ past a fragment-only response. Moving the size budget to MCP Code Mode
 restored whole HTTP events. The Docker regression separately compares a
 real HTTP journal response to the same event assembled from MCP fragments.
 
+### Replay after task completion
+
+Running the entire test suite on c25e4b0 combined with 9e13e23 exposed
+another difference. A viewer test used the current reducer to *create*
+a notification after the target had finished. The old worker emitted this
+event until the lease expired. The new one skips resolved and closed tasks.
+Old journals still contain those events and must remain readable.
+
+In a disposable checkout combining both branches, apply the
+[test fixture](../../scripts/fixtures/viewer-late-impact.patch) once.
+It checks for zero new matches, supplies the historical event captured
+from 9e13e23 with the run's identifiers and time, and compares reducer
+replay with the viewer. It keeps all the rendering assertions.
+
+```sh
+git apply --check scripts/fixtures/viewer-late-impact.patch
+git apply scripts/fixtures/viewer-late-impact.patch
+pnpm exec vitest run
+```
+
+The fixture affects only `frontend/model.test.mjs` in that combined
+checkout. Carry the test change forward when integrating the two branches.
+The standalone Hub branch does not include the viewer.
+
 ## Measure recovery and isolation
 
 Run `pnpm test:celld:integration` with Docker and unused test ports. The
