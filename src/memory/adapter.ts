@@ -29,9 +29,10 @@ export function memoryAdapter(broker: Broker) {
 
 const descriptions: Record<string, string> = {
   sessions: "List authorized streams including unassigned work and coverage.",
-  search: "Search literal terms[] by FTS5. Open the returned ref to inspect exact evidence.",
+  search: "Search literal terms[] by FTS5, optionally within a selection. Reopen each result's ref and byte range for exact evidence.",
+  select: "Freeze up to 2,000 matching refs for 60 seconds. Pass the selection handle to search with the same audience.",
   turns: "Read admitted events in a session using optional inclusive ordinal bounds from/to.",
-  read: "Read an exact ref and half-open lo/hi byte range. Choose encoding text or base64.",
+  read: "Read an exact ref and half-open lo/hi byte range. Use base64 for arbitrary bytes or text for whole UTF-8 graphemes.",
   query: "Run a small SELECT using sql and values[] on the authorized window. See describe.",
   ground: "Declare or correct grounding for a proposal reference. A declaration does not prove execution.",
   sources: "Follow the exact module or resource field in either direction.",

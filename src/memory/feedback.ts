@@ -100,7 +100,7 @@ export function suggest(v: Vault, graph: Projection, input: unknown) {
   const conflict = currentClaims.some(c => c.status === "conflict");
   const hint = !conflict && a.mode !== "raw" && choose && choose.terms.length &&
     (a.mode !== "corroborated" || choose.roots >= 2) ? choose : undefined;
-  const hints = hint && a.lane !== "tools" ? v.search(hint.terms, 64, undefined, undefined, b.run, current)
+  const hints = hint && a.lane !== "tools" ? v.search(hint.terms, 64, { run: b.run, scope: current })
     .filter(e => e.kind !== "claim").map(e => e.ref) : [];
   const hintedTools = hint && !a.tool && a.lane !== "evidence" ? tools(allowed, hint.terms).map(t => t.name) : [];
   const checks = a.tool ? [] : allowed.filter(t => t.recheck).map(t => t.name);

@@ -3,9 +3,11 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } fro
 import { join } from "node:path";
 import { createCodeModeRuntime } from "../../server-factory.js";
 import { memoryAdapter } from "../adapter.js";
-import { decode, hash, loadProfile, revoke, uid } from "../core.js";
+import { decode, hash, loadProfile, revoke, transact, uid } from "../core.js";
+import { admit, capture } from "../event.js";
 import { observe } from "../launcher.js";
 import { Broker, wire } from "../service.js";
+import { Vault } from "../vault.js";
 import { fixture, type Fixture } from "./fixture.js";
 
 let f: Fixture;
@@ -99,6 +101,104 @@ describe("an independent history broker", () => {
     const binary = a.capture({ kind: "file", binary: "AP8=" });
     expect(a.one("read", { ref: binary.ref })).toMatchObject({ body: "AP8=", total: 2 });
     expect(() => a.call("read", { ref: binary.ref, encoding: "text" })).toThrow("BYTE_BOUNDARY");
+  });
+
+  it("requires two grapheme boundaries for exact text, including empty spans and page edges", () => {
+    const a = f.bind("one", [...access], { classes });
+    const prefix = "\uFEFF" + "x".repeat(65532);
+    const clusters = ["€", "e\u0301", "👩🏽‍💻", "🇺🇸", "🇮🇹", "⚕️", "\r\n", "🚚"];
+    const text = prefix + clusters.join("");
+    const { ref } = a.capture({ kind: "response", text });
+    const read = (lo: number, hi: number) => a.one("read", { ref, lo, hi, encoding: "text" });
+    let lo = Buffer.byteLength(prefix);
+    expect(read(0, lo).body).toBe(prefix);
+    for (const cluster of clusters) {
+      const hi = lo + Buffer.byteLength(cluster);
+      expect(read(lo, lo)).toMatchObject({ body: "", range: [lo, lo], spanDigest: hash("") });
+      expect(read(lo, hi)).toMatchObject({ body: cluster, range: [lo, hi], spanDigest: hash(cluster) });
+      for (let cut = lo + 1; cut < hi; cut++) {
+        expect(() => read(lo, cut)).toThrow("BYTE_BOUNDARY");
+        expect(() => read(cut, hi)).toThrow("BYTE_BOUNDARY");
+        expect(() => read(cut, cut)).toThrow("BYTE_BOUNDARY");
+      }
+      lo = hi;
+    }
+    expect(read(lo, lo).body).toBe("");
+    const pages = [a.one("read", { ref }), a.one("read", { ref, lo: 65536 })];
+    expect(Buffer.concat(pages.map(p => Buffer.from(String(p.body), "base64")))).toEqual(Buffer.from(text));
+  });
+
+  it("makes clipped search excerpts safe to reopen as text at either edge", () => {
+    const a = f.bind("one", [...access], { classes });
+    const right = "orchard " + "x".repeat(247) + "e\u0301";
+    const left = "x".repeat(99) + "e\u0301" + " ".repeat(46) + "orchard " + "y".repeat(200);
+    for (const text of [right, left]) a.capture({ kind: "response", text });
+    const hits = a.call("search", { terms: ["orchard"] }).items;
+    expect(hits).toHaveLength(2);
+    for (const { ref, range: [lo, hi], text } of hits as any[]) {
+      expect(text).toContain("orchard");
+      expect(hi - lo).toBeLessThanOrEqual(256);
+      expect(a.one("read", { ref, lo, hi, encoding: "text" }).body).toBe(text);
+    }
+  });
+
+  it("filters by the frozen selection before limiting or paging a broad search", () => {
+    const a = f.bind("one", [...access], { classes });
+    // Batch the fixture's admissions in one transaction. The normal broker
+    // opens a fresh process-independent transaction for each read below.
+    const rare = transact(a.profile, f.cwd, s => {
+      const v = new Vault(s, "private");
+      const refs: string[] = [];
+      for (let i = 0; i < 2001; i++) {
+        const native = uid();
+        const text = i < 1998 ? "orchard" : "orchard banana";
+        const event = admit(s, capture.parse({ native, kind: "response", text }));
+        const saved = v.append(event, native, native);
+        if (i >= 1998) refs.push(saved.ref);
+      }
+      return refs.sort();
+    }, f.now);
+    expect(() => a.call("select", { terms: ["orchard"] })).toThrow("LIMIT");
+    const selected = a.call("select", { terms: ["banana"], limit: 1 }) as any;
+    const scoped = { terms: ["orchard"], selection: selected.selection, limit: 2 };
+    const first = a.call("search", scoped) as any;
+    expect(first.items.map((e: any) => e.ref)).toEqual(rare.slice(0, 2));
+    expect(first.truncated && first.next).toBeTruthy();
+    const second = a.call("search", { ...scoped, cursor: first.next }) as any;
+    expect(second.items.map((e: any) => e.ref)).toEqual(rare.slice(2));
+    expect(second.truncated).toBe(false);
+    expect(second.next).toBeUndefined();
+    expect(a.call("search", { ...scoped, kinds: ["file"] }).items).toEqual([]);
+    const empty = a.call("select", { terms: ["pear"] }) as any;
+    expect(a.call("search", { ...scoped, selection: empty.selection }).items).toEqual([]);
+    expect(() => a.call("search", { ...scoped, selection: empty.selection, cursor: first.next })).toThrow("STALE_VIEW");
+    const other = f.bind("one", ["read"]);
+    expect(() => other.call("search", scoped)).toThrow("STALE_VIEW");
+    f.advance(60_000);
+    expect(() => a.call("search", scoped)).toThrow("STALE_VIEW");
+    expect(a.call("search", { terms: ["orchard"], limit: 1 }).items).toHaveLength(1);
+  });
+
+  it("keeps selected pages bound to the reader, audience, retention cut and original expiry", () => {
+    const producer = f.bind("one", [...access, "standing"], { classes, shared: ["response"] });
+    const reader = f.bind("two", ["read", "team"]);
+    const peer = f.bind("three", ["read", "team"]);
+    const event = producer.capture({ kind: "response", text: "orchard banana" });
+    producer.capture({ kind: "response", text: "orchard banana" });
+    const select = () => (reader.call("select", { terms: ["banana"] }, "project") as any).selection;
+    const args = { selection: select(), terms: ["orchard"], limit: 1 };
+    expect(() => peer.call("search", args, "project")).toThrow("STALE_VIEW");
+    expect(() => reader.call("search", args, "private")).toThrow("STALE_VIEW");
+    f.advance(59_999);
+    const first = reader.call("search", args, "project") as any;
+    expect(first.next).toBeTruthy();
+    f.advance(1);
+    expect(() => reader.call("search", { ...args, cursor: first.next }, "project")).toThrow("STALE_VIEW");
+    const fresh = { ...args, selection: select() };
+    expect(reader.call("search", fresh, "project").items).toHaveLength(1);
+    producer.call("withdraw", { ref: event.ref });
+    expect(() => reader.call("search", fresh, "project")).toThrow("STALE_VIEW");
+    expect(reader.call("search", { ...args, selection: select() }, "project").truncated).toBe(false);
   });
 
   it("preserves failed attempts and treats a native retry as one fact, including holes and explicit gaps", () => {

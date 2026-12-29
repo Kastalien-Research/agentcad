@@ -186,11 +186,20 @@ A private parent must be released first.
 | `state`, `packet`, `suggest`, `modules` | Explicit derived views or experimental comparisons where authorized |
 
 Read base64 chunks of at most 65,536 bytes and follow `continueAt`.
-UTF-8 text reads require complete code points. A digest covers the complete
-admitted representation, which may itself be an approved excerpt.
+Text reads require valid UTF-8 and both byte offsets at grapheme boundaries,
+even for an empty range. Splitting a base letter from its combining accent
+or splitting a joined emoji returns `BYTE_BOUNDARY`. Use base64 for arbitrary
+spans. Text snippets report their exact, aligned byte range. A digest covers
+the complete admitted representation, which may itself be an approved excerpt.
 Metadata-only records have no byte body. Do not dereference arbitrary URLs.
-Cursors and selections expire after 60 seconds. Any change to the requested
-archive invalidates its cut. Reissue the original query on `STALE_VIEW`.
+
+Use `select` with literal terms to freeze up to 2,000 matches. Pass its
+`selection` handle to `search` under the same reader and audience. The search
+filters the full selection before paging, even when the new terms match more
+than 2,000 events elsewhere. An oversized initial selection returns `LIMIT`.
+Cursors and selections expire after 60 seconds. Paging does not renew the
+selection. Any change to the requested archive invalidates its cut. Reissue
+the original query on `STALE_VIEW`.
 Missing, expired, withdrawn and inaccessible event handles return `UNAVAILABLE`.
 
 Use bound `?` values in `query`. The [SELECT compiler](../../src/memory/query.ts)

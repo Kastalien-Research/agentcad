@@ -2,6 +2,7 @@ import { existsSync, lstatSync } from "node:fs";
 import { join } from "node:path";
 import { check, execute, hash, keyed, requirePermission, row, rows, uid, type Audience, type Session } from "./core.js";
 import { safeText, type Admitted, type Edge, type Fields } from "./event.js";
+import { excerpt } from "./ranges.js";
 
 export const chunk = 65536;
 export interface EventRow {
@@ -119,24 +120,17 @@ export class Vault {
       const bytes = this.bytes(this.requireEvent(e.ref));
       const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const hit = new RegExp(escaped, "iu").exec(bytes.toString("utf8"));
-      if (hit) {
-        const at = Buffer.byteLength(hit.input.slice(0, hit.index));
-        let lo = Math.max(0, at - 48);
-        while (lo && (bytes[lo] & 192) === 128) lo--;
-        let hi = Math.min(lo + max, bytes.length);
-        while (hi > lo && (bytes[hi] & 192) === 128) hi--;
-        return { text: bytes.toString("utf8", lo, hi), range: [lo, hi] as [number, number] };
-      }
+      return excerpt(bytes, max, hit ? Buffer.byteLength(hit.input.slice(0, hit.index)) : 0);
     }
     const first = row<{ bytes: Uint8Array }>(this.db,
       `SELECT bytes FROM ${this.name}.chunks WHERE ref=? AND part=0`, e.ref);
-    const part = Buffer.from(first?.bytes ?? []);
-    let hi = Math.min(max, part.length);
-    while (hi && (part[hi] & 192) === 128) hi--;
-    return { text: part.toString("utf8", 0, hi), range: [0, hi] as [number, number] };
+    return excerpt(Buffer.from(first?.bytes ?? []), max);
   }
 
-  search(terms: string[], maximum: number, kinds?: string[], stream?: string, run?: string, scope?: string, offset = 0) {
+  search(terms: string[], maximum: number, options: {
+    kinds?: string[]; stream?: string; run?: string; scope?: string; members?: string; offset?: number;
+  } = {}) {
+    const { kinds, stream, run, scope, members, offset = 0 } = options;
     check(terms.length > 0 && terms.length <= 16 && terms.every(t => t.trim() && t.length <= 128));
     const parameters = [terms.map(t => '"' + t.replaceAll('"', '""') + '"').join(" AND ")];
     const filters: string[] = [];
@@ -147,6 +141,12 @@ export class Vault {
     if (stream) { filters.push("e.stream=?"); parameters.push(stream); }
     if (run) { filters.push("json_extract(e.data,'$.run')=?"); parameters.push(run); }
     if (scope) { filters.push("json_extract(e.data,'$.scope')=?"); parameters.push(scope); }
+    // The server-issued lease stores a bounded JSON array of references.
+    // Intersect it before ordering and paging, even when the array is empty.
+    if (members !== undefined) {
+      filters.push("e.ref IN (SELECT value FROM json_each(?))");
+      parameters.push(members);
+    }
     const found = rows<EventRow & { score: number }>(this.db,
       `SELECT e.*,bm25(search) score FROM ${this.name}.search JOIN ${this.name}.events e ON search.ref=e.ref
        WHERE search MATCH ? ${filters.length ? "AND " + filters.join(" AND ") : ""}
