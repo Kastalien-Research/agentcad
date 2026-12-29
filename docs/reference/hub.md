@@ -92,7 +92,9 @@ in `next`. Use the original filters each time. The cursor is exclusive.
 status does not invalidate its position. These are live reads. For durable
 ordering across changes, follow `readWorkspaceEvents` by sequence.
 
-One oversized record can span pages. Append each `fragment.json` at its
+In MCP Code Mode, one oversized record can span pages. The direct HTTP
+`/hub/api` endpoint preserves complete journal events for readers that
+advance by sequence. For Code Mode, append each `fragment.json` at its
 `offset` in JavaScript string units, checking the digest is unchanged.
 Once the length equals `fragment.length`, parse the assembled JSON once.
 If the record changes during assembly, restart the read. If a write returns

@@ -29,6 +29,7 @@ import { createHubApiSurface, shouldWarnOnExposedLocalMode } from "./http/hub-ht
 import { coordinationHealth, createCelldClient } from "./celld/client.js";
 import { createBackendRegistry } from "./celld/backend-registry.js";
 import { createRoutedHubHandler } from "./celld/routed-handler.js";
+import { forCodeMode } from "./celld/result-page.js";
 import { createHubReadModel } from "./celld/read-model.js";
 import { createEventStreamSurface } from "./http/event-stream.js";
 import { createModernMcp } from "./http/modern-mcp.js";
@@ -224,11 +225,12 @@ async function startHttpServer() {
     console.error(`[celld] Workspace routing enabled via ${celldEndpoints.join(", ")}`);
   }
 
+  const codeModeHubHandler = forCodeMode(sharedHubHandler);
   const toolArgs = () => ({
     storage: factory.getStorage(),
     hubStorage,
     hubThoughtStore: localHubThoughtStore,
-    hubHandler: sharedHubHandler,
+    hubHandler: codeModeHubHandler,
     dataDir,
     workspaceId: LOCAL_WORKSPACE_ID,
     onHubEvent: broadcastHubEvent,

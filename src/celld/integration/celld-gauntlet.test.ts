@@ -269,4 +269,38 @@ describe('celld canary gauntlet', () => {
     expect(retry).toMatchObject({ coordination: { replayed: true } });
     expect(await readEvents(fresh, winnerAgentId)).toEqual(before);
   });
+
+  it('gives the HTTP viewer a whole journal event while MCP can reassemble that same large event', async () => {
+    const actor = { agentId: winnerAgentId, workspaceId };
+    const post = async (operation: string, args: object) => {
+      const response = await fetch(hubUrl() + '/hub/api', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ operation, ...actor, ...args }), signal: AbortSignal.timeout(10_000),
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const content = 'q'.repeat(31_000);
+    const sent = await post('post_message', { problemId, content, command: cmd('oversized') });
+    const after = sent.coordination.firstEventSequence - 1;
+    const direct = await post('read_workspace_events', { after, limit: 100 });
+    expect(direct.events).toHaveLength(1);
+    expect(direct.events[0].sequence).toBe(after + 1);
+    expect(direct.events[0].data.message.content).toBe(content);
+    const session = new McpSession(hubUrl());
+    await session.initialize('journal-reader');
+    let next: { fragment?: string } | undefined;
+    let text = '';
+    do {
+      const page = await session.hub('readWorkspaceEvents', { ...actor, after, limit: 100, ...next }) as {
+        fragment: { offset: number; json: string }; next?: { fragment?: string };
+      };
+      expect(page.fragment.offset).toBe(text.length);
+      expect(page.fragment.json.length).toBeGreaterThan(0);
+      text += page.fragment.json;
+      expect(text.length).toBeLessThan(40_000);
+      next = page.next;
+    } while (next?.fragment);
+    expect(JSON.parse(text)).toEqual(direct.events[0]);
+  });
 });

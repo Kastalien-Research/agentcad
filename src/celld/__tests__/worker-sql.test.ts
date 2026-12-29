@@ -5,6 +5,7 @@ import type { BackendRegistry, WorkspaceRoute } from '../backend-registry.js';
 import { createCelldClient } from '../client.js';
 import { apply } from '../domain/reducer.js';
 import { createRoutedHubHandler } from '../routed-handler.js';
+import { forCodeMode } from '../result-page.js';
 import type { CellSqlStorage, CellState } from '../worker/runtime-types.js';
 import { JOURNAL_STATE } from '../worker/journal.js';
 import { WorkspaceCell } from '../worker/workspace-cell.js';
@@ -59,9 +60,10 @@ async function team() {
     // A fresh worker per request ensures no read relies on a warm isolate.
     fetchImpl: (url, init) => new WorkspaceCell(state).fetch(new Request(url, init)),
   });
-  const router = createRoutedHubHandler({
+  const raw = createRoutedHubHandler({
     registry, transport, inner: { async handle() { throw new Error('unexpected fallback'); } },
   });
+  const router = forCodeMode(raw);
   const call = (actor: string, operation: string, args: Record<string, unknown> = {}, id?: string) =>
     router.handle(actor, operation, {
       workspaceId, ...args, ...(id ? { command: { id, teamRunId: 'demo' } } : {}),
@@ -83,7 +85,7 @@ async function team() {
     problemId: 'prob:reader', content: 'unrelated text',
   }, id);
   const snapshot = () => transport.snapshot(workspaceId);
-  return { db, call, poll, publish, msg, snapshot, transport, workspaceId };
+  return { db, call, poll, publish, msg, snapshot, transport, workspaceId, raw };
 }
 
 describe('journal notifications', () => {
@@ -350,7 +352,7 @@ describe('channel history', () => {
   });
 
   it('retains a small receipt and lossless readbacks for writes larger than Code Mode can return', async () => {
-    const { call } = await team();
+    const { call, raw, workspaceId } = await team();
     const problemId = 'prob:reader';
     const content = '📘 "chapter"\n'.repeat(8000);
     const send = () => call('reader', 'post_message', { problemId, content }, 'big');
@@ -359,6 +361,9 @@ describe('channel history', () => {
     expect(receipt.readWorkspaceEvents.after).toBe(receipt.coordination.firstEventSequence - 1);
     expect((await send()).coordination.replayed).toBe(true);
     const args = receipt.readWorkspaceEvents;
+    const complete = await raw.handle('reader', 'read_workspace_events', { workspaceId, ...args });
+    expect(complete).toMatchObject({ count: 1, events: [{ data: { message: { content } } }] });
+    expect(complete).not.toHaveProperty('fragment');
     let page = await call('reader', 'read_workspace_events', args);
     let text = '';
     while (page.fragment) {

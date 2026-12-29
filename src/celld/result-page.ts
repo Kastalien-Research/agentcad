@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { CelldError, rejection, type HubEventV1 } from './contracts.js';
 import type { JsonValue } from './canonical-json.js';
+import type { HubHandler } from '../hub/hub-handler.js';
 
 // Leave room for the result envelope inside Code Mode's 24,000-character
 // limit. Never return a prefix of an array disguised as a complete result.
@@ -14,6 +15,24 @@ const pageKeys = {
 
 export type HubPage = Record<string, unknown>;
 type Row = Record<string, JsonValue> | HubEventV1;
+
+/** Only Code Mode has the tool-result limit. HTTP journal readers advance by
+ * complete event sequence and must never receive an empty fragment page. */
+export function forCodeMode(handler: HubHandler): HubHandler {
+  return {
+    async handle(agentId, operation, args, principal) {
+      const result = await handler.handle(agentId, operation, args, principal);
+      if (!result || typeof result !== 'object' || !('coordination' in result)) return result;
+      const coordination = result.coordination as Record<string, JsonValue> | undefined;
+      if (coordination?.backend !== 'celld' || operation === 'create_workspace') return result;
+      if (coordination.commandId !== undefined) {
+        const { coordination: _metadata, ...body } = result;
+        return mutationReceipt(body, coordination);
+      }
+      return resultPage(operation, args, result);
+    },
+  };
+}
 
 /** A successful large write must not look like an ambiguous transport
  * failure. Preserve its receipt. The committed events are the readback. */

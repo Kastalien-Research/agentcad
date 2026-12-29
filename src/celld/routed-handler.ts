@@ -30,7 +30,6 @@ import { CelldError, rejection } from './errors.js';
 import type { BackendRegistry } from './backend-registry.js';
 import { listActiveCells } from './cell-listing.js';
 import type { CellTransport } from './client.js';
-import { mutationReceipt, resultPage } from './result-page.js';
 
 export interface RoutedHubHandlerOptions {
   inner: HubHandler;
@@ -160,7 +159,7 @@ export function createRoutedHubHandler(options: RoutedHubHandlerOptions): HubHan
     // commit-before-reply retry can make this the façade's first chance to
     // hint; SSE consumers dedupe by the durable eventId (RFC 0001).
     emitCellEvents(workspaceId, command.commandId, result.events);
-    return mutationReceipt(result.result ?? {}, coordinationOf(result, command.commandId));
+    return { ...(result.result ?? {}), coordination: coordinationOf(result, command.commandId) };
   }
 
   async function executeCelldQuery(
@@ -188,21 +187,21 @@ export function createRoutedHubHandler(options: RoutedHubHandlerOptions): HubHan
       const events = headersOnly
         ? page.events.map(({ sequence, eventId, type }) => ({ sequence, eventId, type }))
         : page.events;
-      return resultPage(operation, args, {
+      return {
         events, count: page.count,
         ...(more && last ? { next: { after: last.sequence } } : {}),
         coordination: {
           backend: 'celld',
           revision: last?.aggregateRevision ?? 0,
         },
-      });
+      };
     }
     const result = await transport.query(workspaceId, operation, agentId, payloadOf(args));
     if (result.outcome !== 'accepted') throwRejection(result);
-    return resultPage(operation, args, {
+    return {
       ...(result.result ?? {}),
       coordination: coordinationOf(result),
-    });
+    };
   }
 
   async function createCelldWorkspace(agentId: string, args: Record<string, unknown>): Promise<unknown> {
