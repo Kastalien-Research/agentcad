@@ -201,6 +201,17 @@ class History(Case):
             self.rejects("QUERY_REJECTED", a, "query", sql=q)
         self.assertEqual(3, len(self.call(a, "search", terms=["invoice"])["items"]))
 
+    def test_invalid_bindings_are_not_a_worker_outage(self):
+        a = self.writer()
+        self.call(a, "capture", kind="message", text="invoice")
+        sql = "SELECT count(*) AS n FROM events"
+        for bindings in (None, 1, True, "", {}, {"name": 1}, [True], [[]], [0] * 33):
+            with self.subTest(bindings=bindings):
+                self.rejects("QUERY_REJECTED", a, "query", sql=sql, bindings=bindings)
+        # Shape errors do not depend on whether a saved selection is still available.
+        self.rejects("QUERY_REJECTED", a, "query", sql=sql, bindings=None, selection="expired")
+        self.assertEqual(self.call(a, "query", sql=sql, bindings=[])["items"], [{"n": 1}])
+
     def test_query_timeout_does_not_reject_the_statement_or_retry(self):
         a = self.writer()
         self.call(a, "capture", kind="message", text="invoice")

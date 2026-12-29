@@ -8,7 +8,7 @@ from .authority import Authority, millis
 from .events import APPROVED, LAYOUT, PROVENANCE, Vault
 from .native import admit_callback
 from .feedback import graph, host_packet, module_rank, packet, suggest
-from .query_worker import TABLES
+from .query_worker import TABLES, valid_bindings
 from .registry import COMMANDS, READS, Registry, allowed
 from .registry import LAYOUT as REGISTRY
 from .validation import SCHEMA, Fault, bounded, canonical, digest, fields, ident, integer, opaque, require
@@ -474,11 +474,12 @@ class Broker:
                 rows = [{"table": k, "columns": names.split()} for k, names in TABLES.items()]
                 limit = 50
             elif op == "query":
+                require(isinstance(args.get("sql"), str))
+                require(valid_bindings(args.get("bindings", [])), "QUERY_REJECTED")
                 if "selection" in args:
                     valid = self.saved(v, args["selection"])
                     require("refs" in valid, "STALE_VIEW")
                     args["selection"] = valid["refs"]
-                require(isinstance(args.get("sql"), str))
                 has_claims = "claims" in args["sql"].lower()
                 rows = sql_query(v, args, graph(v) if has_claims and "derive" in v.a.enabled else [])
                 limit = 50

@@ -229,8 +229,10 @@ invalidates that process's cursors. Exact citations survive normal restarts.
 [The SQL worker](../../project_memory/query_worker.py) receives copies of
 public rows over pipes with a clean environment, temporary working directory,
 restricted SQLite authorizer, fixed function list and resource limits. Maximum
-input is 2,000 events or 4 MiB. Results are limited to 50 rows or 16 KiB. Use
-bindings for strings. A rejected aggregate has no partial result. An individual
+input is 2,000 events or 4 MiB. Results are limited to 50 rows or 16 KiB.
+Pass strings as bindings. When supplied, `bindings` must be an array of at
+most 32 integers, strings or nulls. Both the broker and the worker validate it.
+A rejected aggregate has no partial result. An individual
 event preview in SQL can be shortened. Use `read` for exact evidence up to 64 KiB
 per request. The 500 ms parent deadline and 100 ms CPU progress check return
 `BUSY`. The instruction budget returns `LIMIT`. A disallowed statement returns

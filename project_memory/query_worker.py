@@ -32,6 +32,14 @@ def validate(ok):
         raise ValueError()
 
 
+def valid_bindings(values):
+    return (
+        isinstance(values, list)
+        and len(values) <= 32
+        and all(x is None or type(x) in (int, str) for x in values)
+    )
+
+
 def run():
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -40,8 +48,7 @@ def run():
         resource.setrlimit(resource.RLIMIT_AS, (64 << 20, 64 << 20))
     data = json.loads(sys.stdin.buffer.read((4 << 20) + 1))
     sql, bindings, rows = data["sql"], data["bindings"], data["tables"]
-    validate(0 < len(sql.encode()) <= 4096 and len(bindings) <= 32)
-    validate(all(x is None or type(x) in (int, str) for x in bindings))
+    validate(0 < len(sql.encode()) <= 4096 and valid_bindings(bindings))
     # The grammar is intentionally a subset. The SQLite authorizer still
     # inspects every read and function when the statement is compiled.
     validate(re.fullmatch(r"[a-zA-Z0-9_ \t\r\n(),?.<>!=*]+", sql))
