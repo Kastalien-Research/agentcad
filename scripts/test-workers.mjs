@@ -3,8 +3,9 @@ import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import test from "node:test";
 import express from "express";
 import { requireHostToken } from "../src/http/host-access.ts";
@@ -13,7 +14,7 @@ import { enableProject, projectLocation, supervisorActivity } from "../plugins/u
 import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 import { activity, hostCommand } from "./supervisor.mjs";
 import { bind, createBridge, notices, pending } from "./workers/bridge.mjs";
-import { codexArgs } from "./workers/clients.mjs";
+import { checkHooks, codexArgs, codexSession } from "./workers/codex.mjs";
 import { hostKey, protectedHub } from "./workers/host.mjs";
 import { manager, savedWorkers } from "./workers/manager.mjs";
 import { assignment, path } from "./workers/protocol.mjs";
@@ -121,7 +122,12 @@ test("only the supervisor chooses runtime, identity and endpoint", () => {
   for (const field of ["command", "env", "sv", "cwd", "agentId", "workspaceId", "url", "session", "profile"]) {
     assert.throws(() => assignment.parse({ ...spec, [field]: "invalid" }));
   }
-  assert.throws(() => verifyIdentity({ user: "host", root: "/", profile: "default" }), /Unverified/);
+  const host = userInfo().username;
+  const guest = { user: "sandvault-" + host, root: "/Users/Shared/sv-" + host, profile: "default", sandboxed: true };
+  assert.equal(verifyIdentity(guest), guest);
+  for (const changed of [{ user: host }, { root: "/" }, { profile: "other" }, { sandboxed: false }, { sandboxed: undefined }]) {
+    assert.throws(() => verifyIdentity({ ...guest, ...changed }), /Unverified/);
+  }
   const project = { cwd: "/path with spaces", url: "http://127.0.0.1:1731/mcp/modern" };
   const codex = hostCommand("codex", project);
   assert.ok(codex.includes("agents.enabled=false") && codex.includes("features.multi_agent_v2=false"));
@@ -131,21 +137,63 @@ test("only the supervisor chooses runtime, identity and endpoint", () => {
   assert.ok(claude.at(-1).includes("UNICOMPLEX_HUB_TOKEN"));
 });
 
-test("Codex resume retains the guest sandbox and hook config without startup-only flags", () => {
-  const config = { hooks: {}, mcp: { command: "node", args: ["guest", "mcp"] } };
+test("Codex accepts only the exact verified hooks and launches a stdio server with no saved trust", () => {
+  const config = {
+    hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "verified", timeout: 30, additionalContextLimit: 0 }] }] },
+    mcp: { command: "node", args: ["guest", "mcp"] },
+  };
+  const h = { key: "session.key", currentHash: "verified-hash", source: "sessionFlags", enabled: true, async: false,
+    matcher: "Bash", eventName: "preToolUse", handlerType: "command", command: "verified", timeoutSec: 30,
+    additionalContextLimit: 0, trustStatus: "untrusted" };
+  const result = hooks => ({ hooks, errors: [], warnings: [] });
+  const inspected = checkHooks(config, result([h]), false);
+  const trusted = { ...h, trustStatus: "trusted" };
+  assert.deepEqual(checkHooks(config, result([trusted]), true), [trusted]);
+  assert.throws(() => checkHooks(config, result([h]), true), /untrusted/);
+  for (const changed of [{ command: "other" }, { source: "project" }, { matcher: "other" },
+    { timeoutSec: 2 }, { additionalContextLimit: 5 }, { async: true }, { enabled: false }]) {
+    assert.throws(() => checkHooks(config, result([{ ...h, ...changed }]), false), /Unexpected/);
+  }
+  assert.throws(() => checkHooks(config, result([h, h]), false));
+  const initial = codexArgs(config);
+  const cmd = codexArgs(config, inspected);
+  assert.ok(!initial.some(s => s.includes("trusted_hash")));
+  assert.ok(cmd.includes('hooks.state={"session.key"={trusted_hash="verified-hash"}}'));
+  assert.deepEqual(cmd.slice(0, 2), ["app-server", "--stdio"]);
+  assert.ok(cmd.includes("agents.enabled=false") && cmd.includes("memories.use_memories=false"));
+  assert.ok(!cmd.some(arg => arg.includes("danger") || arg.includes("bypass")));
+});
+
+test("Codex verifies bindings on fresh turns and resumes, keeps the external sandbox and rejects extra requests", async () => {
   const session = randomUUID();
-  const first = codexArgs(config, session, false);
-  const next = codexArgs(config, session, true);
-  for (const flag of ["--no-subagents", "--no-read-memories"]) {
-    assert.ok(first.includes(flag));
-    assert.ok(!next.includes(flag));
+  const cwd = "/fixture";
+  const config = { hooks: {}, mcp: { command: "node", args: ["adapter"] } };
+  const job = { session, prompt: "report" };
+  const inputs = [];
+  const application = (binding = session, extra = []) => {
+    const result = (id, result) => ({ id, result });
+    const messages = [result(1, {}), result(2, { config: { agents: { enabled: false },
+      mcp_servers: { unicomplex_worker: { enabled: true, ...config.mcp } } } }),
+      result(3, { data: [{ hooks: [], errors: [], warnings: [] }] }),
+      result(5, { cwd, thread: { id: binding } }), result(6, { turn: { id: "turn" } }), ...extra,
+      { method: "item/completed", params: { threadId: session, turnId: "turn", item: { type: "commandExecution" } } },
+      { method: "item/completed", params: { threadId: session, turnId: "turn", item: { type: "agentMessage", text: "done" } } },
+      { method: "turn/completed", params: { threadId: session, turn: { id: "turn", status: "completed" } } }];
+    return { stdin: { write: line => inputs.push(JSON.parse(line)) }, stdout: Readable.from(messages.map(m => JSON.stringify(m) + "\n")) };
+  };
+  for (const resume of [false, true]) {
+    const result = await codexSession(application(), cwd, config, { ...job, resume });
+    assert.equal(result.complete, true);
+    assert.equal(result.answer, "done");
+    assert.equal(result.tools, 1);
+    assert.equal(inputs.at(-2).method, resume ? "thread/resume" : "thread/start");
+    assert.equal(inputs.at(-2).params.threadId, resume ? session : undefined);
+    assert.equal(inputs.at(-1).params.threadId, session);
+    assert.equal(inputs.at(-1).params.sandboxPolicy.type, "externalSandbox");
   }
-  assert.deepEqual(next.slice(-3), ["resume", session, "-"]);
-  for (const cmd of [first, next]) {
-    assert.ok(cmd.includes("agents.enabled=false"));
-    assert.ok(cmd.includes("workspace-write"));
-    assert.ok(!cmd.includes("--dangerously-bypass-approvals-and-sandbox"));
-  }
+  await assert.rejects(codexSession(application("another"), cwd, config, { ...job, resume: true }), /binding/);
+  await assert.rejects(codexSession(application(session, [{ id: 15, method: "item/commandExecution/requestApproval" }]),
+    cwd, config, job), /Unexpected/);
 });
 
 test("join the existing workspace once and retry a lost intent response with its original command", async () => {
@@ -397,9 +445,18 @@ test("a concurrent status read stays passive, a cancelled worker resumes and a r
   const { id } = workers.launch(spec);
   await started.promise;
   assert.equal(savedWorkers(project)[0].status, "running");
+  assert.equal((await workers.check(id, 0)).status, "running");
+  assert.equal((await workers.check(id, 0.01)).status, "running");
+  let returned = false;
+  const checking = workers.check(id).then(w => { returned = true; return w.status; });
+  const any = workers.check();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(returned, false);
   assert.equal((await workers.stop(id)).status, "stopped");
+  assert.equal(await checking, "stopped");
+  assert.equal((await any)[0].status, "stopped");
   workers.resume(id, "finish the inspection");
-  const resumed = await workers.wait(id);
+  const resumed = await workers.check(id);
   assert.equal(resumed.status, "idle");
   assert.equal(resumed.session, session);
   assert.equal(registrations, 1);

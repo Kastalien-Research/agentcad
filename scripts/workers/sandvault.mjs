@@ -34,7 +34,7 @@ function install() {
   const bootstrap = [
     'const fs=require("node:fs"),crypto=require("node:crypto"),[host,file,hash]=process.argv.slice(1)',
     'const root="/Users/Shared/sv-"+host',
-    'if(require("node:os").userInfo().username!=="sandvault-"+host||process.env.SV_HOST_USER!==host||process.env.SV_PROFILE!=="default"||process.env.SV_WORKSPACE!==root||fs.realpathSync(process.cwd())!==root)throw Error("Wrong guest")',
+    'if(process.env.SV_NO_SANDBOX||require("node:os").userInfo().username!=="sandvault-"+host||process.env.SV_HOST_USER!==host||process.env.SV_PROFILE!=="default"||process.env.SV_WORKSPACE!==root||fs.realpathSync(process.cwd())!==root)throw Error("Wrong guest")',
     'const bytes=fs.readFileSync(0)',
     'if(crypto.createHash("sha256").update(bytes).digest("hex")!==hash)throw Error("Incomplete worker adapter")',
     'fs.mkdirSync("unicomplex",{recursive:true,mode:0o700})',
@@ -48,7 +48,7 @@ function install() {
 }
 
 export function verifyIdentity(data) {
-  if (data.user !== guest || data.root !== root || data.profile !== "default") {
+  if (data.user !== guest || data.root !== root || data.profile !== "default" || data.sandboxed !== true) {
     throw new Error("Unverified SandVault identity. No host fallback.");
   }
   return data;

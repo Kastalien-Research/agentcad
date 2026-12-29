@@ -29,7 +29,8 @@ GitHub publishing on the host.
 exit
 ```
 
-The guest needs Git, Node and the selected native client. No guest copy of
+The guest needs Git, Node and the selected native client. The live tests
+used SandVault 1.48.0, Claude Code 2.1.346 and Codex CLI 0.180.0. No guest copy of
 the Hub, project SQLite database, plugin installation or GitHub token is
 required. The launcher sends a bundled MCP and hook adapter and the committed
 Git history reachable from the selected checkout's HEAD. Check that this
@@ -41,8 +42,10 @@ access, submodule contents and Git LFS objects require separate provisioning.
 ## Start a supervisor
 
 Finish active sessions before switching the standing Hub. Setup rebuilds that
-stack with authentication. Run these commands from the host Unicomplex checkout
-and select an existing Git project root with a commit.
+stack with authentication. If your Compose project predates the rename,
+[keep its existing name and volumes](server.md#keep-an-existing-workspace).
+Run these commands from the host Unicomplex checkout and select an existing
+Git project root with a commit.
 
 ```sh
 ./scripts/setup-project.sh --sandvault /path/to/project
@@ -76,7 +79,7 @@ the supervisor server over HTTP or install it inside the guest.
 | Tool | What happens |
 | --- | --- |
 | `launch_worker` | Pin host HEAD, verify the guest identity and login, prepare a worktree, join the enrolled workspace, claim a problem and declare a leased intent. Returns a worker ID immediately. |
-| `worker_status` | Inspect startup, guest account, workspace, branch, session, errors, pending impacts and the final answer. Omit the ID to list workers. |
+| `worker_status` | Inspect the guest account, workspace, branch, session, errors, pending impacts and final answer. Wait up to 30 seconds for a running turn by default. Omit the ID to list all workers after the first completion. Set `waitSeconds` to 0 for an immediate snapshot or up to 45 to wait longer. |
 | `worker_activity` | See observed guest activity, available host counters and incomplete runs. |
 | `resume_worker` | Send a follow-up to the same native session and worktree. Retry failed preparation with the same worker ID. |
 | `stop_worker` | Cancel the current turn and pause automatic wakeups. Preserve files and identity for review or recovery. |
@@ -114,12 +117,18 @@ explicit `--host-only` flag and an unprotected, trusted-local Hub.
   and commit. The first assignment uses a Git bundle. Later worktrees reuse
   the guest object store when it has the pinned commit. The launcher leaves
   manually managed clones alone.
-- The guest runs its native binary via `sv shell`. Codex uses workspace-write
-  and no native subagents. Before using its per-invocation automation trust
-  option, the adapter inspects the effective hook commands, event names,
-  matchers, delivery limit and MCP configuration. Unexpected hooks or servers
-  stop the launch. This does not save trust settings. Claude uses explicit
-  session settings, a restricted tool list and strict MCP configuration.
+- The guest runs its native binary via `sv shell`. Startup rejects a disabled
+  SandVault profile and verifies macOS denies the guest access to the host
+  home and `/Volumes`. Codex uses its [app server over stdio](https://learn.chatgpt.com/docs/app-server#command-execution)
+  with `externalSandbox` on each turn. SandVault supplies the macOS sandbox.
+  A second macOS sandbox inside it can prevent even `git show` from running.
+  The adapter checks the account with a real command before starting a turn.
+- The supervisor supplies a single guest MCP adapter. Codex inspects the
+  effective hook commands, event names, matchers, timeout, delivery limit
+  and MCP configuration before work starts. Only the reviewed hook hashes
+  are trusted for that invocation. Unexpected hooks or servers stop the
+  launch. No trust settings are saved. Claude uses explicit session
+  settings, a restricted tool list and strict MCP configuration.
 - The guest can check its inbox, read an impact and its originating change,
   reply in the affected channel, acknowledge after discussion, report its
   changes and consult wiki modules. An ephemeral guest socket relays these
@@ -196,7 +205,9 @@ Use the supervisor wrapper to supply host credentials.
 `pnpm test:workers` runs offline checks with temporary Git and loopback
 fixtures. `pnpm test:workers:live` uses Docker, SandVault and **both signed-in
 clients**. It spends real model usage. It creates an isolated stack and
-project, runs both workers concurrently, checks held writes and a deletion
-against the files on disk, then disconnects the supervisor, creates an
-impact, restarts and verifies the saved replies, acknowledgments, commits
-and unchanged host tree. The test removes its own Docker volumes on exit.
+project, runs both workers concurrently and checks held writes and a deletion
+against the files on disk. Each worker runs a guest test process. The test
+checks its saved result and the worker's change report in the Hub. It then
+disconnects the supervisor, creates an impact, restarts and verifies the
+saved replies, acknowledgments, commits and unchanged host tree. The test
+removes its own Docker volumes on exit.

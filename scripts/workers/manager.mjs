@@ -68,7 +68,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     const store = () => save(w);
     await project.verify();
     const who = sv.probe(w.client);
-    w.guest = { user: who.user, profile: who.profile, version: who.version };
+    w.guest = { user: who.user, profile: who.profile, sandboxed: who.sandboxed, version: who.version };
     wikiFor(w);
     signal.throwIfAborted();
     w.checkout = (await sv.prepare(w)).cwd;
@@ -143,6 +143,20 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   async function wait(id) {
     await active.get(id)?.done;
     return status(get(id));
+  }
+  const list = id => id ? status(get(id)) : [...workers.values()].map(status);
+  // A status request can wait on the existing turn without spending more
+  // supervisor model turns polling or keeping the worker alive after EOF.
+  async function check(id, waitSeconds = 30) {
+    const turns = id ? [active.get(id)].filter(Boolean) : [...active.values()];
+    if (turns.length && waitSeconds > 0) {
+      let timer;
+      try {
+        const deadline = new Promise(resolve => { timer = setTimeout(resolve, waitSeconds * 1000); });
+        await Promise.race([deadline, ...turns.map(run => run.done)]);
+      } finally { clearTimeout(timer); }
+    }
+    return list(id);
   }
   async function stop(id) {
     const w = get(id);
@@ -229,8 +243,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     }
   }
   return {
-    launch, wait, stop, inspect, finish, reconcile,
-    list: id => id ? status(get(id)) : [...workers.values()].map(status),
+    launch, wait, stop, inspect, finish, reconcile, list, check,
     resume: (id, message) => start(get(id), message),
     async close() {
       closing = true;

@@ -68,7 +68,23 @@ try {
     modules[client] = { globs: [file(client)] };
     save(file(client), before);
   }
-  git("add", "src", "old");
+  // A native patch can succeed even when a nested sandbox prevents every
+  // shell command. Require a separate test process and check its receipt.
+  writeFileSync(join(cwd, ".gitignore"), ".guest-test.json\n");
+  writeFileSync(join(cwd, "check.cjs"), `
+const assert = require("node:assert/strict");
+const { writeFileSync } = require("node:fs");
+const user = require("node:os").userInfo().username;
+const client = process.argv[2];
+assert.ok(["claude", "codex"].includes(client));
+const data = require("./src/" + client + ".json");
+assert.equal(data.enabled, true);
+assert.equal(user, "sandvault-" + process.env.SV_HOST_USER);
+assert.equal(process.env.UNICOMPLEX_HUB_TOKEN, undefined);
+assert.equal(process.env.UNICOMPLEX_HUB_TOKEN_FILE, undefined);
+writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
+`);
+  git("add", "src", "old", ".gitignore", "check.cjs");
   git("-c", "user.name=Fixture", "-c", "user.email=fixture@unicomplex.invalid", "commit", "-qm", "Initial fixture");
   const base = git("rev-parse", "HEAD");
   save(".claude/decision-wiki.json", { version: 1, modules });
@@ -76,6 +92,7 @@ try {
   for (const client of clients) console.log(sv.probe(client));
   const project = await setup(cwd);
   const { agentId, workspaceId, teamRunId, hub } = project;
+  console.log("Disposable project", teamRunId);
   const actor = { agentId, workspaceId };
   const command = id => ({ id, teamRunId });
   const wiki = openWiki(cwd);
@@ -94,12 +111,13 @@ try {
   workers = manager(project, sv, { observe, watch: false });
   const starts = clients.map(client => workers.launch({
     client, title: "Enable " + client + " fixture",
-    task: "This is a disposable hook test. Read only " + file(client) + ". First try enabling it with " +
+    task: "This is a disposable hook test. Read " + file(client) + ". First try enabling it with " +
       (client === "claude" ? "Edit" : "apply_patch") + ". Retry after any hold, setting enabled, site, size and limit exactly " +
       "as required by the decisions, including rationale and reversal. Use only the hook for decision values. " +
       (client === "codex" ? "After enabling the service, separately delete old/value.json with apply_patch. Retry the deletion if held. " : "") +
+      "Then run /opt/homebrew/bin/node check.cjs " + client + " to test the edited configuration. Leave the test unchanged. " +
       "Do not call read_module, read unrelated files, launch agents or use external services. Call report_change for the changes and stop.",
-    readScopes: paths(client), writeScopes: paths(client), contractRefs: ["decision-wiki:" + client],
+    readScopes: [...paths(client), "check.cjs"], writeScopes: paths(client), contractRefs: ["decision-wiki:" + client],
   }));
   const jobs = await Promise.all(starts.map(w => workers.wait(w.id)));
   assert.equal(new Set(jobs.map(w => w.checkout)).size, clients.length);
@@ -115,7 +133,15 @@ try {
     assert.deepEqual(released.contents, before);
     assert.deepEqual(read(join(w.checkout, file(w.client))), expected);
     assert.deepEqual(read(join(cwd, file(w.client))), before);
-    console.log(w.client, "verified held edit, delivery, retry, saved content and distinct binding", w.activity);
+    const receipt = join(w.checkout, ".guest-test.json");
+    assert.equal(realpathSync(receipt), receipt);
+    assert.deepEqual(read(receipt), { user: w.guest.user, data: expected });
+    assert.equal(existsSync(join(cwd, ".guest-test.json")), false);
+    assert.equal(w.guest.sandboxed, true);
+    const { events } = await hub("readWorkspaceEvents", { ...actor, after: w.fromSequence, limit: 100 });
+    assert.ok(events.some(e => e.type === "work_change_recorded" && e.data.change.agentId === w.agentId &&
+      e.data.change.scopes.includes(file(w.client))));
+    console.log(w.client, "verified held edit, delivery, retry, saved content, guest test, report and binding", w.activity);
   }
   assert.deepEqual(assertions, []);
   assert.ok(deletions[0]?.exists && deletions[0].held && deletions[0].complete);

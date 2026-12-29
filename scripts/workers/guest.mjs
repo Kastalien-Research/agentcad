@@ -3,14 +3,15 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createConnection, createServer } from "node:net";
 import { once } from "node:events";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, opendirSync, openSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { userInfo } from "node:os";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import { changePaths } from "../../packages/decision-wiki/src/core/targets.ts";
 import { inScope, path, serve, workerTools } from "./protocol.mjs";
-import { checkAuth, clientCommand, observe } from "./clients.mjs";
+import { checkAuth, clientCommand, observeClaude } from "./clients.mjs";
+import { codexSession } from "./codex.mjs";
 
 const [mode, first, second, third, fourth, fifth] = process.argv.slice(2);
 const send = value => process.stdout.write(JSON.stringify(value) + "\n");
@@ -60,12 +61,19 @@ async function hook(root, event) {
 function identity(host) {
   const root = "/Users/Shared/sv-" + host;
   const user = userInfo().username;
-  if (process.env.UNICOMPLEX_HUB_TOKEN || process.env.UNICOMPLEX_HUB_TOKEN_FILE ||
+  if (process.env.SV_NO_SANDBOX || process.env.UNICOMPLEX_HUB_TOKEN || process.env.UNICOMPLEX_HUB_TOKEN_FILE ||
       user !== "sandvault-" + host || process.env.SV_HOST_USER !== host || process.env.SV_PROFILE !== "default" ||
       process.env.SV_WORKSPACE !== root || realpathSync(process.cwd()) !== root) {
     throw new Error("Unexpected SandVault account, profile or working directory.");
   }
-  return { user, profile: "default", root };
+  // Both directories must be denied by the macOS profile. No contents are
+  // read. A missing directory or ordinary Unix permission failure isn't proof.
+  for (const dir of ["/Volumes", "/Users/" + host]) {
+    try { opendirSync(dir).closeSync(); }
+    catch (error) { if (error.code === "EPERM") continue; }
+    throw new Error("SandVault profile restrictions could not be verified.");
+  }
+  return { user, profile: "default", root, sandboxed: true };
 }
 
 function checkout({ root }, project, id, base, action) {
@@ -170,18 +178,20 @@ async function run(cwd) {
       waiting.delete(reply.id);
     });
     const { client, session, resume, prompt } = config;
-    const { bin, args } = await clientCommand({ client, session, resume, cwd, script: process.argv[1], socket });
+    const { bin, args, config: codex } = await clientCommand({ client, session, resume, cwd, script: process.argv[1], socket });
     if (ended) throw new Error("Worker stopped.");
     child = spawn(bin, args, { cwd, detached: true, env: { ...process.env, PWD: cwd, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } });
     const closed = once(child, "close");
-    const result = { complete: false, tools: 0, modelTurns: 0 };
+    let result = { complete: false, tools: 0, modelTurns: 0 };
     let diagnostics = "";
     child.stderr.on("data", chunk => { diagnostics = (diagnostics + chunk).slice(-600); });
     child.stdin.on("error", () => {});
-    child.stdin.end(prompt);
-    for await (const line of createInterface({ input: child.stdout })) {
-      const event = JSON.parse(line);
-      observe(client, event, result);
+    if (client === "codex") {
+      result = await codexSession(child, cwd, codex, config);
+      child.stdin.end();
+    } else {
+      child.stdin.end(prompt);
+      for await (const line of createInterface({ input: child.stdout })) observeClaude(JSON.parse(line), result);
     }
     const [code] = await closed;
     if (code !== 0 || !result.complete || ended) {
