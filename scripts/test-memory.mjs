@@ -276,6 +276,94 @@ for (const host of ["claude", "codex"])
     assert.equal(readFileSync(join(root, "src/invoice.js"), "utf8"), "export default 1250\n");
   });
 
+for (const host of ["claude", "codex"])
+  test("an expired assignment cannot block a live wiki reread in " + host, (t) => {
+    const { state, root, project } = scene(t);
+    const api = wiki(root);
+    api.record({ ...description, statement: "Global units", modules: ["*"] });
+    api.record(description);
+    api.record({ ...description, statement: "Overlapping API", modules: ["api"] });
+    let now = Date.now();
+    t.mock.method(Date, "now", () => now);
+    const owner = initialize(state, project, { windowMs: 1000, intervalMs: 250 }).file;
+    const session = uid();
+    const grant = {
+      host,
+      tree: root,
+      expires: now + 60000,
+      destination: "local-host",
+      roles: ["coordinate"],
+    };
+    const writer = issue(owner, { ...grant, actor: "producer", session: uid() }).file;
+    const reader = issue(owner, { ...grant, actor: "consumer", session });
+    process.env.UNICOMPLEX_COORDINATION = reader.file;
+    const input = {
+      cwd: root,
+      session_id: session,
+      tool_name: "Edit",
+      tool_input: { file_path: join(root, "src/invoice.js") },
+      ...(host === "codex" ? { turn_id: "turn" } : {}),
+    };
+    hook("session-start", input);
+    const attempt = () => hook("pre-tool-use", { ...input, tool_use_id: uid() })?.hookSpecificOutput;
+    const receive = () => {
+      const call = { ...input, tool_use_id: uid() };
+      const result = hook("pre-tool-use", call).hookSpecificOutput;
+      assert.equal(result.permissionDecision, "deny");
+      const text = result.additionalContext ?? result.permissionDecisionReason;
+      for (const record of [
+        "Global units",
+        description.statement,
+        description.rationale,
+        description.reversal,
+        "Overlapping API",
+      ])
+        assert.ok(text.includes(record), text);
+      assert.equal(attempt().permissionDecision, "deny");
+      if (host === "codex") hook("pre-model-request", call);
+      else
+        hook("post-tool-batch", {
+          ...call,
+          tool_calls: [{ tool_use_id: call.tool_use_id, tool_response: text }],
+        });
+      assert.equal(attempt(), undefined);
+      return text;
+    };
+    receive();
+    const ask = (task, ttl, modules = ["billing"]) => {
+      channel(owner, "assign", { task, owner: "consumer", modules, expected: 0, expires: now + ttl }, uid());
+      return channel(
+        writer,
+        "post",
+        { task, generation: 1, request: true, body: "Question about " + task },
+        uid(),
+      );
+    };
+    ask("legacy", 500);
+    ask("shipping", 5000, ["other"]);
+    const live = ask("current", 5000);
+    now += 1500; // No more reminders. Only the legacy assignment expired.
+    const text = receive();
+    assert.match(text, /Question about current/);
+    assert.doesNotMatch(text, /Question about (legacy|shipping)/);
+    channel(
+      reader.file,
+      "post",
+      {
+        task: "current",
+        generation: 1,
+        parent: live.message,
+        request: false,
+        body: "Seen",
+        disposition: "seen",
+      },
+      uid(),
+    );
+    assert.equal(attempt(), undefined);
+    revoke(owner, reader.identity);
+    assert.equal(attempt().permissionDecision, "deny");
+  });
+
 test("the standalone artifact and bundle serialize competing replacements", async (t) => {
   const { root, dir } = scene(t);
   const isolated = join(dir, "standalone");

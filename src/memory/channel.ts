@@ -216,27 +216,31 @@ export function pendingNotices(
         (a.host === "cooperator" || a.host === (input.turn_id ? "codex" : "claude")),
       "UNAUTHENTICATED",
     );
-    const entries = rows<Message>(
+    // An expired lease ends this subscription only. Keep the obligation for
+    // reassignment. A missing or inconsistent route is still a failed check.
+    const entries = rows<Message & { assignedGeneration: number | null; expires: number | null }>(
       ctx.db,
-      `SELECT * FROM messages WHERE recipient=? AND request=1
-      AND answer IS NULL AND retired=0 ORDER BY position`,
+      `SELECT m.*, r.generation AS assignedGeneration, r.expires
+       FROM messages m LEFT JOIN roles r ON r.task=m.task
+       WHERE m.recipient=? AND m.request=1 AND m.answer IS NULL AND m.retired=0
+       ORDER BY m.position`,
       a.actor,
     );
-    return entries.flatMap((row) =>
-      (JSON.parse(row.modules) as string[])
-        .filter((m) => modules.includes(m))
-        .map((module) => {
-          requireThat(current(ctx, row.task).generation === row.generation, "FENCED");
-          return {
-            module,
-            position: row.position,
-            channel: row.task,
-            author: row.sender,
-            request: row.message,
-            text: row.body,
-          };
-        }),
-    );
+    return entries.flatMap((row) => {
+      const matched = (JSON.parse(row.modules) as string[]).filter((m) => modules.includes(m));
+      if (!matched.length) return [];
+      requireThat(row.expires !== null && Number.isSafeInteger(row.expires), "ROUTE_UNAVAILABLE");
+      requireThat(row.assignedGeneration === row.generation, "FENCED");
+      if (row.expires <= ctx.now) return [];
+      return matched.map((module) => ({
+        module,
+        position: row.position,
+        channel: row.task,
+        author: row.sender,
+        request: row.message,
+        text: row.body,
+      }));
+    });
   });
 }
 

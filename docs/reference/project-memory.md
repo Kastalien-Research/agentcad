@@ -284,7 +284,11 @@ all governing globals and module decisions, full rationales and reversals.
 The channel text is labeled untrusted. Only the final verified delivery
 boundary advances the position. A new message or replacement during
 delivery triggers rechecking. A receipt before the attempt avoids an
-extra hold. An unavailable configured route refuses the change.
+extra hold. A reminder timeout leaves the request unanswered and eligible
+for a reread. Assignment expiry ends that task’s subscription until
+reassignment, preserving the unresolved request for its successor. Other
+live requests in the same module still apply. Missing or inconsistent
+assignment records in scope, or an unavailable authority, hold the change.
 
 For a fresh temporary enrolled wiki, set the launcher’s credential path
 to `$PAIR/reader.json` before session start. Use a new `PAIR` directory.

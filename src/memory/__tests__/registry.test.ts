@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { configure, hash, transact, uid } from "../authority.js";
-import { dispatch, pendingNotices } from "../channel.js";
+import { channel, dispatch, pendingNotices } from "../channel.js";
 import { world } from "./fixture.js";
 import { importJournal, mirror } from "../hub.js";
 import { createTestCell, buildCommand } from "../../celld/__tests__/helpers.js";
@@ -123,6 +123,70 @@ it("survives unavailable dispatch, downtime, timeout, return questions and reass
   expect(w.thread(w.c).some((m) => m.generation === 2 && m.parent === fresh.message)).toBe(true);
   expect(w.poll(w.b)).toEqual([]);
   expect(w.poll(w.c)).toHaveLength(1);
+});
+
+it("ends the expired subscription but keeps live unanswered requests and transfers the old obligation", () => {
+  const w = actors();
+  const now = vi.spyOn(Date, "now").mockImplementation(w.clock);
+  onTestFinished(() => now.mockRestore());
+  const project = transact(w.admin, "owner", (ctx) => ctx.project);
+  const successor = w.grant("next", ["coordinate", "watch"], { session: "new-owner" }).file;
+  const notices = (file = w.b, session_id = "recipient") =>
+    pendingNotices(file, project, { session_id }, ["billing"]);
+  const short = {
+    task: "legacy",
+    owner: "billing",
+    modules: ["billing"],
+    expected: 0,
+    expires: w.clock() + 500,
+  };
+  channel(w.admin, "assign", short, uid(), w.clock);
+  w.assign("different-module", "billing", 0, ["shipping"]);
+  const ask = (task: string) => w.post(w.a, { task, generation: 1, request: true, body: "Check " + task });
+  const old = ask(short.task);
+  const live = ask(w.problem.task);
+  ask("different-module");
+  expect(notices().map((m) => m.request)).toEqual([old.message, live.message]);
+
+  w.advance(500);
+  expect(notices().map((m) => m.request)).toEqual([live.message]);
+  expect(w.poll(w.b).map((p) => p.item.task)).toEqual(["invoices", "different-module"]);
+  expect(() => ask(short.task)).toThrow("ROUTE_UNAVAILABLE");
+  w.advance(120000);
+  expect(w.poll(w.b)).toEqual([]);
+  expect(w.thread(w.b).find((m) => m.message === live.message).status).toBe("unacknowledged");
+  expect(notices().map((m) => m.request)).toEqual([live.message]);
+  w.post(w.b, { ...w.problem, parent: live.message, request: false, disposition: "seen", body: "Seen" });
+  expect(notices()).toEqual([]);
+
+  w.assign(short.task, "next", 1);
+  const [transfer] = w.thread(successor);
+  expect(transfer).toMatchObject({ parent: old.message, recipient: "next", generation: 2 });
+  const history = transact(w.admin, "owner", ({ db }) =>
+    db.prepare("SELECT sender, body, retired, answer FROM messages WHERE message=?").get(old.message),
+  );
+  expect(history).toMatchObject({ sender: "pricing", body: "Check legacy", retired: 1, answer: null });
+  expect(notices(successor, "new-owner").map((m) => m.request)).toEqual([transfer.message]);
+  expect(w.poll(successor).map((p) => p.slot)).toEqual([0]);
+  expect(notices()).toEqual([]);
+});
+
+it("fails closed on missing or inconsistent routes only for the affected scope", () => {
+  const w = actors();
+  const project = transact(w.admin, "owner", (ctx) => ctx.project);
+  w.post(w.a, { ...w.problem, body: "Verify the importer", request: true });
+  const pending = (module: string) => pendingNotices(w.b, project, { session_id: "recipient" }, [module]);
+  // Simulate damaged authority state that a normal reassignment would retire.
+  transact(w.admin, "owner", ({ db }) => {
+    db.prepare("UPDATE roles SET generation=generation+1 WHERE task=?").run(w.problem.task);
+  });
+  expect(pending("shipping")).toEqual([]);
+  expect(() => pending("billing")).toThrow("FENCED");
+  transact(w.admin, "owner", ({ db }) => {
+    db.prepare("DELETE FROM roles WHERE task=?").run(w.problem.task);
+  });
+  expect(pending("shipping")).toEqual([]);
+  expect(() => pending("billing")).toThrow("ROUTE_UNAVAILABLE");
 });
 
 it("reuses advance outreach, discovers assumption-only stakeholders and checks every intervening source control", () => {
