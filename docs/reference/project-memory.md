@@ -224,8 +224,11 @@ Use `sources` by `module` or `resource`. `curate` records a different relation.
 - `query` takes one bounded SELECT and optional `args` for positional
   bindings. Use `AS` for aliases. The fresh in-memory process accepts
   approved columns and deterministic `count`, `min`, `max`, `length`
-  and `coalesce`. It rejects the entire query on a failed authorizer,
-  deadline or output limit. Use structured reads when SQL is unavailable.
+  and `coalesce`. A malformed or disallowed statement returns
+  `QUERY_REJECTED`. A worker that reaches its 100 ms CPU or 500 ms wall
+  deadline returns `BUSY`, as does a full worker pool. The broker discards
+  partial rows and makes no automatic retry. Use structured reads when
+  SQL is unavailable.
 - `publishEvidence` is an owner action for an allowed self-contained private
   event. A copy receives new identifiers. `withdraw` by exact reference
   removes the event, dependent evidence and local published copies.

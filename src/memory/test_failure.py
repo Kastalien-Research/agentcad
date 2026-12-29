@@ -7,6 +7,7 @@ import subprocess
 import sys
 from threading import Barrier
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from authority import Broker
@@ -14,6 +15,35 @@ from common import DAY, Fault, SCHEMA, encode, uid
 from storage import PAGE
 from test_service import Fixture, SCOPE, payload
 from topics import bm25
+
+
+class QueryWorker(Fixture):
+    def test_deadlines_discard_output_without_retry_and_leave_reads_available(self):
+        ref = self.capture("retained observation")
+        sql = "SELECT count(*) AS n FROM events"
+        self.assertEqual(self.do(self.b, "query", sql=sql), [{"n": 1}])
+        for deadline, stop in (
+            ("wall", "time.sleep(3)"),
+            ("cpu", "signal.raise_signal(signal.SIGPROF)"),
+        ):
+            with self.subTest(deadline=deadline):
+                # Only replace the child's program. Keep real pipes, cancellation and slot handling.
+                (self.root / "query_worker.py").write_text(
+                    "import signal, sys, time\nsys.stdin.buffer.read()\n"
+                    "print('[{\"n\":999}]', flush=True)\n" + stop
+                )
+                with (
+                    patch("reader.BASE", self.root),
+                    patch("reader.subprocess.run", wraps=subprocess.run) as run,
+                ):
+                    self.fails("BUSY", self.b, "query", sql=sql)
+                    run.assert_called_once()
+                    self.assertEqual(run.call_args.kwargs["timeout"], 0.5)
+                self.assertEqual(self.do(self.b, "search", terms=["retained"])[0]["ref"], ref)
+                item = self.do(self.b, "read", ref=ref, encoding="text")[0]
+                self.assertEqual(item["data"], "retained observation")
+                self.fails("QUERY_REJECTED", self.b, "query", sql="SELECT * FROM sqlite_master")
+                self.assertEqual(self.do(self.b, "query", sql=sql), [{"n": 1}])
 
 
 class Intake(Fixture):

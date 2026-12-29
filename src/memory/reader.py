@@ -5,6 +5,7 @@ from contextlib import contextmanager
 import fcntl
 import os
 import re
+import signal
 import subprocess
 import sys
 
@@ -621,6 +622,8 @@ def run_query(b, p):
             timeout=0.5,
             close_fds=True,
         )
+        # ITIMER_PROF terminates the child on its CPU deadline, before the wall timer.
+        require(result.returncode != -signal.SIGPROF, "BUSY")
         require(result.returncode == 0, "QUERY_REJECTED")
         return {
             "items": decode(result.stdout),
@@ -629,5 +632,7 @@ def run_query(b, p):
             "stop": "complete",
             "asOf": win["time"],
         }
+    except subprocess.TimeoutExpired:
+        raise Fault("BUSY") from None
     except (ValueError, subprocess.SubprocessError, OSError) as exc:
         raise Fault("QUERY_REJECTED") from exc
