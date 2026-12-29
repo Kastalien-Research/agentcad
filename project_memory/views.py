@@ -9,6 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from .graphemes import exact_text, previews
+from .query_worker import CPU_TIMEOUT, REJECTED, STEP_LIMIT
 from .validation import CHUNK, Fault, bounded, canonical, digest, fields, ident, integer, require
 
 
@@ -474,5 +475,10 @@ def sql_query(v, p, claims):
             )
         require(len(result.stdout) <= 16384, "QUERY_REJECTED")
         return json.loads(result.stdout)
+    except subprocess.TimeoutExpired:
+        raise Fault("BUSY") from None
+    except subprocess.CalledProcessError as exc:
+        codes = {REJECTED: "QUERY_REJECTED", CPU_TIMEOUT: "BUSY", STEP_LIMIT: "LIMIT"}
+        raise Fault(codes.get(exc.returncode, "UNAVAILABLE")) from None
     except (ValueError, OSError, subprocess.SubprocessError):
-        raise Fault("QUERY_REJECTED") from None
+        raise Fault("UNAVAILABLE") from None

@@ -21,6 +21,11 @@ TABLES = {
 FUNCTIONS = {"count", "min", "max", "length", "coalesce"}
 NUMBERS = {"started", "closed", "first_ordinal", "last_ordinal", "ordinal", "observed_at", "expires"}
 
+# Only intentional exits carry a refusal. A crashed child is unavailable.
+REJECTED = 64
+STEP_LIMIT = 65
+CPU_TIMEOUT = 75
+
 
 def validate(ok):
     if not ok:
@@ -124,18 +129,28 @@ def run():
 
     cycles = 0
     deadline = time.process_time() + 0.1
+    stopped = None
 
     def stop():
-        nonlocal cycles
+        nonlocal cycles, stopped
         cycles += 1
-        return int(cycles > 4000 or time.process_time() >= deadline)
+        if time.process_time() >= deadline:
+            stopped = CPU_TIMEOUT
+        elif cycles > 4000:
+            stopped = STEP_LIMIT
+        return int(stopped is not None)
 
     db.set_authorizer(authorize)
     db.set_progress_handler(stop, 500)
-    result = db.execute(sql, bindings)
-    names = [d[0] for d in result.description]
-    validate(reads and len(names) == len(set(names)))
-    values = result.fetchmany(51)
+    try:
+        result = db.execute(sql, bindings)
+        names = [d[0] for d in result.description]
+        validate(reads and len(names) == len(set(names)))
+        values = result.fetchmany(51)
+    except sqlite3.OperationalError:
+        if stopped is not None:
+            sys.exit(stopped)
+        raise
     validate(len(values) <= 50)
     out = json.dumps([dict(zip(names, row)) for row in values], ensure_ascii=False).encode()
     validate(len(out) <= 16384)
@@ -145,5 +160,5 @@ def run():
 if __name__ == "__main__":
     try:
         run()
-    except Exception:
-        sys.exit(2)
+    except (ValueError, IndexError, OverflowError, sqlite3.Error):
+        sys.exit(REJECTED)

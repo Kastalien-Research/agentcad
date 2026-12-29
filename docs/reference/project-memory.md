@@ -232,8 +232,11 @@ restricted SQLite authorizer, fixed function list and resource limits. Maximum
 input is 2,000 events or 4 MiB. Results are limited to 50 rows or 16 KiB. Use
 bindings for strings. A rejected aggregate has no partial result. An individual
 event preview in SQL can be shortened. Use `read` for exact evidence up to 64 KiB
-per request. The query worker has a 500 ms parent deadline and a CPU progress
-check. Its process address-space limit applies on Linux. This is a cooperative
+per request. The 500 ms parent deadline and 100 ms CPU progress check return
+`BUSY`. The instruction budget returns `LIMIT`. A disallowed statement returns
+`QUERY_REJECTED` and an unexpected worker failure returns `UNAVAILABLE`.
+The broker discards partial output and never retries the query. Structured
+reads remain available. The process address-space limit applies on Linux. This is a cooperative
 pilot without a separate OS sandbox for untrusted users.
 
 ### Loss, recovery and withdrawal

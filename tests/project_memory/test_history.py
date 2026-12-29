@@ -5,6 +5,8 @@ import json
 import os
 import shutil
 import sqlite3
+import subprocess
+from unittest.mock import patch
 
 from project_memory.authority import admin
 from project_memory.broker import Broker
@@ -198,6 +200,51 @@ class History(Case):
         ):
             self.rejects("QUERY_REJECTED", a, "query", sql=q)
         self.assertEqual(3, len(self.call(a, "search", terms=["invoice"])["items"]))
+
+    def test_query_timeout_does_not_reject_the_statement_or_retry(self):
+        a = self.writer()
+        self.call(a, "capture", kind="message", text="invoice")
+        sql = "SELECT count(*) AS n FROM events"
+        self.assertEqual(self.call(a, "query", sql=sql)["items"], [{"n": 1}])
+        run = subprocess.run
+        attempts = []
+
+        def stall_worker(args, **kwargs):
+            if not args[-1].endswith("query_worker.py"):
+                return run(args, **kwargs)
+            attempts.append(kwargs["timeout"])
+            raise subprocess.TimeoutExpired(args, kwargs["timeout"], output=b'[{"n": 0}]')
+
+        with patch("project_memory.views.subprocess.run", side_effect=stall_worker):
+            self.rejects("BUSY", a, "query", sql=sql)
+            self.assertEqual(1, len(self.call(a, "search", terms=["invoice"])["items"]))
+        self.assertEqual([0.5], attempts)
+        self.rejects("QUERY_REJECTED", a, "query", sql="SELECT unknown_function(ordinal) FROM events")
+        self.assertEqual(self.call(a, "query", sql=sql)["items"], [{"n": 1}])
+
+    def test_query_budget_interruptions_discard_aggregate(self):
+        a = self.writer()
+        # The four joins reach the instruction budget with a small input.
+        for _ in range(18):
+            self.call(a, "capture", kind="start")
+        run = subprocess.run
+        sql = "SELECT count(*) AS n FROM events a JOIN events b JOIN events c JOIN events d JOIN events e"
+        for clock, expected in (("iter([0, 1]).__next__", "BUSY"), ("lambda: 0", "LIMIT")):
+            # Only replace the clock in the disposable process. SQLite still
+            # interrupts the real statement through its progress callback.
+            def worker_clock(args, **kwargs):
+                if args[-1].endswith("query_worker.py"):
+                    code = (
+                        "import runpy, sys, time\n"
+                        f"time.process_time = {clock}\n"
+                        "runpy.run_path(sys.argv[1], run_name='__main__')"
+                    )
+                    args = [*args[:-1], "-c", code, args[-1]]
+                return run(args, **kwargs)
+
+            with self.subTest(expected), patch("project_memory.views.subprocess.run", side_effect=worker_clock):
+                self.rejects(expected, a, "query", sql=sql)
+        self.assertEqual(self.call(a, "query", sql="SELECT count(*) AS n FROM events")["items"], [{"n": 18}])
 
     def test_different_host_child_and_worktree(self):
         # Each grant fixes a different source namespace even with a repeated native ID.
