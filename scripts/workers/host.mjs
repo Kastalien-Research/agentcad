@@ -1,22 +1,27 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { enableProject, projectEndpoint, projectLocation, supervisorSession } from "../../plugins/unicomplex-impact/project.mjs";
 
 const repo = resolve(import.meta.dirname, "../..");
 
 export function hostKey(cwd, create = false) {
-  const { state } = projectLocation(cwd);
+  const { state, root, worktree } = projectLocation(cwd);
   const file = resolve(process.env.UNICOMPLEX_HUB_TOKEN_FILE || join(state, "hub-token"));
+  if (create) mkdirSync(state, { recursive: true, mode: 0o700 });
+  if (!existsSync(dirname(file))) throw new Error("Missing Hub credential directory. Run pnpm supervisor setup first.");
+  const parent = realpathSync(dirname(file));
+  if ([repo, root, worktree, "/Users/Shared"].some(dir => parent === dir || parent.startsWith(dir + sep))) {
+    throw new Error("Store the Hub key outside shared directories, Git checkouts and the Docker build context.");
+  }
   if (create && !existsSync(file)) {
-    mkdirSync(state, { recursive: true, mode: 0o700 });
     writeFileSync(file, randomBytes(32).toString("hex") + "\n", { flag: "wx", mode: 0o600 });
   }
   if (!existsSync(file)) throw new Error("Missing Hub credential. Run pnpm supervisor setup first.");
   const stat = lstatSync(file);
-  if (!stat.isFile() || stat.uid !== process.getuid() || (stat.mode & 0o077)) {
+  if (!stat.isFile() || stat.nlink !== 1 || stat.uid !== process.getuid() || (stat.mode & 0o077)) {
     throw new Error("The Hub key must be a private, host-owned file (0600).");
   }
   const token = readFileSync(file, "utf8").trim();
@@ -35,8 +40,16 @@ export async function protectedHub(url, token) {
     await response.body?.cancel();
     if (response.status !== 401) throw new Error("Unprotected Hub. Refusing to start guest workers.");
   }
-  const info = await request("/info", "GET", { authorization: "Bearer " + token });
-  if (!info.ok || (await info.json()).server?.name !== "unicomplex") throw new Error("Hub authentication failed.");
+  const headers = { authorization: "Bearer " + token };
+  const info = await request("/info", "GET", headers);
+  if (!info.ok) throw new Error("Hub authentication failed.");
+  const data = await info.json();
+  if (data.server?.name !== "unicomplex") throw new Error("Unexpected Hub identity.");
+  if (data.endpoints?.includes("/health/coordination")) {
+    const ready = await request("/health/coordination", "GET", headers);
+    await ready.body?.cancel();
+    if (!ready.ok) throw new Error("The Hub coordination backend is unavailable.");
+  }
 }
 
 export async function setup(cwd) {

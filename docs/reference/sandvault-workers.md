@@ -174,6 +174,8 @@ These counts describe managed work and cannot establish a machine-wide share.
 The overlay publishes the Hub on loopback, keeps the Docker volumes and
 requires a private host key on every transport except the health check.
 The default key is `hub-token` in the host's Unicomplex state directory.
+Keep it outside the project, Docker build context and shared directories.
+The launcher requires a host-owned private file and rejects links.
 Run `pnpm supervisor setup /path/to/project` to rebuild the protected stack
 after installing dependencies and building the wiki. Running the standalone
 Compose file by itself removes the overlay. Managed launches reject an

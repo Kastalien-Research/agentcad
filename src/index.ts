@@ -143,7 +143,7 @@ async function startHttpServer() {
   const port = parseInt(process.env.PORT || "1731", 10);
   const sessions = new Map<string, SessionEntry>();
 
-  if (shouldWarnOnExposedLocalMode(host, !!process.env.UNICOMPLEX_HUB_TOKEN_FILE)) {
+  if (shouldWarnOnExposedLocalMode(host, false)) {
     console.warn(
       "[Security] Local mode is bound to 0.0.0.0. Hub HTTP endpoints and local storage are not workspace-isolated; do not expose this server to untrusted users.",
     );

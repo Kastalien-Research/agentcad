@@ -2,20 +2,20 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import express from "express";
 import { requireHostToken } from "../src/http/host-access.ts";
 import { connectHub } from "../plugins/unicomplex-impact/hub.mjs";
-import { enableProject } from "../plugins/unicomplex-impact/project.mjs";
+import { enableProject, projectLocation, supervisorActivity } from "../plugins/unicomplex-impact/project.mjs";
 import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
-import { hostCommand } from "./supervisor.mjs";
+import { activity, hostCommand } from "./supervisor.mjs";
 import { bind, createBridge, pending } from "./workers/bridge.mjs";
 import { codexArgs } from "./workers/clients.mjs";
-import { protectedHub } from "./workers/host.mjs";
-import { manager } from "./workers/manager.mjs";
+import { hostKey, protectedHub } from "./workers/host.mjs";
+import { manager, savedWorkers } from "./workers/manager.mjs";
 import { assignment, path } from "./workers/protocol.mjs";
 import { inspectBundle } from "./workers/review.mjs";
 import { verifyIdentity } from "./workers/sandvault.mjs";
@@ -26,6 +26,11 @@ function temp(t) {
   return dir;
 }
 const spec = { client: "codex", title: "Review", task: "Check the service", readScopes: ["src"], writeScopes: ["src/api"], contractRefs: ["service"] };
+function environment(t, key, value) {
+  const previous = process.env[key];
+  process.env[key] = value;
+  t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+}
 const create = () => ({ ...spec, workspaceId: randomUUID(), teamRunId: randomUUID(), id: randomUUID(),
   agentId: randomUUID(), problemId: randomUUID(), leaseUntil: new Date(Date.now() + 60000).toISOString() });
 const git = (cwd, ...args) => execFileSync("git", ["-c", "user.email=test@example.invalid", "-c", "user.name=Test",
@@ -38,6 +43,39 @@ function checkout(cwd) {
   git(cwd, "commit", "-qm", "Fixture");
   return git(cwd, "rev-parse", "HEAD");
 }
+
+test("the host key stays private and outside the project", t => {
+  const cwd = temp(t);
+  environment(t, "UNICOMPLEX_STATE_DIR", temp(t));
+  const unsafe = join(cwd, "key");
+  environment(t, "UNICOMPLEX_HUB_TOKEN_FILE", unsafe);
+  assert.throws(() => hostKey(cwd, true), /outside/);
+  assert.equal(existsSync(unsafe), false);
+  process.env.UNICOMPLEX_HUB_TOKEN_FILE = join(process.env.UNICOMPLEX_STATE_DIR, "key");
+  const key = hostKey(cwd, true);
+  assert.deepEqual(hostKey(cwd, true), key);
+  chmodSync(key.file, 0o644);
+  assert.throws(() => hostKey(cwd), /private/);
+});
+
+test("activity distinguishes unobserved host activity, guest runs and interrupted work", t => {
+  const cwd = temp(t);
+  environment(t, "UNICOMPLEX_STATE_DIR", temp(t));
+  enableProject(cwd);
+  const project = { cwd };
+  const workers = [{ guest: { user: "guest" }, activity: { completedRuns: 2, modelTurns: 7, tools: 5, incompleteRuns: 1 } }];
+  assert.equal(activity(project, workers).host, null);
+  environment(t, "UNICOMPLEX_SUPERVISOR", projectLocation(cwd).id);
+  environment(t, "UNICOMPLEX_SUPERVISOR_CLIENT", "codex");
+  supervisorActivity(cwd, "pre-model-request", {});
+  supervisorActivity(cwd, "pre-tool-use", { tool_input: { command: "never store this" } });
+  supervisorActivity(cwd, "pre-tool-use", { agent_id: "another" });
+  const report = activity(project, workers);
+  assert.deepEqual(report.sandvault, { workers: 1, completedRuns: 2, modelTurns: 7, tools: 5 });
+  assert.deepEqual({ ...report.host[0] }, { client: "codex", requests: 1, tools: 1, stops: 0 });
+  assert.equal(report.incompleteRuns, 1);
+  assert.ok(!JSON.stringify(report).includes("never store this"));
+});
 
 test("the protected Hub rejects unsigned requests on every transport and limits dashboard access to reads", async t => {
   const key = join(temp(t), "key");
@@ -53,8 +91,13 @@ test("the protected Hub rejects unsigned requests on every transport and limits 
   const url = origin + "/mcp/modern";
   await assert.rejects(protectedHub(url, token), /Unprotected/);
   app.use(requireHostToken(key));
-  app.use((_req, res) => res.json({ server: { name: "unicomplex" } }));
+  let available = true;
+  app.get("/health/coordination", (_req, res) => res.sendStatus(available ? 200 : 503));
+  app.use((_req, res) => res.json({ server: { name: "unicomplex" }, endpoints: ["/health/coordination"] }));
   await protectedHub(url, token);
+  available = false;
+  await assert.rejects(protectedHub(url, token), /coordination backend/);
+  available = true;
   await assert.rejects(protectedHub(url, "a".repeat(64)), /authentication/);
   assert.equal((await fetch(origin + "/health")).status, 200);
   assert.throws(() => connectHub("http://example.com/mcp/modern", token), /local/);
@@ -175,9 +218,7 @@ test("a guest cannot impersonate another worker, publish, acknowledge without di
 
 test("both clients hold every parallel first write and require their own model boundary, including after compaction", async t => {
   const cwd = temp(t);
-  const previous = process.env.UNICOMPLEX_STATE_DIR;
-  process.env.UNICOMPLEX_STATE_DIR = join(cwd, "state");
-  t.after(() => { if (previous) process.env.UNICOMPLEX_STATE_DIR = previous; else delete process.env.UNICOMPLEX_STATE_DIR; });
+  environment(t, "UNICOMPLEX_STATE_DIR", join(cwd, "state"));
   mkdirSync(join(cwd, ".claude"));
   const config = join(cwd, ".claude/decision-wiki.json");
   writeFileSync(config, JSON.stringify({ version: 1, modules: {
@@ -267,4 +308,57 @@ test("a failed guest check cannot create an actor or fall back to a host client"
   const second = manager(project, sv);
   assert.equal(second.list(w.id).activity.incompleteRuns, 1);
   await second.close();
+});
+
+test("a concurrent status read stays passive, a cancelled worker resumes and a reviewed resolution excludes new work", async t => {
+  const cwd = temp(t);
+  const base = checkout(cwd);
+  let registrations = 0;
+  const started = Promise.withResolvers();
+  const finishing = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const project = { cwd, state: temp(t), teamRunId: randomUUID(), workspaceId: randomUUID(),
+    verify() {}, async hub(method, args) {
+      if (method === "register") { registrations++; return { agentId: "worker" }; }
+      if (method === "createProblem") return { problem: { id: "task" } };
+      if (method === "declareWorkIntent") return { intent: { ...args, generation: 1 } };
+      if (method === "listImpacts") return { impacts: [] };
+      if (method === "updateProblem") { finishing.resolve(); await release.promise; }
+      if (method === "listProblems") return { problems: [{ id: "task", status: "resolved" }] };
+      return {};
+    } };
+  const session = randomUUID();
+  const sv = {
+    probe: () => ({ user: "guest" }), prepare: () => ({ cwd: "guest", head: base, dirty: false }),
+    snapshot: () => ({ head: base, dirty: false }),
+    async run(w, prompt, call, signal) {
+      const first = !w.session;
+      await call("hook", { event: "session-start", session_id: session });
+      if (first) {
+        started.resolve();
+        await once(signal, "abort");
+        signal.throwIfAborted();
+      }
+      await call("hook", { event: "pre-model-request", session_id: session, turn_id: "turn" });
+      return { session, answer: "done", tools: 1 };
+    },
+  };
+  const workers = manager(project, sv, { watch: false });
+  t.after(() => workers.close());
+  const { id } = workers.launch(spec);
+  await started.promise;
+  assert.equal(savedWorkers(project)[0].status, "running");
+  assert.equal((await workers.stop(id)).status, "stopped");
+  workers.resume(id, "finish the inspection");
+  const resumed = await workers.wait(id);
+  assert.equal(resumed.status, "idle");
+  assert.equal(resumed.session, session);
+  assert.equal(registrations, 1);
+  await assert.rejects(workers.finish(id, base, "done"), /Review/);
+  await workers.inspect(id);
+  const resolving = workers.finish(id, base, "done");
+  await finishing.promise;
+  assert.throws(() => workers.resume(id, "racing"), /busy/);
+  release.resolve();
+  assert.equal((await resolving).status, "finished");
 });
