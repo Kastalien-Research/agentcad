@@ -11,6 +11,12 @@ and all recorded reversal conditions in its own context.** The plugin enforces
 this through the client’s edit hooks in projects with a [Decision Wiki](docs/reference/decision-wiki.md).
 Agents can read and update the existing project wiki through Unicomplex.
 
+On Apple Silicon Macs, the [SandVault supervisor](docs/reference/sandvault-workers.md)
+runs as the logged-in user. It launches full Claude Code and Codex workers
+under the SandVault account, each with its own worktree, Hub identity and
+resumable session. The host keeps the Hub key, reviews returned commits and
+handles publishing.
+
 ## Quick start
 
 Unicomplex recognizes existing projects at their original paths. You can use
@@ -20,9 +26,29 @@ before upgrading or already run a Hub, see [Keep an existing workspace](docs/ref
 From this checkout, run setup once for the project where the agents will work.
 You need Docker, pnpm, Node 22.13 or newer, and the clients you want to use.
 
+### Managed workers on macOS
+
+Prepare the [default SandVault profile and guest logins](docs/reference/sandvault-workers.md#prepare-the-mac)
+first. Setup switches the local Docker Hub to authenticated access. Finish
+ongoing work before switching. Existing clients need to reconnect.
+
 ```sh
 ./scripts/setup-project.sh /path/to/your/project
+pnpm supervisor codex /path/to/your/project
+# Or start Claude Code as the supervisor
+pnpm supervisor claude /path/to/your/project
 ```
+
+Use one supervisor per project. Ask it to delegate work. It can launch
+workers of either kind and inspect their progress, decisions, impacts and
+returned patches. Check activity with `pnpm supervisor status /path/to/your/project`.
+If SandVault is unavailable, managed launches fail without a host retry.
+
+### Manual clients
+
+For an installation with no managed workers, run
+`./scripts/setup-project.sh --host-only /path/to/your/project`. This is also
+the default on non-macOS systems. It uses the original trusted-local Hub.
 
 Open the project in Codex and start `claude` in a terminal in that project.
 Use fresh sessions after installing the plugin. If a client asks you to trust
@@ -38,6 +64,8 @@ When one reports an overlapping change, it gets the impact ID back immediately.
 The affected agent wakes up and can reply in its task’s channel. A change in
 either direction works the same way. You can follow their work in the
 [dashboard](http://127.0.0.1:1731/dashboard).
+On a protected Hub, run `pnpm supervisor dashboard /path/to/your/project`
+for a temporary viewer login.
 
 For an example with two assignments and a return handoff, see the
 [payment contract walkthrough](examples/payment-handoff/README.md).
@@ -49,6 +77,10 @@ withdrawal and two-way contact. Project setup leaves capture, sharing,
 review routing and feedback disabled.
 
 ## Run the Hub separately
+
+These standalone commands start an unauthenticated Hub. Keep the
+[SandVault overlay](docs/reference/sandvault-workers.md#operate-the-hub)
+in place for managed work.
 
 To start the services without installing the clients, run these commands in
 the Unicomplex checkout.

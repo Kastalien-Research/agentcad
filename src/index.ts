@@ -31,6 +31,7 @@ import { createRoutedHubHandler } from "./celld/routed-handler.js";
 import { createHubReadModel } from "./celld/read-model.js";
 import { createEventStreamSurface } from "./http/event-stream.js";
 import { createModernMcp } from "./http/modern-mcp.js";
+import { requireHostToken } from "./http/host-access.js";
 import type { EventBackend } from "./http/impact-events.js";
 import { DASHBOARD_HTML } from "./http/dashboard.js";
 import { thoughtEmitter } from "./events/thought-emitter.js";
@@ -134,6 +135,10 @@ async function startHttpServer() {
 
   const host = process.env.HOST || "0.0.0.0";
   const app = createMcpExpressApp({ host });
+  // Cover every transport, including the dashboard, events and legacy HTTP API.
+  if (process.env.UNICOMPLEX_HUB_TOKEN_FILE !== undefined) {
+    app.use(requireHostToken(process.env.UNICOMPLEX_HUB_TOKEN_FILE));
+  }
 
   const port = parseInt(process.env.PORT || "1731", 10);
   const sessions = new Map<string, SessionEntry>();

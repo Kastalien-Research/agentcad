@@ -1,5 +1,11 @@
 # Codex and SandVault on macOS
 
+For automatic Unicomplex delegation, use the
+[SandVault supervisor](sandvault-workers.md). It starts full guest clients
+with workspace bindings, wiki hooks, recovery and Git review. This page
+covers manual commands and independently enrolled clients on a trusted-local
+Hub. The protected Hub rejects direct, unauthenticated guest connections.
+
 You can stay signed in to Codex as yourself and run a project command as a
 different Mac user. For example, if `pnpm test` starts a script that tries to
 read a private file in your home directory, SandVault runs that script as the

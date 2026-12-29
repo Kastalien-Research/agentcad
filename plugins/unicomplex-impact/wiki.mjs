@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { projectLocation } from "./project.mjs";
+import { projectLocation, supervisorActivity } from "./project.mjs";
 
 const require = createRequire(import.meta.url);
 const config = ".claude/decision-wiki.json";
@@ -42,6 +42,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else if (command === "hook") {
     const input = JSON.parse(readFileSync(0, "utf8"));
     const output = hook(event, input);
+    if (process.env.UNICOMPLEX_SUPERVISOR) {
+      try { supervisorActivity(input.cwd || process.cwd(), event, input); }
+      catch { /* Accounting must never interfere with decision delivery. */ }
+    }
     if (output) console.log(JSON.stringify(output));
   } else {
     throw new Error("Expected serve or hook <event>.");
