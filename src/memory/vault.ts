@@ -133,11 +133,12 @@ export class Vault {
     db.run(
       "WITH RECURSIVE downstream(ref) AS (SELECT ? UNION SELECT l.source FROM " +
         table +
-        ".links l JOIN downstream d ON l.target=d.ref WHERE relation IN ('based_on','derived_from','observed_from')) " +
+        ".links l JOIN downstream d ON l.target=d.ref WHERE relation NOT IN ('supersedes','challenges')) " +
         "INSERT INTO " +
         table +
-        ".veto SELECT ref,'stale',? FROM downstream WHERE ref!=? ON CONFLICT DO NOTHING",
+        ".veto SELECT ref,?,? FROM downstream WHERE ref!=? ON CONFLICT DO NOTHING",
       reference,
+      reason === "conflict" ? "conflict" : "stale",
       basis,
       reference
     );
@@ -154,23 +155,53 @@ export class Vault {
       if (item.range) check(e.size !== null && item.range[0] <= item.range[1] && item.range[1] <= e.size);
     }
   }
+  // A disagreement must survive a narrower query or expiry of its other side.
+  // Only current support paths in this same vault and scope can create one.
+  private activePath(ref: string, eventScope: string, now: number) {
+    const prefix = this.name + ".";
+    return !this.ctx.db.one(
+      "WITH RECURSIVE evidence(ref) AS (SELECT ? UNION SELECT l.target FROM " +
+        prefix +
+        "links l JOIN evidence p ON l.source=p.ref WHERE relation NOT IN ('supersedes','challenges')) " +
+        "SELECT 1 FROM evidence p LEFT JOIN " +
+        prefix +
+        "events e ON p.ref=e.ref " +
+        "LEFT JOIN " +
+        prefix +
+        "veto v ON p.ref=v.ref " +
+        "WHERE e.ref IS NULL OR e.scope!=? OR e.expires<=? OR e.kind='gap' OR v.ref IS NOT NULL " +
+        "OR (e.kind='claim' AND coalesce(json_extract(e.fields,'$.evidenceExpires'),0)<=?) LIMIT 1",
+      ref,
+      eventScope,
+      now,
+      now
+    );
+  }
   private invalidate(ref: string, fields: Fields, eventScope: string) {
     const { db } = this.ctx;
     if (fields.objection) this.veto(fields.objection.claim, "questioned", ref);
     if (fields.claim?.supersedes) this.veto(fields.claim.supersedes, "superseded", ref);
     if (!fields.measure && !fields.claim) return;
     const target = fields.claim ?? fields.measure!;
-    const type = fields.claim ? "measurement" : "claim";
+    const conflicts: string[] = [];
     for (const row of db.all<{ fields: string; ref: string }>(
-      "SELECT fields,ref FROM " + this.name + ".events WHERE scope=? AND kind=?",
+      "SELECT fields,ref FROM " + this.name + ".events WHERE scope=? AND kind IN ('claim',?) AND ref!=?",
       eventScope,
-      type
+      fields.claim ? "measurement" : "claim",
+      ref
     )) {
       const other: Fields = JSON.parse(row.fields);
       const fact = other.measure ?? other.claim;
-      if (fact && factId(fact) === factId(target) && fact.value !== target.value)
-        this.veto(fields.claim ? ref : row.ref, "refuted", fields.claim ? row.ref : ref);
+      if (!fact || factId(fact) !== factId(target) || fact.value === target.value) continue;
+      if (fields.claim && other.claim) conflicts.push(row.ref);
+      else this.veto(fields.claim ? ref : row.ref, "refuted", fields.claim ? row.ref : ref);
     }
+    const now = this.ctx.now();
+    if (!conflicts.length || !this.activePath(ref, eventScope, now)) return;
+    const others = conflicts.filter((id) => this.activePath(id, eventScope, now));
+    if (!others.length) return;
+    this.veto(ref, "conflict", others[0]);
+    for (const id of others) this.veto(id, "conflict", ref);
   }
   append(
     input: EventInput,

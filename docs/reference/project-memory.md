@@ -159,9 +159,20 @@ window returns complete admitted members within 64 KiB, marks metadata-only
 members and points oversized members to `read`. Exact event addresses bind
 issuer, project, partition, incarnation and event revision. They confer no
 permission. Read adjacent half-open byte ranges with `lo` and `hi`, starting
-at zero, until `more` is false. Use the default base64 for non-UTF-8 or split
-characters. Inspect fidelity, provenance and digest. A summary is never a
-replacement for missing bytes.
+at zero, until `more` is false. Use the default base64 for arbitrary byte
+ranges. Text requires valid UTF-8 and both endpoints on grapheme boundaries,
+including empty ranges and the default 64 KiB page end. A split returns
+`BYTE_BOUNDARY` without rounding. Node's `Intl.Segmenter` checks the complete
+authorized representation. Search chooses a whole-grapheme preview within
+256 bytes, which can be empty for a larger cluster. Inspect fidelity,
+provenance and digest. A summary is never a replacement for missing bytes.
+
+SQL events and turn windows share session ordinals. A selection preserves
+the positions in its source view. The operator or host with capture access
+to its own private stream sees receipt positions, including jumps at explicit
+gaps and after retention. Other readers see dense positions over the eligible
+records at the cut. A project reader cannot count private or withdrawn events
+from the numbering. Reopen the selection after a withdrawal.
 
 `describe` returns the nine logical tables. The `sql` feature enables `query`
 with positional bindings, a small SELECT grammar, equality joins, grouping,
@@ -212,9 +223,12 @@ and a working claim. Citations take `ref` and an optional byte `range`.
 run, environment and tools. An active run additionally requires live pins
 and matching consumption attestations. The pilot validator counts distinct
 trusted executor origins in the cited path. It takes two matching roots to
-mark support verified. A `challenge` with a claim ref and reason, contrary
-measurement, supersession or expiry interrupts steering. Removing a disproof
-does not silently restore the earlier claim.
+mark support verified. Conflicting active claims block their dependent paths,
+including reports and intermediate observations. The vault records the
+conflict on admission so a filter, expiry or withdrawal cannot revive the
+old path. Use a fresh claim with independent support to reconsider it.
+A `challenge` with a claim ref and reason, contrary measurement,
+supersession or expiry also interrupts steering.
 
 `suggest` takes `terms` and `catalog` matching the granted tools revision.
 Strength defaults to `off`. An `experiment` grant plus `ranking` and/or

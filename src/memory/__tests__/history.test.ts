@@ -103,6 +103,61 @@ test("idempotency, incompatible nonce, atomic page, explicit gaps and pre-arriva
   expect(a("coverage").items[0].state).toBe("partial");
 });
 
+test("selection, gaps and retention preserve source positions for the writer's own turn windows", () => {
+  const f = make({ retainMs: 5000 });
+  const a = f.handle(f.bind("alice").profile);
+  a("capture", { ...capture(1), turn: "early" });
+  f.now.ms += 1000;
+  a("capture", { ...capture(2), body: text("selected first") });
+  a("capture", { kind: "gap", gapSize: 3, native: "missing", position: 3 });
+  const last = a("capture", { ...capture(3), body: text("selected last") });
+  expect(last.position).toBe(6);
+  const session = a("sessions").items[0].session_ref;
+  const positions = (selection?: string) =>
+    a("query", { sql: "SELECT ordinal FROM events ORDER BY ordinal", selection }).items.map((x) => x.ordinal);
+  const checkSelection = () => {
+    const { selection } = a("select", { terms: ["selected"] });
+    expect(positions(selection)).toEqual([2, 6]);
+    const turns = a("turns", { session, first: 6, last: 6, selection }).items;
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toMatchObject({ turn_ref: "t1", first_ordinal: 2, last_ordinal: 6 });
+    expect(turns[0].members.map((m) => m.ordinal)).toEqual([2, 6]);
+  };
+  expect(positions()).toEqual([1, 2, 3, 6]);
+  checkSelection();
+  f.now.ms += 4000;
+  expect(positions()).toEqual([2, 3, 6]);
+  checkSelection();
+  expect(a("coverage").items[0].state).toBe("partial");
+});
+
+test("project positions count the authorized session before selection and hide private and withdrawn events", () => {
+  const f = make();
+  const a = f.handle(f.bind("alice", { standing: ["result"] }).profile);
+  const b = f.handle(f.bind("bob", { roles: ["read"], audiences: ["project"] }).profile);
+  const first = a("capture", { ...capture(1), turn: "early" });
+  a("capture", { ...capture(2), kind: "input", turn: "omitted" });
+  a("capture", { kind: "gap", gapSize: 4, native: "private-gap" });
+  a("capture", { ...capture(3), body: text("selected") });
+  const { selection, items } = b("select", { terms: ["selected"] }, "project");
+  const query = (selection?: string) =>
+    b("query", { sql: "SELECT ordinal FROM events ORDER BY ordinal", selection }, "project").items.map(
+      (x) => x.ordinal
+    );
+  expect(query()).toEqual([1, 2]);
+  expect(query(selection)).toEqual([2]);
+  const window = { session: items[0].session, first: 2, last: 2, selection };
+  expect(b("turns", window, "project").items[0]).toMatchObject({ first_ordinal: 2, last_ordinal: 2 });
+  a("withdrawEvidence", { ref: first.ref });
+  expect(() => query(selection)).toThrow("STALE_VIEW");
+  expect(query()).toEqual([1]);
+  for (const grant of [{ roles: ["read"] }, { destination: "model" }]) {
+    const restricted = f.handle(f.bind("alice", grant).profile);
+    const rows = restricted("query", { sql: "SELECT ordinal FROM events ORDER BY ordinal" }).items;
+    expect(rows.map((r) => r.ordinal)).toEqual([1, 2, 3]);
+  }
+});
+
 test("bytes, redaction, empty and binary bodies, refused secret across chunk boundary", () => {
   const f = make();
   const a = f.handle(f.bind("alice").profile);

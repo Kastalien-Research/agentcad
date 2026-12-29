@@ -79,6 +79,71 @@ test("copies collapse, unknown provenance cannot verify, incompatible scope is s
   expect(a("state").items.some((c) => c.ref === verified.ref)).toBe(false);
 });
 
+test("a conflict blocks steering through reports and other evidence even when two roots agree", () => {
+  const { invoke: a } = setup();
+  const scale = (value: string) =>
+    a("report", {
+      statement: "Check units",
+      claim: { ...claim().claim, subject: "amount", predicate: "scale", value },
+    }).ref;
+  const roots = ["one", "two"].map(
+    (origin) =>
+      a("capture", { kind: "measurement", native: origin, measure: { ...fact, origin, procedure: "trace" } }).ref
+  );
+  const parent = scale("minor");
+  const report = a("report", { statement: "Report based on scale", links: [parent] }).ref;
+  const derived = a("capture", {
+    kind: "observation",
+    native: "derived",
+    links: [{ relation: "derived_from", ref: report }],
+  }).ref;
+  const children = [parent, report, derived].map((ref) => a("report", claim([ref, ...roots])).ref);
+  const control = a("report", claim(roots)).ref;
+  const guide = (ref: string) => a("suggest", { ...suggest, proof: "verified", claim: ref }).items[0];
+  for (const ref of children) expect(guide(ref).tools[0]).toBe("traceProxy");
+  const opposing = scale("major");
+  const claims = a("state").items;
+  for (const ref of [parent, opposing, ...children])
+    expect(claims.find((c) => c.ref === ref).status).toBe("conflict");
+  for (const ref of children) {
+    expect(guide(ref)).toMatchObject({ path: "raw_search", tools: ["testAmount"], applied: false });
+  }
+  expect(a("state", { kind: "constraints" }).items.map((c) => c.ref)).toEqual([control]);
+  expect(guide(control).tools[0]).toBe("traceProxy");
+  const later = a("report", claim([derived, ...roots])).ref;
+  expect(guide(later).tools).toEqual(["testAmount"]);
+});
+
+test("filtering, expiry and withdrawal cannot revive a conflicted path", () => {
+  const { f, invoke: a } = setup();
+  const parent = a("report", claim()).ref;
+  const report = a("report", { statement: "Use that route", links: [parent] }).ref;
+  const child = a("report", claim([report])).ref;
+  f.now.ms += 1000;
+  const before = f.now.ms;
+  const opposite = a("report", {
+    statement: "Check direct",
+    claim: { ...claim().claim, value: "direct", validForSeconds: 1 },
+  }).ref;
+  // No state read before the filter. A narrow projection cannot clear disagreement.
+  const { selection } = a("select", { before });
+  const selected = a("query", { selection, sql: "SELECT status FROM claims" }).items;
+  expect(selected.map((x) => x.status)).toEqual(["conflict", "conflict"]);
+  f.now.ms += 1000;
+  const guide = (ref: string) => a("suggest", { ...suggest, claim: ref }).items[0].tools[0];
+  expect(guide(child)).toBe("testAmount");
+  a("withdrawEvidence", { ref: opposite });
+  expect(guide(child)).toBe("testAmount");
+  const fresh = a("report", claim()).ref;
+  expect(guide(fresh)).toBe("traceProxy");
+  const stale = a("report", {
+    statement: "Try a disqualified source",
+    claim: { ...claim([report]).claim, value: "direct" },
+  }).ref;
+  expect(guide(stale)).toBe("testAmount");
+  expect(guide(fresh)).toBe("traceProxy");
+});
+
 test("position controls protect six raw candidates and direct every optional position only when enabled", () => {
   const raw = Array.from({ length: 16 }, (_, i) => "r" + i);
   const hint = Array.from({ length: 16 }, (_, i) => "h" + i);

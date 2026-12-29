@@ -18,12 +18,13 @@ export const request = z
 const docs: Record<string, string> = {
   capabilities: "Current grants, operation list and limits.",
   sessions: "List authorized streams including unassigned sessions by actor, task, run or interval.",
-  turns: "Read a session's turn window. Supply session, optional first, last and verbatim.",
+  turns:
+    "Read a session's turn window. Supply session, optional first and last source ordinals, selection and verbatim.",
   search: "Literal FTS search. Supply terms as a list of words, optional session, kinds, task and run.",
   select: "Freeze a filtered event selection for a short-lived query.",
   investigate:
     "Follow up to four roots in a frozen selection to matching measurements. Supply selection, roots, subject, predicate, optional unit and depth.",
-  read: "Open an exact reference. Supply ref, optional lo, hi and encoding (base64 or text).",
+  read: "Open an exact reference. Supply ref and optional byte offsets lo and hi. Use base64 (default) for arbitrary spans or text for complete UTF-8 graphemes.",
   neighbors: "Follow an event's causal links. Supply ref and optional direction.",
   query: "Read a bounded SQL projection. Supply sql and positional bindings.",
   describe: "Inspect the available SQL tables, columns and limitations.",

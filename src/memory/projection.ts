@@ -2,6 +2,7 @@ import { z } from "zod";
 import { type Fact, type Fields, type Meta, factId, linksFor, scope } from "./events.js";
 import { type Vault } from "./vault.js";
 import { canonical, check, key, sha } from "./trust.js";
+import { excerpt } from "./text.js";
 
 export const schema = {
   sessions: "session_ref actor_ref host version run_ref task_ref started closed coverage",
@@ -18,22 +19,39 @@ export const schema = {
 };
 export type Item = Record<string, string | number | null>;
 export type Tables = Record<keyof typeof schema, Item[]>;
-export type RecordAtCut = Meta & { f: Fields; excerpt: string | null };
+export type RecordAtCut = Meta & { f: Fields; excerpt: string | null; viewOrdinal: number };
 export function records(v: Vault, cut: number, visible: Set<string> | null = null) {
-  const rows = v.ctx.db.all<Meta & { excerpt: string | null }>(
-    "SELECT e.*,e.seq AS rowid,substr(s.body,1,256) AS excerpt " +
-      "FROM " +
+  // Only the producer can reconcile private receipt positions, including gaps.
+  // Other views number the authorized stream at the cut, before filtering. This
+  // keeps selection stable without disclosing private or withdrawn rows.
+  const { grant, policy } = v.ctx;
+  const producer =
+    v.audience === "private" &&
+    grant.destination !== "model" &&
+    grant.roles.includes("capture") &&
+    policy.features.includes("capture")
+      ? v.sid
+      : null;
+  const source = v.name + ".events";
+  const rows = v.ctx.db.all<Omit<RecordAtCut, "f">>(
+    "SELECT e.*,e.seq AS rowid,substr(s.body,1,257) AS excerpt, " +
+      "CASE WHEN e.sid=? THEN e.ordinal ELSE p.n END AS viewOrdinal " +
+      "FROM (SELECT seq,row_number() OVER (PARTITION BY sid ORDER BY ordinal) AS n FROM " +
+      source +
+      " WHERE seq<=?) p JOIN " +
+      source +
+      " e ON e.seq=p.seq " +
+      "LEFT JOIN " +
       v.name +
-      ".events e LEFT JOIN " +
-      v.name +
-      ".search s ON s.rowid=e.seq WHERE e.seq<=? " +
-      (visible ? "AND e.ref IN (SELECT value FROM json_each(?)) " : "") +
+      ".search s ON s.rowid=e.seq " +
+      (visible ? "WHERE e.ref IN (SELECT value FROM json_each(?)) " : "") +
       "ORDER BY e.seq LIMIT 2001",
+    producer,
     cut,
     ...(visible ? [JSON.stringify([...visible])] : [])
   );
   check(rows.length <= 2000, "LIMIT");
-  return rows.map((r) => ({ ...r, f: JSON.parse(r.fields) as Fields }));
+  return rows.map((r) => ({ ...r, excerpt: excerpt(r.excerpt), f: JSON.parse(r.fields) as Fields }));
 }
 const activeKinds = new Set(["proposal", "dispatch", "timeout"]);
 const finalKinds = new Set(["failure", "result", "denial"]);
@@ -128,6 +146,9 @@ export type ClaimView = {
   basis: string | null;
   expires: number;
 };
+const support = (fields: Fields) =>
+  linksFor(fields).filter((edge) => edge.relation !== "supersedes" && edge.relation !== "challenges");
+
 export function graph(v: Vault, rows: RecordAtCut[]) {
   type Path = { valid: boolean; facts: Map<string, Fact> };
   const now = v.ctx.now();
@@ -144,19 +165,21 @@ export function graph(v: Vault, rows: RecordAtCut[]) {
       .map((x) => [x.ref, x])
   );
   const paths = new Map<string, Path>();
-  const claims: ClaimView[] = [];
+  const claims = new Map<string, ClaimView>();
   const disagreements = new Map<string, Set<string>>();
-  // Links can only point backward. A single forward pass validates every intermediate.
+  const blocked = new Set<string>();
+  // Links can only point backward. First check scope and gather independent roots.
   for (const row of rows) {
     const { f } = row;
     const veto = vetoes.get(row.ref);
+    if (veto?.reason === "conflict") blocked.add(row.ref);
     const path: Path = {
       valid: eligible && row.scope === applicableScope && !veto && row.expires > now && row.kind !== "gap",
       facts: new Map(),
     };
-    for (const edge of linksFor(f)) {
-      if (edge.relation === "supersedes" || edge.relation === "challenges") continue;
+    for (const edge of support(f)) {
       const parent = paths.get(edge.ref);
+      if (blocked.has(edge.ref)) blocked.add(row.ref);
       if (!parent?.valid) path.valid = false;
       if (parent) for (const [root, measurement] of parent.facts) path.facts.set(root, measurement);
     }
@@ -168,16 +191,19 @@ export function graph(v: Vault, rows: RecordAtCut[]) {
       .filter(([, a]) => factId(a) === factId(c) && a.value === c.value)
       .map(([root]) => root);
     const expires = Math.min(row.expires, f.evidenceExpires ?? 0);
-    const status: ClaimStatus =
-      veto?.reason ??
-      (expires <= now ? "expired" : !path.valid ? "stale" : origins.length >= 2 ? "verified" : "working");
+    let status: ClaimStatus;
+    if (veto) status = veto.reason;
+    else if (expires <= now) status = "expired";
+    else if (blocked.has(row.ref)) status = "conflict";
+    else if (!path.valid) status = "stale";
+    else status = origins.length >= 2 ? "verified" : "working";
     if (status !== "verified" && status !== "working") path.valid = false;
     if (path.valid) {
       if (!disagreements.has(factId(c))) disagreements.set(factId(c), new Set());
       disagreements.get(factId(c))!.add(c.value);
       v.earliest = Math.min(v.earliest, expires);
     }
-    claims.push({
+    claims.set(row.ref, {
       ref: row.ref,
       scope: row.scope,
       subject: c.subject,
@@ -192,16 +218,18 @@ export function graph(v: Vault, rows: RecordAtCut[]) {
       expires,
     });
   }
-  const blocked = new Set<string>();
-  for (const claim of claims) {
-    if (claim.status !== "working" && claim.status !== "verified") continue;
-    const record = rows.find((x) => x.ref === claim.ref)!;
-    if ((disagreements.get(factId(record.f.claim!))?.size ?? 0) > 1 || claim.cites.some((x) => blocked.has(x))) {
-      claim.status = "conflict";
-      blocked.add(claim.ref);
-    }
+  // Older vaults may predate stored conflict vetoes. A later disagreement also
+  // invalidates earlier paths, including intermediate reports and observations.
+  if (![...disagreements.values()].some((values) => values.size > 1)) return [...claims.values()];
+  for (const row of rows) {
+    const claim = claims.get(row.ref);
+    if (claim && claim.status !== "working" && claim.status !== "verified") continue;
+    const disputed = row.f.claim && (disagreements.get(factId(row.f.claim))?.size ?? 0) > 1;
+    if (!disputed && !support(row.f).some((edge) => blocked.has(edge.ref))) continue;
+    blocked.add(row.ref);
+    if (claim) claim.status = "conflict";
   }
-  return claims;
+  return [...claims.values()];
 }
 
 export function projection(v: Vault, rows: RecordAtCut[], claims: ClaimView[]): Tables {
@@ -269,7 +297,7 @@ export function projection(v: Vault, rows: RecordAtCut[], claims: ClaimView[]): 
       state: coverage,
       reason: partial ? "missing boundary, receipt or interval" : null,
     });
-    events.forEach((row, index) => {
+    for (const row of events) {
       if (row.turn) {
         if (!turns.has(row.turn)) turns.set(row.turn, []);
         turns.get(row.turn)!.push(row);
@@ -286,7 +314,7 @@ export function projection(v: Vault, rows: RecordAtCut[], claims: ClaimView[]): 
         action_ref: row.action,
         call_ref: row.call,
         parent_call_ref: row.f.parentCall ?? null,
-        ordinal: index + 1,
+        ordinal: row.viewOrdinal,
         observed_at: row.f.observedAt ?? row.at,
         kind: row.kind,
         provenance: row.role,
@@ -295,13 +323,13 @@ export function projection(v: Vault, rows: RecordAtCut[], claims: ClaimView[]): 
         run_ref: row.run,
         text: row.excerpt,
       });
-    });
+    }
     for (const [turn, members] of turns)
       t.turns.push({
         session_ref: sid,
         turn_ref: turn,
-        first_ordinal: events.indexOf(members[0]) + 1,
-        last_ordinal: events.indexOf(members.at(-1)!) + 1,
+        first_ordinal: members[0].viewOrdinal,
+        last_ordinal: members.at(-1)!.viewOrdinal,
         status: statusOf(members) ? "incomplete" : "observed",
       });
     for (const [action, members] of actions) actionRows(t, members, action);

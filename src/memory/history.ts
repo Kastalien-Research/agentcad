@@ -17,6 +17,7 @@ import { card, filter, packet, search, suggest } from "./feedback.js";
 import { graph, projection, rankModules, records, schema } from "./projection.js";
 import { runQuery } from "./query.js";
 import { investigate } from "./investigation.js";
+import { exactText } from "./text.js";
 
 const trusted = new Set(["dispatch", "result", "failure", "measurement", "denial", "read"]);
 const internal = new Set(["claim", "challenge", "declaration", "association", "journal", "report"]);
@@ -386,16 +387,7 @@ function read(v: Vault, op: string, input: unknown) {
     const bytes = v.bytes(e);
     const hi = p.hi ?? Math.min(bytes.length, p.lo + chunkSize);
     check(p.lo <= hi && hi <= bytes.length);
-    const range = bytes.subarray(p.lo, hi);
-    let value: string;
-    if (p.encoding === "base64") value = range.toString("base64");
-    else {
-      try {
-        value = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(range);
-      } catch {
-        check(false, "BYTE_BOUNDARY");
-      }
-    }
+    const value = p.encoding === "base64" ? bytes.toString("base64", p.lo, hi) : exactText(bytes, p.lo, hi);
     items = [
       {
         ref: e.ref,

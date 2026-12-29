@@ -4,6 +4,7 @@ import { type ClaimView, type RecordAtCut } from "./projection.js";
 import { type Vault } from "./vault.js";
 import { type Meta, ref, scope } from "./events.js";
 import { check, count, key, kinds, sha, tag } from "./trust.js";
+import { preview } from "./text.js";
 
 const terms = z.array(z.string().trim().min(1).max(64)).min(1).max(12);
 export const filter = z
@@ -62,17 +63,10 @@ export function search(v: Vault, cut: number, p: Filter, max = 2001) {
 }
 export function card(v: Vault, row: Meta, terms: string[] = []) {
   const body = row.size !== null ? v.bytes(row) : null;
-  const text = body?.toString("utf8");
-  const match =
-    text &&
-    terms
-      .map((word) => text.toLowerCase().indexOf(word.toLowerCase()))
-      .filter((n) => n >= 0)
-      .sort((a, b) => a - b)[0];
-  const lo = typeof match === "number" && text ? Buffer.byteLength(text.slice(0, match)) : 0;
-  let hi = Math.min(lo + 256, body?.length ?? 0);
-  if (body) while (hi < body.length && (body[hi] & 0xc0) === 0x80) hi--;
-  const binary = row.media === "binary";
+  const display =
+    body && row.media !== "binary"
+      ? preview(body, terms)
+      : { range: body ? [0, Math.min(256, body.length)] : null, snippet: null };
   return {
     ref: row.ref,
     session: row.sid,
@@ -82,8 +76,7 @@ export function card(v: Vault, row: Meta, terms: string[] = []) {
     action: row.action,
     role: row.role,
     fidelity: row.fidelity,
-    range: body ? [lo, hi] : null,
-    snippet: binary ? null : (body?.subarray(lo, hi).toString() ?? null),
+    ...display,
   };
 }
 export type Strength = "off" | "one" | "full";
