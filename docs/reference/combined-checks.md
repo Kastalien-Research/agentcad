@@ -24,7 +24,9 @@ The Hub does not invoke the runner or receive its results automatically.
 
 Provide a self-contained `.mjs` file. The runner copies its bytes into each
 trial and sets the working directory to the snapshot. Resolve files from
-that directory. Here is the complete example check for the
+that directory. The original check path is available as `process.argv[2]`
+to locate trusted tools. The digest covers the check file alone, so pin
+and verify its dependencies separately. Here is the example check for the
 [shop fixture](../../scripts/fixtures/combination.mjs).
 
 ```js

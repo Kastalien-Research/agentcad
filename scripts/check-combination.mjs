@@ -30,10 +30,10 @@ function pin(cwd, ref) {
   return git(cwd, ["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"]).text;
 }
 
-function runCheck(driver, cwd, timeout, home) {
+function runCheck(driver, origin, cwd, timeout, home) {
   // Exit codes cannot distinguish a broken import from a failed assertion.
   // Only an explicit verdict from a normally completed check counts.
-  const r = spawnSync(process.execPath, [driver], {
+  const r = spawnSync(process.execPath, [driver, origin], {
     ...limits, cwd, timeout, maxBuffer: 64 * 1024,
     env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, HOME: home, TMPDIR: home, TEMP: home, TMP: home },
   });
@@ -107,7 +107,7 @@ export function checkCombination({ cwd = process.cwd(), left, right, check, time
             writeFileSync(driver, source, { mode: 0o600 });
             git(repo, ["read-tree", trees[key]], env);
             git(repo, ["checkout-index", "--all", "--prefix=" + snapshot + "/"], env);
-            report.runs[key].push(runCheck(driver, snapshot, timeout, home));
+            report.runs[key].push(runCheck(driver, resolve(check), snapshot, timeout, home));
           } finally {
             rmSync(home, { recursive: true, force: true });
           }

@@ -50,6 +50,8 @@ review routing and feedback disabled.
 To investigate an integration failure before merging, [test two commits
 together](docs/reference/combined-checks.md) with one trusted local check.
 It also runs the same check on the common base and each commit separately.
+See the [reproduction and results](docs/research/collaboration-handoffs.md)
+for an incompatibility between the Hub and the live workspace viewer.
 
 For an example with two assignments and a return handoff, see the
 [payment contract walkthrough](examples/payment-handoff/README.md).
@@ -109,6 +111,7 @@ pnpm check:lint
 pnpm check:cycles
 pnpm check:event-types
 pnpm test:celld:integration  # requires Docker
+node --import tsx scripts/check-native-handoff.mjs  # separate Docker and Codex client check
 ```
 
 The [impact plugin](plugins/unicomplex-impact) contains the session hooks and watcher.
