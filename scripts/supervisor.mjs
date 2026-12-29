@@ -6,6 +6,7 @@ import { once } from "node:events";
 import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { z } from "zod";
+import { findHostCodex } from "./host-codex.mjs";
 import { assignment, serve } from "./workers/protocol.mjs";
 import { connectProject, setup } from "./workers/host.mjs";
 import { manager, savedWorkers } from "./workers/manager.mjs";
@@ -40,6 +41,14 @@ export function hostCommand(client, project) {
     "mcp_servers.unicomplex.url": url, "mcp_servers.unicomplex.bearer_token_env_var": "UNICOMPLEX_HUB_TOKEN",
   };
   return Object.entries(config).flatMap(([key, value]) => ["-c", key + "=" + JSON.stringify(value)]);
+}
+
+export function launchHost(client, project) {
+  const env = { ...process.env, UNICOMPLEX_SUPERVISOR: project.teamRunId, UNICOMPLEX_SUPERVISOR_CLIENT: client };
+  const bin = client === "codex" ? findHostCodex(env) : client;
+  if (!bin) throw new Error("Host Codex unavailable. Set CODEX_BIN to an executable or install Codex.");
+  if (client === "codex") env.CODEX_BIN = bin;
+  return spawn(bin, hostCommand(client, project), { cwd: project.cwd, env, stdio: "inherit" });
 }
 
 export function activity(project, workers) {
@@ -114,9 +123,7 @@ export async function main([action, directory = process.cwd()]) {
     return;
   }
   if (action === "codex" || action === "claude") {
-    const env = { ...process.env, UNICOMPLEX_SUPERVISOR: project.teamRunId, UNICOMPLEX_SUPERVISOR_CLIENT: action,
-      CODEX_BIN: process.env.CODEX_BIN || "codex" };
-    const child = spawn(action, hostCommand(action, project), { cwd, env, stdio: "inherit" });
+    const child = launchHost(action, project);
     const [code] = await once(child, "close");
     process.exitCode = code ?? 1;
     return;

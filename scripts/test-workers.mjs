@@ -12,7 +12,8 @@ import { requireHostToken } from "../src/http/host-access.ts";
 import { connectHub } from "../plugins/unicomplex-impact/hub.mjs";
 import { enableProject, projectLocation, supervisorActivity } from "../plugins/unicomplex-impact/project.mjs";
 import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
-import { activity, hostCommand } from "./supervisor.mjs";
+import { findHostCodex } from "./host-codex.mjs";
+import { activity, hostCommand, launchHost } from "./supervisor.mjs";
 import { bind, createBridge, notices, pending } from "./workers/bridge.mjs";
 import { checkHooks, codexArgs, codexSession } from "./workers/codex.mjs";
 import { hostKey, protectedHub } from "./workers/host.mjs";
@@ -135,6 +136,54 @@ test("only the supervisor chooses runtime, identity and endpoint", () => {
   const claude = hostCommand("claude", project);
   assert.equal(claude[claude.indexOf("--disallowedTools") + 1], "Agent");
   assert.ok(claude.at(-1).includes("UNICOMPLEX_HUB_TOKEN"));
+});
+
+test("host Codex falls back to the ChatGPT bundle only when PATH has no executable", t => {
+  const dir = temp(t);
+  const env = { PATH: dir };
+  const bundle = join(dir, "ChatGPT.app", "codex");
+  mkdirSync(join(dir, "ChatGPT.app"));
+  writeFileSync(bundle, "#!/bin/sh\n", { mode: 0o755 });
+  const local = join(dir, "codex");
+  writeFileSync(local, "#!/bin/sh\n", { mode: 0o644 });
+  assert.equal(findHostCodex(env, bundle), bundle);
+  chmodSync(local, 0o755);
+  assert.equal(findHostCodex(env, bundle), local);
+  assert.equal(findHostCodex({ ...env, CODEX_BIN: join(dir, "missing") }, bundle), undefined);
+  chmodSync(bundle, 0o644);
+  chmodSync(local, 0o644);
+  assert.equal(findHostCodex(env, bundle), undefined);
+});
+
+test("setup, the supervisor process and Codex notifications use the same host executable", async t => {
+  const bins = temp(t);
+  const project = { cwd: temp(t), teamRunId: randomUUID(), url: "http://127.0.0.1:1731/mcp/modern" };
+  const override = join(bins, "custom codex");
+  const codex = join(bins, "codex");
+  const claude = join(bins, "claude");
+  for (const bin of [override, codex, claude]) {
+    writeFileSync(bin, '#!/bin/sh\nprintf "%s\\n" "$0" "$CODEX_BIN" "$UNICOMPLEX_SUPERVISOR_CLIENT" "$UNICOMPLEX_SUPERVISOR" "$PWD" > launched\n',
+      { mode: 0o755 });
+  }
+  environment(t, "PATH", bins);
+  environment(t, "CODEX_BIN", "");
+  const setup = () => execFileSync(process.execPath, [join(import.meta.dirname, "host-codex.mjs")],
+    { encoding: "utf8", stdio: "pipe" }).trim();
+  const check = async (client, executable, codexBin) => {
+    const [code] = await once(launchHost(client, project), "close");
+    assert.equal(code, 0);
+    assert.deepEqual(readFileSync(join(project.cwd, "launched"), "utf8").trim().split("\n"),
+      [executable, codexBin, client, project.teamRunId, project.cwd]);
+  };
+  assert.equal(setup(), codex);
+  await check("codex", codex, codex);
+  process.env.CODEX_BIN = override;
+  assert.equal(setup(), override);
+  await check("codex", override, override);
+  await check("claude", claude, override);
+  process.env.CODEX_BIN = join(bins, "missing");
+  assert.throws(setup, /CODEX_BIN/);
+  assert.throws(() => launchHost("codex", project), /CODEX_BIN/);
 });
 
 test("Codex accepts only the exact verified hooks and launches a stdio server with no saved trust", () => {

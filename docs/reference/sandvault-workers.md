@@ -54,6 +54,11 @@ pnpm supervisor codex /path/to/project
 ```
 
 Use `pnpm supervisor claude /path/to/project` for Claude Code instead.
+To select a specific host Codex installation, export `CODEX_BIN` before
+setup and launch. Otherwise both commands look for `codex` on `PATH` first,
+then in the ChatGPT application bundle. Codex notification hooks use the
+same executable as the supervisor. Guest clients use their own binaries.
+
 On macOS the setup script selects SandVault by default. Review the installed
 host plugin and its [decision hooks](decision-wiki.md#client-check) in the host
 client. Keep one supervisor open per enrollment. A supervisor retains its own

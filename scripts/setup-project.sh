@@ -22,17 +22,14 @@ if [[ $# -gt 1 ]]; then
 fi
 project=$(cd "${1:-.}" && pwd -P)
 repo=$(cd "$(dirname "$0")/.." && pwd -P)
-codex_bin=$(command -v codex || true)
-if [[ -z $codex_bin && -x /Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex ]]; then
-  codex_bin=/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex
+if ! node -e 'require("node:sqlite")' 2>/dev/null; then
+  echo "Unicomplex project setup requires Node with built-in SQLite (22.13 or newer)." >&2
+  exit 1
 fi
+codex_bin=$(node "$repo/scripts/host-codex.mjs")
 claude_bin=$(command -v claude || true)
 if [[ -z $codex_bin && -z $claude_bin ]]; then
   echo "Install Claude Code or Codex, then run setup again." >&2
-  exit 1
-fi
-if ! node -e 'require("node:sqlite")' 2>/dev/null; then
-  echo "Unicomplex project setup requires Node with built-in SQLite (22.13 or newer)." >&2
   exit 1
 fi
 
