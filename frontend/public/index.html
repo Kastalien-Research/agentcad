@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Unicomplex</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="preload" href="/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="identity">
+        <a class="brand" href="/" aria-label="Unicomplex home">
+          <img src="/mark.svg" alt="" />
+          <span>Unicomplex</span>
+        </a>
+        <span class="divider"></span>
+        <label class="workspace">
+          <select id="workspace" aria-label="Workspace">
+            <option>Connecting…</option>
+          </select>
+          <span data-icon="down"></span>
+        </label>
+      </div>
+      <nav aria-label="Workspace views">
+        <button data-tab="map" aria-pressed="true">
+          <span data-icon="map"></span>
+          Map
+        </button>
+        <button data-tab="timeline">
+          <span data-icon="timeline"></span>
+          Timeline
+        </button>
+        <button data-tab="tasks">
+          <span data-icon="tasks"></span>
+          Tasks
+        </button>
+        <button data-tab="activity">
+          <span data-icon="feed"></span>
+          Activity
+        </button>
+      </nav>
+      <div class="utilities">
+        <button data-action="search" class="find" aria-label="Search workspace" title="Search workspace (/)">
+          <span data-icon="search"></span>
+          <kbd>/</kbd>
+        </button>
+        <div id="connection" role="status" aria-live="polite">Connecting</div>
+        <button data-action="freeze" class="tool" aria-label="Pause updates" title="Pause updates (Space)">
+          <span data-icon="pause"></span>
+        </button>
+        <button
+          data-action="help"
+          class="tool"
+          aria-label="How to read the workspace"
+          title="How to read the workspace (?)"
+        >
+          <span data-icon="help"></span>
+        </button>
+      </div>
+    </header>
+    <div id="notice" role="status" hidden></div>
+    <main>
+      <div class="stage">
+        <div id="view" class="map">
+          <div class="blank"><h1>Reading workspace…</h1></div>
+        </div>
+        <footer id="footer" hidden></footer>
+      </div>
+      <aside aria-label="Activity and details" hidden></aside>
+    </main>
+    <dialog id="search" aria-label="Search workspace">
+      <div class="search-head">
+        <span data-icon="search"></span>
+        <input
+          id="query"
+          type="search"
+          placeholder="Search agents, tasks and events"
+          aria-label="Search agents, tasks and events"
+          autocomplete="off"
+        />
+        <button class="tool" data-action="close" aria-label="Close search"><span data-icon="close"></span></button>
+      </div>
+      <div id="results"></div>
+    </dialog>
+    <dialog id="help" aria-labelledby="guide">
+      <div class="dialog-heading">
+        <h2 id="guide">Reading the workspace</h2>
+        <button class="tool" data-action="close" aria-label="Close"><span data-icon="close"></span></button>
+      </div>
+      <div class="guide">
+        <h3>Agent map</h3>
+        <p>
+          Each desk stands for a Hub member. Solid lines mean a task is in progress. A dotted line means there’s no
+          assignment. A desk can stay assigned after its session ends. Select a desk for the agent’s work or the Hub
+          for the whole team.
+        </p>
+        <h3>Activity and handoffs</h3>
+        <p>
+          Follow a reported change to its affected task, match reason, discussion and acknowledgment. A message
+          alone doesn’t confirm receipt. The map shows coordination recorded by the Hub. Private reasoning and
+          unreported tool use stay outside this view.
+        </p>
+        <h3>Time and playback</h3>
+        <p>
+          The timeline spaces events in order and shows local times. Select a mark to inspect its record. Arrows
+          connect agents on reported impacts and acknowledgments.
+        </p>
+        <p>
+          With a member journal, use the bottom slider to revisit a moment. Taller bars mean more distinct authors
+          in that group of events. Orange marks a detected impact. Replay advances one event at a time, skipping
+          idle time.
+        </p>
+        <p>
+          Snapshot history shows saved milestones and live updates. Earlier assignments and impacts may be missing.
+        </p>
+        <h3>Controls</h3>
+        <div class="fact">
+          Search
+          <kbd>/</kbd>
+        </div>
+        <div class="fact">
+          Pause or resume
+          <kbd>Space</kbd>
+        </div>
+        <div class="fact">
+          Previous or next event
+          <span>
+            <kbd>←</kbd>
+            <kbd>→</kbd>
+          </span>
+        </div>
+        <div class="fact">
+          Close details
+          <kbd>Esc</kbd>
+        </div>
+        <button data-action="example" class="btn">Explore an example</button>
+      </div>
+    </dialog>
+    <noscript>Enable JavaScript to see workspace activity.</noscript>
+  </body>
+</html>

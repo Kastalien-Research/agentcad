@@ -42,6 +42,26 @@ either direction works the same way. You can follow their work in the
 For an example with two assignments and a return handoff, see the
 [payment contract walkthrough](examples/payment-handoff/README.md).
 
+## Watch agents work
+
+Run the visual workspace in a separate terminal from this checkout.
+
+```sh
+pnpm frontend
+```
+
+Open [Unicomplex on port 1732](http://127.0.0.1:1732/) and select a workspace.
+Pick an agent’s desk to see its assignments, open **Timeline** to follow the
+work across agents, or use **Tasks** to read a task’s channel. The viewer
+follows the Hub without joining the team or changing its work.
+
+Try the [example handoff](http://127.0.0.1:1732/?workspace=example&event=23)
+even with the Hub stopped. Press play to see why the schema change reaches the
+adapter agent and when it gets acknowledged. See [connecting the event journal](docs/reference/server.md#visual-workspace)
+to replay your own team’s work.
+
+![Five agent desks linked to the MCP Hub, alongside their activity and the playback controls. The data is illustrative.](frontend/preview.png)
+
 ## Run the Hub separately
 
 To start the services without installing the clients, run these commands in

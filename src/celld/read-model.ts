@@ -115,11 +115,15 @@ export function createHubReadModel(options: HubReadModelOptions): HubReadModel {
         const snapshot = await transport.snapshot(workspaceId);
         const state = snapshot.state as CellWorkspaceState | null;
         if (state === null) return undefined;
+        // Membership and role come from the cell. Display names live in the
+        // Hub registry, just as they do for filesystem workspaces.
+        const identities = await hubStorage.getAgents().catch(() => []);
+        const names = new Map(identities.map(({ agentId, name }) => [agentId, name]));
         return {
           workspace: { ...state.workspace, id: workspaceId, mainSessionId: `celld:${workspaceId}` },
           agents: Object.values(state.members).map(member => ({
             agentId: member.agentId,
-            name: member.agentId,
+            name: names.get(member.agentId) ?? member.agentId,
             role: member.role,
             status: 'online',
             joinedAt: member.joinedAt,
