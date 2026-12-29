@@ -573,7 +573,7 @@ function persist(ctx: Context, v: Vault, obs: Prepared, ident: Identity, copy?: 
 
 // Shared IDs have an independent order, source namespace and stream identity.
 // Never copy owner handles. All prerequisites must have been released first.
-function publish(ctx: Context, v: Vault, team: Vault, e: Event, obs: Prepared) {
+function publish(ctx: Context, v: Vault, team: Vault, e: Event, admitted?: Prepared) {
   expect(enabled(ctx, "share") && ctx.access.shareKinds.includes(e.kind), "UNAUTHENTICATED");
   const previous = row<{ shared: string }>(
     ctx.db,
@@ -582,7 +582,13 @@ function publish(ctx: Context, v: Vault, team: Vault, e: Event, obs: Prepared) {
     e.eid,
   );
   if (previous) return lookup(ctx, team, cite(team, previous.shared));
-  const translated = obs.links.map((l) => {
+  const links =
+    admitted?.links ??
+    rows<Link>(ctx.db, "SELECT * FROM " + v.alias + ".edges WHERE source=?", e.eid).map((l) => ({
+      eid: l.target,
+      relation: l.relation,
+    }));
+  const translated = links.map((l) => {
     const { shared } = required<{ shared: string }>(
       ctx.db,
       "SELECT shared FROM released WHERE owner=? AND local=?",
@@ -590,16 +596,33 @@ function publish(ctx: Context, v: Vault, team: Vault, e: Event, obs: Prepared) {
       l.eid,
     );
     lookup(ctx, team, cite(team, shared));
-    return { ...l, eid: shared };
+    return { relation: l.relation, eid: shared };
   });
   const sid = stream(ctx, team);
   const source = mac(ctx.project.key, ["publication", e.source]);
   const ident = { source, sid, nonce: source, fingerprint: mac(ctx.project.key, [e.fingerprint, "project"]) };
-  const meta: Metadata = {
-    ...obs.meta,
-    root: obs.meta.root ? mac(ctx.project.key, ["project", obs.meta.root]) : undefined,
+  const meta: Metadata = JSON.parse(e.meta);
+  if (meta.root) meta.root = mac(ctx.project.key, ["project", meta.root]);
+  // Both release modes start from the same saved receipt. persist keys these
+  // opaque correlations again under the destination stream. Neither native
+  // values nor the owner's identifiers enter the project history.
+  const projection: Prepared = {
+    kind: e.kind,
+    witness: e.witness,
+    meta,
+    fidelity: e.fidelity,
+    format: e.format as Prepared["format"],
+    fields: {
+      observed: e.observed,
+      turn: e.turn ?? undefined,
+      step: e.step ?? undefined,
+      action: e.action ?? undefined,
+      call: e.call ?? undefined,
+    },
+    data: e.sha ? (admitted?.data ?? bytes(ctx, v, e)) : undefined,
+    links: translated,
   };
-  const copy = prior(ctx, team, ident) ?? persist(ctx, team, { ...obs, links: translated, meta }, ident, e);
+  const copy = prior(ctx, team, ident) ?? persist(ctx, team, projection, ident, e);
   run(ctx.db, "INSERT INTO released VALUES(?,?,?)", v.audience, e.eid, copy.eid);
   return copy;
 }
@@ -624,18 +647,7 @@ export function admit(ctx: Context, v: Vault, team: Vault | undefined, call: Cal
     const p = parse(z.object({ ref: refSchema }).strict(), call.params);
     const e = lookup(ctx, v, p.ref);
     expect(e.sid === stream(ctx, v), "UNAVAILABLE");
-    const links = rows<Link>(ctx.db, "SELECT * FROM " + v.alias + ".edges WHERE source=?", e.eid);
-    const obs: Prepared = {
-      kind: e.kind,
-      witness: e.witness,
-      meta: JSON.parse(e.meta),
-      fidelity: e.fidelity,
-      format: e.format as Prepared["format"],
-      fields: { observed: e.observed },
-      data: e.sha ? bytes(ctx, v, e) : undefined,
-      links: links.map((l) => ({ eid: l.target, relation: l.relation })),
-    };
-    const copy = publish(ctx, v, team, e, obs);
+    const copy = publish(ctx, v, team, e);
     return { ref: cite(team, copy.eid) };
   }
   expect(enabled(ctx, "capture"), "UNSUPPORTED");
@@ -659,13 +671,6 @@ export function admit(ctx: Context, v: Vault, team: Vault | undefined, call: Cal
     ctx.access.shareKinds.includes(e.kind)
   ) {
     expect(team, "UNAVAILABLE");
-    const admitted = {
-      ...obs,
-      format: e.format as Prepared["format"],
-      meta: JSON.parse(e.meta),
-      fidelity: e.fidelity,
-      data: e.sha ? obs.data : undefined,
-    };
     // A public statement cannot disclose that a private dependency exists.
     // Keep the complete owner event and withhold the entire projection.
     if (
@@ -679,7 +684,7 @@ export function admit(ctx: Context, v: Vault, team: Vault | undefined, call: Cal
         ),
       )
     ) {
-      publish(ctx, v, team, e, admitted);
+      publish(ctx, v, team, e, obs);
     }
   }
   return receipt(e);

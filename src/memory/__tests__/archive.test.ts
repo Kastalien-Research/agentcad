@@ -162,6 +162,53 @@ describe("authority and archive", () => {
     expect(() => span(0, 65537)).toThrow("LIMIT");
   });
 
+  it.each([
+    { prefix: "İ handover € units. ".repeat(42), hit: "ERROR", query: "error" },
+    { prefix: "İ handover € units. ".repeat(145), hit: "ERROR", query: "error" },
+    { prefix: "👨‍👩‍👧‍👦e\u0301 ".repeat(120), hit: "Érrór", query: "error" },
+    {
+      prefix: "a".repeat(65532 - Buffer.byteLength("TERROR priceIncrease Café ")) + " ",
+      hit: "PRICE/UNITS",
+      query: "price units",
+    },
+    { prefix: "\u0001".repeat(286) + "\0after a nul ", hit: "ERROR", query: "error" },
+  ])("anchors search card %# with original UTF-8 offsets for $hit", ({ prefix, hit, query }) => {
+    const f = setup();
+    const before = "TERROR priceIncrease Café " + prefix;
+    const body = before + hit + " " + "👩🏽‍🔬e\u0301 ".repeat(64);
+    const start = Buffer.byteLength(before);
+    f.result(body);
+    f.result("private " + hit, { private: true });
+    const params = { audience: "project", terms: ["unmatched", query] };
+    const [card] = f.shared("search", params);
+    expect(f.shared("search", params)).toEqual([card]);
+    const [lo, hi] = card.range;
+    expect(card.snippet).toContain(hit);
+    expect(lo).toBeGreaterThan(0);
+    expect(lo).toBeLessThanOrEqual(start);
+    expect(hi).toBeGreaterThanOrEqual(start + Buffer.byteLength(hit));
+    expect(hi - lo).toBeLessThanOrEqual(256);
+    expect(Buffer.from(card.snippet)).toEqual(Buffer.from(body).subarray(lo, hi));
+    expect(f.shared("read", { ref: card.ref, lo, hi, encoding: "text" })[0].content).toBe(card.snippet);
+    const select = f.send(f.b.token, "select", params);
+    expect(select.items).toEqual([card]);
+    expect(f.shared("search", { ...params, selection: select.selection })).toEqual([card]);
+    expect(f.shared("investigate", params)[0].evidence[0]).toMatchObject(card);
+    expect(f.shared("suggest", params)[0].raw.evidence[0]).toEqual(card);
+  });
+
+  it("keeps an unrenderable matched grapheme intact and exposes its exact start", () => {
+    const f = setup();
+    const before = "€ safe offset ";
+    const cluster = "x" + "\u0301".repeat(140);
+    f.result(before + cluster + " after");
+    const [hit] = f.shared("search", { terms: ["x"] });
+    const lo = Buffer.byteLength(before);
+    expect(hit).toMatchObject({ snippet: null, range: [lo, lo] });
+    const [opened] = f.shared("read", { ref: hit.ref, lo, hi: lo + Buffer.byteLength(cluster), encoding: "text" });
+    expect(opened.content).toBe(cluster);
+  });
+
   it("retries, conflicting receipts, missing intervals, quota and explicit coverage", () => {
     const f = setup({ quotaBytes: 1024 });
     const p = { action: "r", turn: "t", outcome: "failure", pos: 1, nativeKey: "origin", text: "unit failure" };
@@ -220,6 +267,53 @@ describe("authority and archive", () => {
     expect(() => f.result("observed", { nativeKey: "k" })).toThrow("FENCED");
     copyFileSync(old, live);
     expect(() => f.shared("sessions")).toThrow("FENCED");
+  });
+
+  it.each([
+    { standing: [], first: "proposal" },
+    { standing: [], first: "result" },
+    { standing: ["proposal"], first: "proposal" },
+    { standing: ["result"], first: "result" },
+    { standing: ["proposal", "result"], first: "proposal" },
+  ])("joins approved actions with $standing standing and $first first", ({ standing, first }) => {
+    const f = setup({ standing });
+    const fields = { turn: "native-turn", step: "native-step", action: "native-action", call: "native-call" };
+    const proposal = f.call("capture", {
+      ...fields,
+      kind: "proposal",
+      grounding: { status: "cited", sources: [{ resource: "policy", revision: "v1", property: "fees" }] },
+    });
+    f.result("withheld", { ...fields, private: true, outcome: "success" });
+    const result = f.result("rejected", { ...fields, outcome: "failure" });
+    const owner = f.call("turns", { session: proposal.session }).events[0];
+    const release = (ref: string) => f.call("release", { ref }).ref;
+    const order = first === "proposal" ? [proposal, result] : [result, proposal];
+    const published = order.map((event) => release(event.ref));
+    expect(order.map((event) => release(event.ref))).toEqual(published);
+    const [session] = f.shared("sessions");
+    expect(session.session_ref).not.toBe(proposal.session);
+    const turns = f.shared("turns", { session: session.session_ref });
+    expect(turns).toHaveLength(1);
+    const events = turns[0].events;
+    expect(events.map((e: any) => e.ref)).toEqual(published);
+    expect(events.map((e: any) => e.ordinal)).toEqual([1, 2]);
+    expect(turns[0].status).toBe("observed");
+    for (const key of ["turn_ref", "step_ref", "call_ref", "action_ref"]) {
+      expect(events[0][key]).toBeTruthy();
+      expect(events[0][key]).toBe(events[1][key]);
+      expect(JSON.stringify(turns)).not.toContain(owner[key]);
+    }
+    for (const raw of Object.values(fields)) expect(JSON.stringify(turns)).not.toContain(raw);
+    expect(f.shared("sources", { resource: "policy" })[0]).toMatchObject({
+      action_ref: events[0].action_ref,
+      result: "failure",
+      basis_ref: release(proposal.ref),
+    });
+    expect(f.shared("query", { sql: "SELECT action_ref, outcome_ref, result FROM actions" })[0].rows).toEqual([
+      [events[0].action_ref, release(result.ref), "failure"],
+    ]);
+    f.call("withdraw", { ref: result.ref });
+    expect(f.shared("sources", { resource: "policy" })[0].result).toBe("unknown");
   });
 
   it("manually releases an event without exposing the original handle and retires cursors on rotation", () => {

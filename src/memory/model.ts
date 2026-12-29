@@ -1,7 +1,7 @@
 import type { Context } from "./authority.js";
-import { canonical, expect, hash, id, mac, rows } from "./kernel.js";
+import { canonical, expect, hash, id, mac, rows, uid } from "./kernel.js";
 import { type Metadata, scope } from "./observations.js";
-import { cite, type Event, type Link, type Vault } from "./vault.js";
+import { bytes, cite, type Event, type Link, type Vault } from "./vault.js";
 import { z } from "zod";
 
 export const columns = {
@@ -92,11 +92,13 @@ export interface Session {
   snapshot: string;
   task: string | null;
 }
+const snippetLimit = 256;
+const graphemes = new Intl.Segmenter("und", { granularity: "grapheme" });
 function excerpt(s: string | null) {
-  if (s == null || Buffer.byteLength(s) <= 256) return s;
+  if (s == null || Buffer.byteLength(s) <= snippetLimit) return s;
   let output = "";
-  for (const { segment } of new Intl.Segmenter("und", { granularity: "grapheme" }).segment(s)) {
-    if (Buffer.byteLength(output + segment) > 256) break;
+  for (const { segment } of graphemes.segment(s)) {
+    if (Buffer.byteLength(output + segment) > snippetLimit) break;
     output += segment;
   }
   return output;
@@ -237,12 +239,11 @@ export function projectModel(ctx: Context, v: Vault, session?: string) {
     if (!["proposal", "curate", "document_open"].includes(e.kind)) continue;
     const declaration = latest.get(e.eid) ?? e;
     const grounding = declaration.fields.grounding;
-    const outcomes = events.filter(
-      (o) => o.action && o.action === e.action && o.seq >= e.seq && o.kind === "result",
-    );
-    const denied = events.some(
-      (o) => o.action && o.action === e.action && o.seq >= e.seq && o.kind === "permission_denied",
-    );
+    // Publication can expose the result before the proposal. An action
+    // identity is scoped to its stream, independent of release order.
+    const related = (o: RecordRow) => e.action && o.action === e.action && o.scope === e.scope;
+    const outcomes = events.filter((o) => o.kind === "result" && related(o));
+    const denied = events.some((o) => o.kind === "permission_denied" && related(o));
     const resultSet = new Set(outcomes.map((o) => o.fields.outcome!));
     if (denied) resultSet.add("denied");
     const result = resultSet.size > 1 ? "conflicting" : (Array.from(resultSet)[0] ?? "unknown");
@@ -361,6 +362,78 @@ export interface SearchFilter {
   before?: number;
 }
 
+const literal = (terms: string[]) => terms.map((t) => '"' + t.replaceAll('"', '""') + '"').join(" OR ");
+
+// Compute boundaries on the complete original text. FTS offsets and the API
+// use bytes, whereas Intl.Segmenter.containing accepts UTF-16 code units.
+function windowAround(data: Buffer, start: number, end: number) {
+  const text = data.toString("utf8");
+  const segments = graphemes.segment(text);
+  const bounds = (at: number) => {
+    if (at === data.length) return [at, at];
+    while ((data[at] & 0xc0) === 0x80) at--;
+    const index = data.toString("utf8", 0, at).length;
+    const part = segments.containing(index)!;
+    const lo = at - Buffer.byteLength(text.slice(part.index, index));
+    return [lo, lo + Buffer.byteLength(part.segment)];
+  };
+  const first = bounds(start)[0];
+  const last = bounds(end - 1)[1];
+  const room = snippetLimit - (last - first);
+  if (room < 0) return { snippet: null, lo: first };
+  const desired = Math.min(data.length - snippetLimit, Math.max(0, first - Math.floor(room / 2)));
+  const [left, right] = bounds(desired);
+  const lo = left === desired ? left : right;
+  const hi = bounds(Math.min(data.length, lo + snippetLimit))[0];
+  return { snippet: data.toString("utf8", lo, hi), lo };
+}
+
+// Use the same tokenizer as ranking. A folded string can have a different
+// length and a substring can be part of an unrelated token. Restrict the
+// highlight to one selected row at a time so long bodies never fill a page.
+export function hitCards(ctx: Context, v: Vault, terms?: string[]) {
+  if (!terms?.length) return (e: RecordRow) => card(e);
+  const query = literal(terms);
+  const highlight = (table: "search" | "hit") =>
+    ctx.db.prepare(
+      "SELECT CAST(highlight(" +
+        table +
+        ",0,?1,?1) AS BLOB) AS marked FROM " +
+        (table === "search" ? v.alias : "temp") +
+        "." +
+        table +
+        " WHERE rowid=?2 AND " +
+        table +
+        " MATCH ?3",
+    );
+  const statement = highlight("search");
+  return (e: RecordRow) => {
+    if (e.nbytes === Buffer.byteLength(e.snippet ?? "")) return card(e);
+    const data = bytes(ctx, v, e);
+    if (data.length <= snippetLimit) return card(e, data.toString("utf8"));
+    const marker = !data.includes(1) ? "\u0001" : !data.includes(2) ? "\u0002" : uid();
+    expect(!data.includes(marker), "INCOMPLETE");
+    let match;
+    if (data.includes(0)) {
+      // SQLite highlight truncates inter-token text at NULs. In an ephemeral
+      // index an equally wide separator keeps every original byte offset.
+      ctx.db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS temp.hit USING fts5(text,tokenize='unicode61')");
+      ctx.db
+        .prepare("INSERT OR REPLACE INTO temp.hit(rowid,text) VALUES(1,?)")
+        .run(data.toString("utf8").replaceAll("\0", " "));
+      match = highlight("hit").get(marker, 1, query);
+    } else match = statement.get(marker, e.seq, query);
+    expect(match?.marked instanceof Uint8Array, "INCOMPLETE");
+    const marked = Buffer.from(match.marked.buffer, match.marked.byteOffset, match.marked.byteLength);
+    const width = Buffer.byteLength(marker);
+    const start = marked.indexOf(marker);
+    const end = marked.indexOf(marker, start + width) - width;
+    expect(start >= 0 && end > start && end <= data.length, "INCOMPLETE");
+    const { snippet, lo } = windowAround(data, start, end);
+    return card(e, snippet, lo);
+  };
+}
+
 // Search the entire exact-audience index, then materialize only hits. A large
 // archive must remain discoverable when optional projections hit their limit.
 export function indexedCards(ctx: Context, v: Vault, q: SearchFilter) {
@@ -369,7 +442,7 @@ export function indexedCards(ctx: Context, v: Vault, q: SearchFilter) {
   const bindings: (number | string)[] = [];
   if (q.terms) {
     condition.push("search MATCH ?");
-    bindings.push(q.terms.map((t) => '"' + t.replaceAll('"', '""') + '"').join(" OR "));
+    bindings.push(literal(q.terms));
   }
   for (const [predicate, value] of [
     ["e.sid=?", q.session],
@@ -406,12 +479,12 @@ export function indexedCards(ctx: Context, v: Vault, q: SearchFilter) {
     ...bindings,
   );
   expect(result.length <= 2000, "LIMIT");
+  const render = hitCards(ctx, v, q.terms);
   return result.map((e) =>
-    card({ ...e, ref: cite(v, e.eid), fields: JSON.parse(e.meta), snippet: excerpt(e.text) }),
+    render({ ...e, ref: cite(v, e.eid), fields: JSON.parse(e.meta), snippet: excerpt(e.text) }),
   );
 }
 export function search(ctx: Context, v: Vault, q: string[]) {
-  const literal = q.map((t) => '"' + t.replaceAll('"', '""') + '"').join(" OR ");
   return rows<{ eid: string; score: number }>(
     ctx.db,
     "SELECT e.eid, bm25(search) AS score FROM " +
@@ -419,10 +492,10 @@ export function search(ctx: Context, v: Vault, q: string[]) {
       ".search JOIN " +
       v.alias +
       ".events e ON e.seq=search.rowid WHERE search MATCH ? ORDER BY score,e.eid LIMIT 2001",
-    literal,
+    literal(q),
   );
 }
-export function card(e: RecordRow) {
+export function card(e: RecordRow, snippet = e.snippet, lo = 0) {
   return {
     ref: e.ref,
     session: e.sid,
@@ -430,8 +503,8 @@ export function card(e: RecordRow) {
     kind: e.kind,
     scope: e.scope,
     run: e.run,
-    range: [0, Buffer.byteLength(e.snippet ?? "")],
-    snippet: e.snippet,
+    range: [lo, lo + Buffer.byteLength(snippet ?? "")],
+    snippet,
     fidelity: e.fidelity,
     provenance: e.witness,
     ordinal: e.ordinal,

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { enabled, type Context } from "./authority.js";
 import { canonical, expect, id, mac, parse, row, run } from "./kernel.js";
-import { card, search, terms, type Model, type RecordRow } from "./model.js";
+import { card, hitCards, search, terms, type Model, type RecordRow } from "./model.js";
 import { activeRun } from "./registry.js";
 import { lookup, refSchema, type Vault } from "./vault.js";
 
@@ -241,7 +241,14 @@ export function suggest(ctx: Context, v: Vault, m: Model, input: unknown) {
     p.limit,
     p.mode,
   );
-  const cards = (ids: string[]) => ids.map((key) => card(m.byId.get(key)!));
+  const renderRaw = hitCards(ctx, v, p.ref ? undefined : p.terms);
+  const renderHints = hitCards(ctx, v, hints);
+  const cards = (ids: string[]) =>
+    ids.map((key) => {
+      const e = m.byId.get(key)!;
+      if (raw.includes(key)) return renderRaw(e);
+      return key === contrary?.eid ? card(e) : renderHints(e);
+    });
   return {
     evidence: cards(evidence.selected),
     tools: operations.selected,

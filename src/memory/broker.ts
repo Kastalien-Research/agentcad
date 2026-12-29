@@ -23,6 +23,7 @@ import {
 import {
   columns,
   card,
+  hitCards,
   indexedCards,
   projectModel,
   scoreModules,
@@ -187,8 +188,7 @@ const filters = z
     terms: terms.optional(),
   })
   .strict();
-function find(ctx: Context, v: Vault, m: Model, filter: unknown) {
-  const p = parse(filters, filter);
+function find(ctx: Context, v: Vault, m: Model, p: z.infer<typeof filters>) {
   let candidates = p.terms ? search(ctx, v, p.terms).map((r) => m.byId.get(r.eid)!) : m.events;
   if (p.selection) {
     const lease = row<Lease>(
@@ -275,7 +275,8 @@ function history(ctx: Context, v: Vault, call: Call): Page {
     case "select":
     case "search": {
       if (call.op === "search") expect(p.terms);
-      return paged(find(ctx, v, m, p).map(card));
+      const q = parse(filters, p);
+      return paged(find(ctx, v, m, q).map(hitCards(ctx, v, q.terms)));
     }
     case "neighbors": {
       const q = parse(
@@ -352,6 +353,7 @@ function history(ctx: Context, v: Vault, call: Call): Page {
       const seen = new Set<string>();
       const roots = new Set<string>();
       const frontier = find(ctx, v, m, { terms: f.terms }).map((e) => ({ eid: e.eid, depth: 0 }));
+      const render = hitCards(ctx, v, f.terms);
       const evidence = [];
       while (frontier.length && evidence.length < f.budget) {
         const item = frontier.shift()!;
@@ -359,7 +361,7 @@ function history(ctx: Context, v: Vault, call: Call): Page {
         const e = m.byId.get(item.eid)!;
         seen.add(item.eid);
         if (e.fields.root) roots.add(e.fields.root);
-        evidence.push({ ...card(e), depth: item.depth });
+        evidence.push({ ...(item.depth ? card(e) : render(e)), depth: item.depth });
         if (item.depth < f.depth)
           for (const l of m.links.filter((l) => l.source === item.eid))
             frontier.push({ eid: l.target, depth: item.depth + 1 });

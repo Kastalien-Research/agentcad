@@ -83,6 +83,8 @@ async () => {
 
 `query` admits one restricted SELECT over an authorized logical copy in a new in-memory Python SQLite process. Bind values with `?` and `bindings`. The worker checks both syntax and engine authorization, limits VM work, uses a scratch directory, and returns at most 50 rows and 16 KiB. It receives neither a database handle nor the credentials. The worker has no independent OS sandbox, so keep SQL disabled for untrusted callers. SQL, the graph and broad joins cap materialization at 2,000 events. The SQL copy also caps bytes at 4 MiB. Narrow SQL by `session` or split discovery by date or session. Session discovery and literal FTS can search beyond that window with up to 2,000 matches per request. `LIMIT` requires a narrower question. `investigate` performs bounded programmatic traversal up to depth two and 20 nodes. It explicitly returns partial coverage and never dispatches a model.
 
+Search excerpts contain the first matching FTS phrase in its original spelling. The returned `range` covers at most 256 UTF-8 bytes in the admitted event. Both ends fall on grapheme boundaries. When even the matched phrase and its enclosing graphemes exceed this limit, `snippet` is null and the empty range points at the start. Reopen the reference for a wider span.
+
 ## What can enter history
 
 The owner controls the [policy and grant schemas](../../src/memory/authority.ts). Every feature defaults off. `init` requires a new directory outside Git and a quota and retention interval. Actor, native host, session, child, source epoch and worktree identify a stream. There is no task prerequisite. Grants are bearer capabilities. Use one per role and destination. Do not give a model the owner's control directory or a trusted observer, executor, delivery, publisher, verifier or manager credential.
@@ -92,6 +94,8 @@ A cooperating launcher may invoke `node --import tsx scripts/project-memory.mjs 
 A cooperating host can submit `capture` events for explicit denials, dispatches, gaps, timeouts, resets, inputs and responses. An independently trusted executor supplies `result` or `measurement`. Signed-in clients, unseen sessions, absent turn IDs, unknown outcomes, host assembly and private reasoning remain outside any completeness claim. No provider relay or automatic model injection is enabled.
 
 Owner and project views use distinct databases, indexes, stream IDs, handles and graph projections. `capture`, `bodies` with `bodyKinds`, writer `formats`, `share` with `standing` and `shareKinds`, and `team` read access are separate choices. `private:true` withholds that event from automatic release. `release` requires its own role. An approved copy gets fresh identifiers and can link only to already released premises. Compatible retries reuse receipts. A shared write and its owner event commit in one multi-database rollback-journal transaction on a local filesystem. `withdraw` accepts a ref or source key. Deletion follows reverse dependencies, removes released copies, invalidates views and leaves suppression records outside the archive. Expiry is enforced at access and on `purge`. `rebuild` checks admitted bytes and reindexes. `rotate` retires old addresses. The authority refuses a stale archive snapshot. Restoring the authority itself, physical erasure across backups, migration between machines, hostile intake and secure key recovery require separate engineering. Body quota is not a disk quota. Treat every approved field, including identifiers and metadata, as possible disclosure.
+
+Standing and manual releases derive the same project-local turn, step, action and call references for a given source stream. Project ordinals follow release order, including when the result arrives first. The action view joins the approved observations by identity. A private result stays outside that join. This change applies to new publications. No automatic backfill alters copies previously released without correlations.
 
 ## Producer, affected task and current wiki
 
@@ -130,7 +134,7 @@ The wiki resolver snapshots applicable modules and their mapping revision. `sour
 | XREFs and behavior controls | `src/memory/__tests__/registry.test.ts` checks independent assignments, contact delays, missed changes, counterproposals, deadline and generation fences, altered output and the repository's celld reducer with lost-response retry. |
 | Wiki integration | `scripts/test-memory-wiki.mjs` checks both callback sequences, held parallel attempts, reverse questions, reset, new guidance during a hold, malformed index, and standalone, bundled and mixed writer races. The internal [v1 package](../../packages/decision-wiki/README.md) starts at the pinned 321c669 source. Both distributions share the writer lock. The original dependency remains pinned for comparison. |
 
-Run the following from the checkout. The memory command includes its 21 Vitest cases, also counted in the full suite. Local verification passed 15 process/client cases, 757 repository Vitest cases and nine plugin checks.
+Run the following from the checkout. The memory command includes its 32 Vitest cases, also counted in the full suite. Local verification passed 15 process/client cases, 768 repository Vitest cases and nine plugin checks.
 
 ```sh
 pnpm test:wiki
