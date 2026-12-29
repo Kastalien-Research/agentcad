@@ -29,6 +29,7 @@ export interface CellSnapshot {
 export interface CellEventsPage {
   events: HubEventV1[];
   count: number;
+  more?: boolean;
 }
 
 export interface CellTransport {
@@ -42,8 +43,8 @@ export interface CellTransport {
     actorId: string,
     payload: Record<string, JsonValue>,
   ): Promise<CellCommandResult>;
-  snapshot(workspaceId: string): Promise<CellSnapshot>;
-  events(workspaceId: string, after: number, limit: number): Promise<CellEventsPage>;
+  snapshot(workspaceId: string, options?: { omitChannels?: boolean }): Promise<CellSnapshot>;
+  events(workspaceId: string, after: number, limit: number, changeId?: string): Promise<CellEventsPage>;
   health(): Promise<boolean>;
 }
 
@@ -215,12 +216,12 @@ export function createCelldClient(options: CelldClientOptions): CellTransport {
     );
   }
 
-  async function snapshot(workspaceId: string): Promise<CellSnapshot> {
+  async function snapshot(workspaceId: string, options?: { omitChannels?: boolean }): Promise<CellSnapshot> {
     return attemptOverEndpoints(
       endpoints,
       timeoutMs,
       fetchImpl,
-      endpoint => `${endpoint}/v1/workspaces/${encodeURIComponent(workspaceId)}/snapshot`,
+      endpoint => `${endpoint}/v1/workspaces/${encodeURIComponent(workspaceId)}/snapshot${options?.omitChannels ? '?channels=omit' : ''}`,
       { method: 'GET' },
       raw => {
         const snapshot = parseCellResponse(raw) as Partial<CellSnapshot> | null;
@@ -235,17 +236,19 @@ export function createCelldClient(options: CelldClientOptions): CellTransport {
     );
   }
 
-  async function events(workspaceId: string, after: number, limit: number): Promise<CellEventsPage> {
+  async function events(workspaceId: string, after: number, limit: number, changeId?: string): Promise<CellEventsPage> {
     return attemptOverEndpoints(
       endpoints,
       timeoutMs,
       fetchImpl,
       endpoint =>
-        `${endpoint}/v1/workspaces/${encodeURIComponent(workspaceId)}/events?after=${after}&limit=${limit}`,
+        `${endpoint}/v1/workspaces/${encodeURIComponent(workspaceId)}/events?after=${after}&limit=${limit}` +
+          (changeId === undefined ? '' : '&changeId=' + encodeURIComponent(changeId)),
       { method: 'GET' },
       raw => {
-        const body = parseCellResponse(raw) as { events?: unknown[]; count?: number } | null;
-        if (!Array.isArray(body?.events) || body.count !== body.events.length || body.events.length > limit) {
+        const body = parseCellResponse(raw) as { events?: unknown[]; count?: number; more?: boolean } | null;
+        if (!Array.isArray(body?.events) || body.count !== body.events.length || body.events.length > limit ||
+            (body.more !== undefined && typeof body.more !== 'boolean') || (body.more && !body.events.length)) {
           throw new CelldError(rejection('CELLD_UNAVAILABLE', 'Unreadable celld journal page', { workspaceId, after }));
         }
         let previous = after;
@@ -265,14 +268,19 @@ export function createCelldClient(options: CelldClientOptions): CellTransport {
             );
           }
           const row = result.data;
+          const change = row.data.change;
+          const expected = changeId === undefined ? row.sequence === previous + 1 :
+            body.events!.length === 1 && row.sequence > after && row.type === 'work_change_recorded' &&
+            row.commandId === changeId.slice(4) && change && typeof change === 'object' &&
+            !Array.isArray(change) && change.changeId === changeId;
           if (row.workspaceId !== workspaceId || !Number.isSafeInteger(row.sequence) ||
-              row.sequence !== previous + 1 || !Number.isFinite(Date.parse(row.occurredAt))) {
+              !expected || !Number.isFinite(Date.parse(row.occurredAt))) {
             throw new CelldError(rejection('CELLD_UNAVAILABLE', 'Unexpected row in celld journal page', { workspaceId, after, sequence: row.sequence }));
           }
           previous = row.sequence;
           return row;
         });
-        return { events: validated, count: validated.length };
+        return { events: validated, count: validated.length, ...(body.more === undefined ? {} : { more: body.more }) };
       },
     );
   }

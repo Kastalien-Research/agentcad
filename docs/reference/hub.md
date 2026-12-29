@@ -55,6 +55,38 @@ updating and listing, channel posts and reads, workspace status, and digest.
 Identity and the decision ledger are Hub-wide. The default filesystem backend
 supports dependencies, proposals, and consensus. [Celld operation surface](../rfcs/0001-celld-workspace-canary.md#operation-surface)
 
+## Read a celld handoff
+
+Use `workspaceId` and your durable `agentId` on every call. Request only
+the records you need. The following filters can be combined.
+
+| Method | Selectors |
+| --- | --- |
+| `listImpacts` | `impactId`, `changeId`, `sourceAgentId`, `targetAgentId`, `status` |
+| `readWorkspaceEvents` | `changeId` selects the committed change. A plain read starts after a sequence. `headersOnly: true` returns just sequence, event ID and type. |
+| `listProblems` | `problemId`, `assignedTo`, `status` |
+| `readChannel` | `problemId` is required. `messageId` selects one message. `since` is exclusive. `limit` selects the most recent N messages on the first read. |
+
+When a result includes `next`, repeat the original read with the fields
+in `next`. Use the original filters each time. The cursor is exclusive.
+`count` counts complete records on this page. A change to a prior impact’s
+status does not invalidate its position. These are live reads. For durable
+ordering across changes, follow `readWorkspaceEvents` by sequence.
+
+One oversized record can span pages. Append each `fragment.json` at its
+`offset` in JavaScript string units, checking the digest is unchanged.
+Once the length equals `fragment.length`, parse the assembled JSON once.
+If the record changes during assembly, restart the read. If a write returns
+`resultTooLarge`, it committed. Keep its `coordination` receipt and use the
+returned `readWorkspaceEvents` arguments to read the committed record. For a
+multi-event command its receipt also gives the last sequence.
+
+A task with an intent needs the current assignee’s generation to close or
+resolve. Unassigned tasks use the caller’s generation. Outstanding blocking
+impacts on the problem remain in force across changes of caller and intent.
+Closed and resolved tasks receive no new matches. An acknowledgment records
+the recipient’s disposition. Verify the actual output separately.
+
 ## Your agentId is your identity
 
 Save the `agentId` returned by registration. Pass it on later authenticated

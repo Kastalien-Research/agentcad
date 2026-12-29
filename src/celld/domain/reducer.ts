@@ -132,7 +132,7 @@ export function reduce(
     };
   }
 
-  if (state.members[command.actorId] === undefined) {
+  if (!Object.hasOwn(state.members, command.actorId)) {
     if (operation === 'join_workspace') return joinWorkspace(state, command);
     return {
       ok: false,
@@ -370,9 +370,11 @@ function updateProblem(state: CellWorkspaceState, command: ReducerCommand): Redu
     return { ok: false, rejection: rejection('VALIDATION_FAILED', `'output' must be an object`) };
   }
 
-  // Completion gates (RFC 0001): only when moving to a terminal status.
+  // A member can finish work on behalf of another member. Hold them to the
+  // assignee's generation and the same outstanding obligations, even if the
+  // caller has no intent. Redeclaration must not erase a previous blocker.
   if (status !== undefined && TERMINAL_STATUSES.includes(status)) {
-    const intent = state.intents[intentKey(command.actorId, problemId)];
+    const intent = state.intents[intentKey(problem.assignedTo ?? command.actorId, problemId)];
     if (intent !== undefined) {
       const cited = command.payload.intentGeneration;
       if (typeof cited !== 'number' || cited !== intent.generation) {
@@ -385,26 +387,21 @@ function updateProblem(state: CellWorkspaceState, command: ReducerCommand): Redu
           ),
         };
       }
-      const pendingBlocking = Object.values(state.impacts)
-        .filter(
-          impact =>
-            impact.targetAgentId === command.actorId &&
-            impact.targetProblemId === problemId &&
-            impact.severity === 'blocking' &&
-            impact.status === 'pending',
-        )
-        .map(impact => impact.impactId)
-        .sort();
-      if (pendingBlocking.length > 0) {
-        return {
-          ok: false,
-          rejection: rejection(
-            'BLOCKING_IMPACT_UNACKNOWLEDGED',
-            `Completion blocked by ${pendingBlocking.length} unacknowledged blocking impact(s)`,
-            { impactIds: pendingBlocking },
-          ),
-        };
-      }
+    }
+    const pendingBlocking = Object.values(state.impacts)
+      .filter(impact => impact.targetProblemId === problemId &&
+        impact.severity === 'blocking' && impact.status === 'pending')
+      .map(impact => impact.impactId)
+      .sort();
+    if (pendingBlocking.length > 0) {
+      return {
+        ok: false,
+        rejection: rejection(
+          'BLOCKING_IMPACT_UNACKNOWLEDGED',
+          `Completion blocked by ${pendingBlocking.length} unacknowledged blocking impact(s)`,
+          { impactIds: pendingBlocking },
+        ),
+      };
     }
   }
 
@@ -441,6 +438,19 @@ function postMessage(state: CellWorkspaceState, command: ReducerCommand): Reduce
     content,
     timestamp: command.issuedAt,
   };
+  const ref = command.payload.ref;
+  if (ref !== undefined) {
+    if (!ref || typeof ref !== 'object' || Array.isArray(ref) ||
+        (ref.sessionId !== undefined && typeof ref.sessionId !== 'string') ||
+        (ref.branchId !== undefined && typeof ref.branchId !== 'string') ||
+        (ref.thoughtNumber !== undefined && typeof ref.thoughtNumber !== 'number')) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Invalid message reference') };
+    }
+    message.ref = {};
+    if (ref.sessionId !== undefined) message.ref.sessionId = ref.sessionId;
+    if (ref.thoughtNumber !== undefined) message.ref.thoughtNumber = ref.thoughtNumber;
+    if (ref.branchId !== undefined) message.ref.branchId = ref.branchId;
+  }
   const next = structuredClone(state);
   (next.channels[problemId] ??= []).push(message);
   return {
@@ -575,6 +585,7 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
   for (const id of intentIds) {
     const intent = state.intents[id] as WorkIntentV1;
     if (intent.agentId === command.actorId) continue;
+    if (TERMINAL_STATUSES.includes(state.problems[intent.problemId]!.status)) continue;
     if (Date.parse(intent.leaseUntil) <= issuedAtMs) continue;
 
     const reasons: ImpactMatchingReason[] = [];

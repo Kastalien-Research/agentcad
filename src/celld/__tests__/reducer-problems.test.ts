@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { buildCommand, createTestCell, type AcceptedOutcome } from './helpers.js';
 import type { CellProblem } from '../domain/state.js';
+import { apply } from '../domain/reducer.js';
+import { query } from '../domain/queries.js';
 
 /** alice (coordinator) + bob (contributor), no problems yet. */
 function setupWorkspace() {
@@ -102,6 +104,27 @@ describe('reducer — claim_problem', () => {
 });
 
 describe('reducer — post_message', () => {
+  it('round trips the reference on replay and honors exact message and timestamp filters', () => {
+    const cell = setupWorkspace();
+    const { problemId } = createProblem(cell);
+    const ref = { sessionId: 'test', thoughtNumber: 3, branchId: 'checkout' };
+    const first = buildCommand({ operation: 'post_message', actorId: 'alice',
+      payload: { problemId, content: 'one', ref } });
+    cell.accept(first);
+    const last = buildCommand({ operation: 'post_message', actorId: 'bob',
+      payload: { problemId, content: 'two' } });
+    cell.accept(last);
+    const replay = cell.events().reduce<ReturnType<typeof cell.state>>(apply, null);
+    expect(replay).toEqual(cell.state());
+    expect(query(replay, 'read_channel', 'alice', { problemId, messageId: 'msg:' + first.commandId }))
+      .toMatchObject({ ok: true, result: { count: 1, messages: [{ content: 'one', ref }] } });
+    expect(query(replay, 'read_channel', 'alice', { problemId, since: first.issuedAt }))
+      .toMatchObject({ ok: true, result: { count: 1, messages: [{ content: 'two' }] } });
+    expect(query(replay, 'read_channel', 'alice', { problemId, since: 'yesterday' })).toMatchObject({ ok: false });
+    cell.reject(buildCommand({ operation: 'post_message', actorId: 'bob',
+      payload: { problemId, content: 'bad', ref: { sessionId: 4 } } }));
+  });
+
   it('appends a message with id `msg:<commandId>` and timestamp = command.issuedAt', () => {
     const cell = setupWorkspace();
     const { problemId } = createProblem(cell);
@@ -265,6 +288,46 @@ describe('reducer — update_problem completion gates', () => {
       }),
     );
     expect(outcome.ok).toBe(true);
+  });
+
+  it.each(['resolved', 'closed'])('checks the actual problem before another member moves it to %s', status => {
+    const cell = setupWorkspace();
+    const { problemId, generation } = setupClaimedProblemWithIntent(cell);
+    createProblem(cell);
+    const assigned = query(cell.state(), 'list_problems', 'alice', { assignedTo: 'bob', status: 'in-progress' });
+    expect(assigned).toMatchObject({ ok: true, result: { count: 1, problems: [{ id: problemId }] } });
+    const report = () => cell.accept(buildCommand({
+      operation: 'record_work_change', actorId: 'alice',
+      payload: { kind: 'contract', summary: 'cents', severity: 'blocking', contractRefs: ['contract-a'] },
+    }));
+    const impactId = (report().result.impactIds as string[])[0]!;
+    const finish = (intentGeneration?: number) => buildCommand({
+      operation: 'update_problem', actorId: 'alice',
+      payload: { problemId, status, ...(intentGeneration ? { intentGeneration } : {}) },
+    });
+    const before = cell.revision();
+    expect(cell.reject(finish()).rejection.code).toBe('WORK_INTENT_GENERATION_STALE');
+    expect(cell.reject(finish(generation)).rejection.code).toBe('BLOCKING_IMPACT_UNACKNOWLEDGED');
+    expect(cell.revision()).toBe(before);
+    expect(cell.state()?.problems[problemId]?.status).toBe('in-progress');
+    cell.accept(buildCommand({ operation: 'acknowledge_impact', actorId: 'bob',
+      payload: { impactId, disposition: 'accepted' } }));
+    cell.accept(finish(generation));
+    expect(report().result.impactCount).toBe(0);
+    expect(cell.state()?.impacts[impactId]?.status).toBe('acknowledged');
+    expect(cell.events().reduce<ReturnType<typeof cell.state>>(apply, null)).toEqual(cell.state());
+  });
+
+  it('keeps pending obligations on an unclaimed problem even if another member has no declaration', () => {
+    const cell = setupWorkspace();
+    const { problemId } = createProblem(cell);
+    cell.accept(buildCommand({ operation: 'declare_work_intent', actorId: 'bob', context: { teamRunId: 'b' },
+      payload: { problemId, readScopes: ['b'], leaseUntil: '2099-01-01T00:00:00.000Z' } }));
+    cell.accept(buildCommand({ operation: 'record_work_change', actorId: 'alice',
+      payload: { scopes: ['b'], severity: 'blocking', kind: 'test', summary: 'check' } }));
+    const outcome = cell.reject(buildCommand({ operation: 'update_problem', actorId: 'alice',
+      payload: { problemId, status: 'closed' } }));
+    expect(outcome.rejection.code).toBe('BLOCKING_IMPACT_UNACKNOWLEDGED');
   });
 
   it('an actor with no intent for the problem completes without any generation gate', () => {

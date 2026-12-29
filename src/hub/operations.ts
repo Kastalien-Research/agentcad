@@ -36,6 +36,11 @@ const COMMAND_METADATA_SCHEMA = {
 };
 
 const CALLER_AGENT_SCHEMA = { type: "string", description: "Durable ID of the calling workspace member. Supply it on every modern Hub call." };
+const FRAGMENT = { type: "string", description: "Copy next.fragment to continue a single large record. Join fragment.json strings in order and parse once." };
+const CELLD_PAGE = {
+  after: { type: "string", description: "On celld, keep the same filters and copy next.after from the previous page to continue." },
+  fragment: FRAGMENT,
+};
 
 export interface OperationDefinition {
   name: string;
@@ -315,7 +320,7 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
         resolution: { type: "string", description: "Resolution summary (for resolved/closed)" },
         output: { type: "object", additionalProperties: true, description: "Structured problem output saved by the celld workspace." },
         agentId: CALLER_AGENT_SCHEMA,
-        intentGeneration: { type: "number", description: "Required when moving to resolved/closed on a celld-backed workspace where you hold a work intent on this problem: the current intent generation from declare_work_intent. A missing or stale value rejects with WORK_INTENT_GENERATION_STALE." },
+        intentGeneration: { type: "number", description: "Cite the current generation of the assigned owner's intent when resolving or closing a celld problem. Unassigned work uses the caller's intent. Outstanding blocking impacts on the problem must first be acknowledged." },
         command: COMMAND_METADATA_SCHEMA,
       },
       required: ["workspaceId", "problemId", "status"],
@@ -342,6 +347,8 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
         workspaceId: { type: "string", description: "Workspace ID" },
         status: { type: "string", enum: ["open", "in-progress", "resolved", "closed"], description: "Filter by problem status" },
         assignedTo: { type: "string", description: "Filter by assigned agent ID" },
+        problemId: { type: "string", description: "On celld, return only the identified problem" },
+        ...CELLD_PAGE,
         agentId: CALLER_AGENT_SCHEMA,
       },
       required: ["workspaceId"],
@@ -654,6 +661,9 @@ const CHANNEL_OPERATIONS: OperationDefinition[] = [
         problemId: { type: "string", description: "Problem whose channel to read" },
         agentId: CALLER_AGENT_SCHEMA,
         since: { type: "string", description: "ISO 8601 timestamp — only return messages after this time" },
+        messageId: { type: "string", description: "On celld, read one exact message in this channel" },
+        limit: { type: "integer", minimum: 1, description: "On celld, select the most recent N messages" },
+        ...CELLD_PAGE,
       },
       required: ["workspaceId", "problemId"],
     },
@@ -1022,6 +1032,10 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         targetAgentId: { type: "string", description: "Filter to impacts targeting this agent" },
+        sourceAgentId: { type: "string", description: "Filter to impacts caused by this producer" },
+        impactId: { type: "string", description: "Fetch the exact ID from a notice" },
+        changeId: { type: "string", description: "Find the recipients of this change" },
+        ...CELLD_PAGE,
         agentId: { type: "string", description: "Durable ID of the calling workspace member" },
         status: { type: "string", enum: ["pending", "acknowledged"], description: "Filter by acknowledgement status" },
       },
@@ -1070,6 +1084,9 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         after: { type: "number", description: "Journal sequence to read after (exclusive). Default 0 — read from the start." },
+        changeId: { type: "string", description: "Fetch only the work_change_recorded row for this exact changeId" },
+        headersOnly: { type: "boolean", description: "Return only sequence, eventId and type, excluding bodies and actors" },
+        fragment: FRAGMENT,
         agentId: { type: "string", description: "Durable ID of the calling workspace member" },
         limit: { type: "number", description: "Maximum events to return. Default 100." },
       },

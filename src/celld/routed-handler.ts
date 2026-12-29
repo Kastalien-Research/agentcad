@@ -30,6 +30,7 @@ import { CelldError, rejection } from './errors.js';
 import type { BackendRegistry } from './backend-registry.js';
 import { listActiveCells } from './cell-listing.js';
 import type { CellTransport } from './client.js';
+import { mutationReceipt, resultPage } from './result-page.js';
 
 export interface RoutedHubHandlerOptions {
   inner: HubHandler;
@@ -159,10 +160,7 @@ export function createRoutedHubHandler(options: RoutedHubHandlerOptions): HubHan
     // commit-before-reply retry can make this the façade's first chance to
     // hint; SSE consumers dedupe by the durable eventId (RFC 0001).
     emitCellEvents(workspaceId, command.commandId, result.events);
-    return {
-      ...(result.result ?? {}),
-      coordination: coordinationOf(result, command.commandId),
-    };
+    return mutationReceipt(result.result ?? {}, coordinationOf(result, command.commandId));
   }
 
   async function executeCelldQuery(
@@ -177,25 +175,34 @@ export function createRoutedHubHandler(options: RoutedHubHandlerOptions): HubHan
       // already rejects non-members with NOT_WORKSPACE_MEMBER there.
       const membership = await transport.query(workspaceId, 'workspace_status', agentId, {});
       if (membership.outcome !== 'accepted') throwRejection(membership);
-      const after = typeof args.after === 'number' ? args.after : 0;
-      const limit = typeof args.limit === 'number' ? args.limit : 100;
-      const page = await transport.events(workspaceId, after, limit);
+      const { after = 0, limit = 100, changeId, headersOnly = false } = args;
+      if (typeof after !== 'number' || !Number.isSafeInteger(after) || after < 0 ||
+          typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 1 || typeof headersOnly !== 'boolean' ||
+          (changeId !== undefined && (typeof changeId !== 'string' || !changeId.startsWith('chg:') || changeId.length < 5))) {
+        throw new CelldError(rejection('VALIDATION_FAILED', 'Invalid journal position, limit or change ID'));
+      }
+      const take = Math.min(1000, limit);
+      const page = await transport.events(workspaceId, after, take, changeId);
       const last = page.events[page.events.length - 1];
-      return {
-        events: page.events,
-        count: page.count,
+      const more = page.more ?? (!changeId && page.events.length === take);
+      const events = headersOnly
+        ? page.events.map(({ sequence, eventId, type }) => ({ sequence, eventId, type }))
+        : page.events;
+      return resultPage(operation, args, {
+        events, count: page.count,
+        ...(more && last ? { next: { after: last.sequence } } : {}),
         coordination: {
           backend: 'celld',
           revision: last?.aggregateRevision ?? 0,
         },
-      };
+      });
     }
     const result = await transport.query(workspaceId, operation, agentId, payloadOf(args));
     if (result.outcome !== 'accepted') throwRejection(result);
-    return {
+    return resultPage(operation, args, {
       ...(result.result ?? {}),
       coordination: coordinationOf(result),
-    };
+    });
   }
 
   async function createCelldWorkspace(agentId: string, args: Record<string, unknown>): Promise<unknown> {
@@ -246,7 +253,7 @@ export function createRoutedHubHandler(options: RoutedHubHandlerOptions): HubHan
     const memberOf = (await listActiveCells(registry, transport))
       // An unreachable cell cannot prove membership either way; it is omitted
       // rather than guessed. list_workspaces still shows the row as unreachable.
-      .filter(cell => !cell.unreachable && cell.state.members[agentId] !== undefined)
+      .filter(cell => !cell.unreachable && Object.hasOwn(cell.state.members, agentId))
       .map(cell => cell.route.workspaceId);
     if (memberOf.length === 0) return result;
     const base = (typeof result === 'object' && result !== null ? result : {}) as { workspaces?: unknown };

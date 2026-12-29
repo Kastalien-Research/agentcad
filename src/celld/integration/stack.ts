@@ -24,9 +24,9 @@ export function stackEnv(config: StackConfig, celldImage: string): NodeJS.Proces
   return {
     ...process.env,
     CELLD_IMAGE: celldImage,
-    HUB_PORT: String(config.hubPort),
-    CELLD_A_PORT: String(config.celldAPort),
-    CELLD_B_PORT: String(config.celldBPort),
+    HUB_PORT: '127.0.0.1:' + config.hubPort,
+    CELLD_A_PORT: '127.0.0.1:' + config.celldAPort,
+    CELLD_B_PORT: '127.0.0.1:' + config.celldBPort,
   };
 }
 

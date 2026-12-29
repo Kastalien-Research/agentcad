@@ -112,6 +112,20 @@ A celld workspace keeps its own coordination state and event journal in
 celld. Docker starts the Hub independently of celld, so filesystem workspaces
 can still be served if a celld service is down. [Celld storage design](../rfcs/0001-celld-workspace-canary.md#authority-table)
 
+Upgrade the Hub and the celld worker together. The Hub polls an internal
+worker query that checks membership, the head and the recipient’s journal
+window in one transaction. An incompatible or unavailable worker returns
+an error. Keep the last successful cursor and retry after recovery.
+
+New cells keep channel history in the journal and a smaller coordination
+snapshot under `state:journal-channels`. Posting a line no longer rewrites
+the conversation. Full dashboard snapshots reconstruct channels in sequence
+order. Existing cells retain the original inline `state` format on reads and
+writes. No migration runs. The original worker cannot serve newly formatted
+cells. For a reversible trial, use an isolated project with separate volumes.
+Keep an upgraded worker for any new cells you intend to retain. Preserve
+the journal, receipts, route index and project database together.
+
 ## Optional Claude Code SSE channel
 
 The `unicomplex-channel` adapter is a Claude Code research-preview channel.

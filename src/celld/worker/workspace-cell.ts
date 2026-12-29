@@ -18,6 +18,8 @@ import { apply, reduce, type ReducerCommand } from '../domain/reducer.js';
 import { query } from '../domain/queries.js';
 import type { CellWorkspaceState } from '../domain/state.js';
 import { decideDedup, type StoredReceipt } from './receipts.js';
+import { notifications } from './notifications.js';
+import { channelPage, eventWindow, hydrateChannels, JOURNAL_STATE } from './journal.js';
 import type { CellSqlStorage, CellState, WorkerEnv } from './runtime-types.js';
 
 function json(body: unknown, status = 200): Response {
@@ -54,6 +56,12 @@ const SCHEMA_SQL = [
      occurred_at TEXT NOT NULL,
      data_json TEXT NOT NULL
    )`,
+  `CREATE INDEX IF NOT EXISTS events_command ON events(command_id, sequence)`,
+  `CREATE INDEX IF NOT EXISTS events_type ON events(type, sequence)`,
+  `CREATE INDEX IF NOT EXISTS events_channel
+   ON events(json_extract(data_json, '$.problemId'), sequence) WHERE type = 'message_posted'`,
+  `CREATE INDEX IF NOT EXISTS events_message
+   ON events(json_extract(data_json, '$.message.id')) WHERE type = 'message_posted'`,
 ];
 
 export class WorkspaceCell {
@@ -78,7 +86,7 @@ export class WorkspaceCell {
         case 'queries':
           return this.handleQuery(workspaceId, await request.json());
         case 'snapshot':
-          return this.handleSnapshot(workspaceId);
+          return this.handleSnapshot(workspaceId, url.searchParams.get('channels') !== 'omit');
         case 'events':
           return this.handleEvents(url);
         default:
@@ -164,7 +172,7 @@ export class WorkspaceCell {
       } as Record<string, JsonValue>;
     }
 
-    const { state, revision } = this.readSnapshot(sql);
+    const { state, revision, inline } = this.readSnapshot(sql);
     const reducerCommand: ReducerCommand = {
       commandId: command.commandId,
       operation: command.operation,
@@ -225,11 +233,16 @@ export class WorkspaceCell {
     const lastEventSequence =
       persistedEvents.length > 0 ? Number(persistedEvents[persistedEvents.length - 1]?.sequence) : undefined;
 
-    sql.exec(
-      `INSERT INTO cell_meta (key, value) VALUES ('state', ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      JSON.stringify(outcome.state),
-    );
+    // Ordinary posts change only the channel. A journal-backed cell never
+    // needs to rewrite the aggregate on every line of the conversation.
+    if (inline || command.operation !== 'post_message' || command.payload.impactId !== undefined) {
+      sql.exec(
+        `INSERT INTO cell_meta (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        inline ? 'state' : JOURNAL_STATE,
+        JSON.stringify(inline ? outcome.state : { ...outcome.state, channels: {} }),
+      );
+    }
     sql.exec(
       `INSERT INTO cell_meta (key, value) VALUES ('revision', ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
@@ -267,24 +280,37 @@ export class WorkspaceCell {
     if (typeof operation !== 'string' || typeof actorId !== 'string') {
       return rejectionResponse(rejection('VALIDATION_FAILED', 'Query requires operation and actorId strings'), 400);
     }
-    const { state, revision } = this.state.storage.transactionSync(() => {
+    if (operation === 'poll_notifications') {
+      const result = this.state.storage.transactionSync(() => {
+        const sql = this.state.storage.sql;
+        for (const ddl of SCHEMA_SQL) sql.exec(ddl);
+        return notifications(sql, workspaceId, actorId, (payload ?? {}) as Record<string, JsonValue>);
+      });
+      return json(result);
+    }
+    const { outcome, revision } = this.state.storage.transactionSync(() => {
       const sql = this.state.storage.sql;
       for (const ddl of SCHEMA_SQL) sql.exec(ddl);
-      return this.readSnapshot(sql);
+      const { state, revision, inline } = this.readSnapshot(sql, operation !== 'read_channel' && operation !== 'workspace_digest');
+      if (state && !inline && operation === 'workspace_digest' && Object.hasOwn(state.members, actorId)) {
+        hydrateChannels(sql, state, true);
+      }
+      const outcome = query(state, operation, actorId, (payload ?? {}) as Record<string, JsonValue>,
+        inline ? undefined : filter => channelPage(sql, filter));
+      return { outcome, revision };
     });
-    const outcome = query(state, operation, actorId, (payload ?? {}) as Record<string, JsonValue>);
     if (!outcome.ok) {
       return json({ outcome: 'rejected', replayed: false, revision, rejection: outcome.rejection }, 200);
     }
-    void workspaceId;
     return json({ outcome: 'accepted', replayed: false, revision, result: outcome.result }, 200);
   }
 
-  private handleSnapshot(workspaceId: string): Response {
+  private handleSnapshot(workspaceId: string, channels: boolean): Response {
     const { state, revision, maxSequence } = this.state.storage.transactionSync(() => {
       const sql = this.state.storage.sql;
       for (const ddl of SCHEMA_SQL) sql.exec(ddl);
-      const snapshot = this.readSnapshot(sql);
+      const snapshot = this.readSnapshot(sql, !channels);
+      if (snapshot.state && channels && !snapshot.inline) hydrateChannels(sql, snapshot.state);
       const maxSeqRow = sql.exec(`SELECT COALESCE(MAX(sequence), 0) AS max_seq FROM events`).one();
       return { ...snapshot, maxSequence: Number(maxSeqRow.max_seq) };
     });
@@ -293,22 +319,21 @@ export class WorkspaceCell {
 
   private handleEvents(url: URL): Response {
     const after = Number(url.searchParams.get('after') ?? '0');
+    const changeId = url.searchParams.get('changeId');
     const limitParam = Number(url.searchParams.get('limit') ?? '100');
     const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(Math.floor(limitParam), 1000) : 100;
     if (!Number.isFinite(after) || after < 0) {
       return rejectionResponse(rejection('VALIDATION_FAILED', `'after' must be a non-negative number`), 400);
     }
-    const rows = this.state.storage.transactionSync(() => {
+    const { rows, more } = this.state.storage.transactionSync(() => {
       const sql = this.state.storage.sql;
       for (const ddl of SCHEMA_SQL) sql.exec(ddl);
-      return sql
-        .exec(
-          `SELECT sequence, aggregate_revision, event_id, type, command_id, actor_json, occurred_at, data_json
-           FROM events WHERE sequence > ? ORDER BY sequence ASC LIMIT ?`,
-          Math.floor(after),
-          limit,
-        )
-        .toArray();
+      const columns = 'sequence, aggregate_revision, event_id, type, command_id, actor_json, occurred_at, data_json';
+      if (changeId !== null) {
+        return eventWindow(sql, columns, "sequence > ? AND command_id = ? AND type = 'work_change_recorded'",
+          [Math.floor(after), changeId.slice(4)], 1);
+      }
+      return eventWindow(sql, columns, 'sequence > ?', [Math.floor(after)], limit);
     });
     const events = rows.map(row => ({
       schemaVersion: 'hub-event-v1',
@@ -326,20 +351,27 @@ export class WorkspaceCell {
       // eventId is `<workspaceId>:<sequence>`; recover the workspaceId prefix.
       event.workspaceId = event.eventId.slice(0, event.eventId.lastIndexOf(':'));
     }
-    return json({ events, count: events.length });
+    return json({ events, count: events.length, more });
   }
 
   // ---------------------------------------------------------------------------
 
-  private readSnapshot(sql: CellSqlStorage): { state: CellWorkspaceState | null; revision: number } {
-    const rows = sql.exec(`SELECT key, value FROM cell_meta WHERE key IN ('state', 'revision')`).toArray();
+  private readSnapshot(sql: CellSqlStorage, omitChannels = false) {
+    const value = omitChannels ? "CASE WHEN key = 'state' THEN json_set(value, '$.channels', json('{}')) ELSE value END" : 'value';
+    const rows = sql.exec(`SELECT key, ${value} AS value FROM cell_meta WHERE key IN ('state', 'revision', ?)`, JOURNAL_STATE).toArray();
+    let inline = false;
     let state: CellWorkspaceState | null = null;
     let revision = 0;
     for (const row of rows) {
-      if (row.key === 'state') state = JSON.parse(String(row.value)) as CellWorkspaceState;
+      if (row.key === 'state' || row.key === JOURNAL_STATE) {
+        if (state !== null) throw new Error('Ambiguous workspace storage format');
+        state = JSON.parse(String(row.value)) as CellWorkspaceState;
+        inline = row.key === 'state';
+      }
       if (row.key === 'revision') revision = Number(row.value);
     }
-    return { state, revision };
+    if ((state === null) !== (revision === 0)) throw new Error('Incomplete workspace snapshot');
+    return { state, revision, inline };
   }
 
   private readReceipt(sql: CellSqlStorage, commandId: string): StoredReceipt | undefined {

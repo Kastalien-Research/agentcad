@@ -59,6 +59,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       console.error(`[celld-it] KEEP_CELLD_STACK=1 — stack left up. Teardown: docker compose -f docker-compose.celld.yml -p ${config.projectName} down -v`);
       return;
     }
-    await compose(config, celldImage, ['down', '-v']);
+    // Build tags include a random run ID. Remove only the local images
+    // produced for this project, preserving the pinned upstream images.
+    await compose(config, celldImage, ['down', '-v', '--rmi', 'local']);
   };
 }
