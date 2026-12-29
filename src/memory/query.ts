@@ -171,6 +171,10 @@ export function query(tables: Relations, statement: unknown, bindings: unknown =
       stdio: ["pipe", "pipe", "ignore"],
     },
   );
+  // spawnSync reports a deadline through error.code, usually with a
+  // termination signal. Discard any buffered output before checking status.
+  if (child.error && "code" in child.error && child.error.code === "ETIMEDOUT") throw new Refusal("BUSY");
+  check(!child.error && child.signal === null && child.status !== null, "UNAVAILABLE");
   if (child.status !== 0) reject();
   return JSON.parse(child.stdout) as unknown[];
 }

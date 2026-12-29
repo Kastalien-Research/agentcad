@@ -300,6 +300,24 @@ describe("privacy, observation and grounding", () => {
     ).toEqual(["cited", "unknown"]);
   });
 
+  it("reports a worker deadline separately from denied SQL and never returns a partial aggregate", (t) => {
+    const s = scenario({ features: ["capture", "query"] });
+    t.onTestFinished(s.dispose);
+    const a = s.issue("worker", ["observer", "read"]);
+    for (let i = 0; i < 80; i++) s.act(a, "capture", { kind: "output" });
+    const run = (sql: string) =>
+      handle(a, { schema: protocol, op: "query", requestId: "bounded", params: { sql } });
+    const failure = { schema: protocol, requestId: "bounded" };
+    const count = "SELECT count(*) AS n FROM events";
+    expect(run(count)).toMatchObject({ items: [{ n: 80 }] });
+    // All events have the same kind. The legal aggregate would visit 80^5
+    // matches, so the real disposable worker must hit its 500 ms deadline.
+    const joins = ["b", "c", "d", "e"].map((name) => ` JOIN events AS ${name} ON a.kind=${name}.kind`);
+    expect(run(count + " AS a" + joins.join(""))).toEqual({ ...failure, error: "BUSY" });
+    expect(run("PRAGMA database_list")).toEqual({ ...failure, error: "QUERY_REJECTED" });
+    expect(run(count)).toMatchObject({ items: [{ n: 80 }] });
+  });
+
   it("limits SQL before launch and rejects probes, comments, extra statements and unknown fields", (t) => {
     const s = scenario({ features: ["query"] });
     t.onTestFinished(s.dispose);
