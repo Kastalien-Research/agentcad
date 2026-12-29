@@ -129,11 +129,21 @@ for (const host of ["claude", "codex"])
     }
     assert.deepEqual(lines.sort(), approved.sort());
     const turns = await call("turns", { session: listing.items[0].session, verbatim: true });
+    const startQuery = performance.now();
     const sql = await call("query", {
       sql: "SELECT ref,text FROM events WHERE kind=? ORDER BY ordinal LIMIT 12",
       bindings: ["returned"],
-    });
+    }).finally(() =>
+      t.diagnostic("Successor SQL round trip took " + Math.round(performance.now() - startQuery) + " ms"),
+    );
+    assert.equal(sql.stopReason, "complete");
     assert.deepEqual(sql.items.map((row) => row.text).sort(), approved);
+    const denied = await client.callTool({
+      name: "memory_query",
+      arguments: { params: { sql: "SELECT * FROM sqlite_master" } },
+    });
+    assert.equal(denied.isError, true);
+    assert.deepEqual(denied.structuredContent, { error: "QUERY_REJECTED", stopReason: "QUERY_REJECTED" });
     assert.equal(turns.items.flatMap((t) => t.events).length, 8);
     assert.equal(JSON.stringify(turns).includes(forbidden), false);
     assert.ok(!(await client.listTools()).tools.some((t) => t.name === "memory_capture"));

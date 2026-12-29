@@ -194,6 +194,17 @@ A standing policy chooses `bodyKinds`, `allowedMedia` and `sharedKinds` separate
 
 SQL operates on a fresh ordinary SQLite database in a disposable, restricted [Python worker](../../memory/reader.py). No project filename, service connection or credentials enter the worker. The broker projects at most 2,000 events and 4 MiB, with 512-byte text excerpts. Bind values using `?`. A single SELECT can use joins, filters, ordering, grouping and `count`, `min`, `max`, `length` or `coalesce`. Output is bounded to 50 rows and 16 KiB. Excess work rejects the statement. Linux adds address-space limits. A complete OS sandbox for hostile clients has not been qualified. Leave SQL disabled where those guarantees are required.
 
+Each query starts one worker. The broker waits at most 500 ms, including interpreter startup. The worker sets a 100 ms CPU timer and limits SQLite to 500,000 instructions. A successful result has `stopReason` set to `complete`. The broker discards all rows on failure and never retries a query. Narrow the selection before making any new request. Session listings and exact reads remain available under their own permissions.
+
+| Broker error | Query stop reason | Meaning |
+| --- | --- | --- |
+| `BUSY` | `QUERY_TIMEOUT` or `QUERY_CPU_TIMEOUT` | Wall time or CPU time expired. |
+| `QUERY_REJECTED` | `QUERY_REJECTED` | The statement was malformed or disallowed. |
+| `LIMIT` | `QUERY_INSTRUCTION_LIMIT` or `QUERY_OUTPUT_LIMIT` | The execution or output budget was exhausted. |
+| `UNAVAILABLE` | `QUERY_WORKER_FAILED` | The worker failed to start, exited unexpectedly or returned an invalid response. |
+
+The [worker tests](../../scripts/test-memory-query.mjs) check that a process emitting apparent rows before failing cannot produce a successful response. The [successor tests](../../scripts/test-memory-recovery.mjs) verify the MCP response and record the elapsed query time without logging statements or results.
+
 **Grounding.** A cooperating host can attach `grounding` and target paths to a proposal, or an authorized agent can call `ground` using the returned logical action ID. `none`, `unknown`, `cited` and an absent declaration have different meanings. Corrections name the current declaration in `supersedes`. Module IDs include their mapping revision. The real wiki glob resolver handles overlaps and ignored main-checkout fallback. An unallocatable multi-target citation remains at the action. Inspect `action_sources` and `module_links` by bound module or resource. Curated links, observed openings and declared citations stay separate. An opened reference can independently warrant a possible-match ping through `depend`. Neither a citation nor a topic score grants a contract.
 
 ## Coordination and versions

@@ -98,8 +98,18 @@ for (const name of ["capabilities", ...capabilities.operations]) {
     },
     async (input) => {
       assertProject();
-      const result = await call(client, name, input.params, input.requestId);
-      return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
+      try {
+        const result = await call(client, name, input.params, input.requestId);
+        return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
+      } catch (e) {
+        if (name !== "query" || !e.stopReason) throw e;
+        const error = { error: e.code, stopReason: e.stopReason };
+        return {
+          isError: true,
+          content: [{ type: "text", text: JSON.stringify(error) }],
+          structuredContent: error,
+        };
+      }
     },
   );
 }

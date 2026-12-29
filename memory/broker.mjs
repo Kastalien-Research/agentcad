@@ -16,6 +16,7 @@ import {
   uuid,
   hash,
   Fault,
+  QueryFault,
   decode,
 } from "./primitives.mjs";
 import { register, registryOps, registryReads } from "./registry.mjs";
@@ -204,7 +205,8 @@ export async function listen(home, { archive, clock = Date.now } = {}) {
       watches.delete(socket);
       socket.end(
         JSON.stringify({
-          error: e instanceof Fault ? e.message : "UNAVAILABLE",
+          error: e instanceof QueryFault ? e.code : e instanceof Fault ? e.message : "UNAVAILABLE",
+          stopReason: e instanceof QueryFault ? e.stopReason : undefined,
           schema: "uc.memory/1",
           requestId: request.requestId,
         }) + "\n",

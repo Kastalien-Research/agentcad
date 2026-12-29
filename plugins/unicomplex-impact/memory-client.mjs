@@ -31,7 +31,12 @@ export async function call(binding, op, params = {}, requestId = randomUUID(), o
           const message = JSON.parse(text.slice(0, split));
           text = text.slice(split + 1);
           if (message.requestId !== requestId || message.schema !== "uc.memory/1") throw new Error("INVALID");
-          if (message.error) throw new Error(message.error);
+          if (message.error) {
+            const error = new Error(message.stopReason ?? message.error);
+            error.code = message.error;
+            if (message.stopReason) error.stopReason = message.stopReason;
+            throw error;
+          }
           ready = true;
           if (onPing) {
             client.setTimeout(0);

@@ -14,6 +14,13 @@ export const note = z.string().trim().min(1).max(2048);
 export const schema = (fields) => z.object(fields).strict();
 export const now = () => Date.now();
 export class Fault extends Error {}
+export class QueryFault extends Fault {
+  constructor(code, stopReason) {
+    super(stopReason);
+    this.code = code;
+    this.stopReason = stopReason;
+  }
+}
 export function check(condition, code = "INVALID") {
   if (!condition) throw new Fault(code);
 }

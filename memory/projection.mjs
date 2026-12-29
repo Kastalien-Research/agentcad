@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { check, id, integer, schema, z } from "./primitives.mjs";
+import { check, id, integer, QueryFault, schema, z } from "./primitives.mjs";
 import { keyed } from "./vault.mjs";
 
 export const columns = {
@@ -80,8 +80,33 @@ export function evaluate(sql, bindings, view) {
     maxBuffer: 20000,
     encoding: "utf8",
   });
-  check(result.status === 0 && !result.error, "QUERY_REJECTED");
-  return { items: JSON.parse(result.stdout), truncated: false, warnings: [] };
+  // Check termination before reading any output. A killed or failed process
+  // may already have flushed apparent rows. Never retry a statement here.
+  if (result.error?.code === "ETIMEDOUT") throw new QueryFault("BUSY", "QUERY_TIMEOUT");
+  if (result.signal === "SIGPROF" || result.signal === "SIGXCPU")
+    throw new QueryFault("BUSY", "QUERY_CPU_TIMEOUT");
+  const failed = new QueryFault("UNAVAILABLE", "QUERY_WORKER_FAILED");
+  if (result.error || result.signal) throw failed;
+  if (result.status === 64) throw new QueryFault("QUERY_REJECTED", "QUERY_REJECTED");
+  if (result.status === 65) throw new QueryFault("LIMIT", "QUERY_INSTRUCTION_LIMIT");
+  if (result.status === 66) throw new QueryFault("LIMIT", "QUERY_OUTPUT_LIMIT");
+  if (result.status !== 0) throw failed;
+  let response;
+  try {
+    response = JSON.parse(result.stdout);
+  } catch {
+    throw failed;
+  }
+  const items = response?.items;
+  if (
+    response?.stopReason !== "complete" ||
+    !Array.isArray(items) ||
+    items.length > 50 ||
+    Buffer.byteLength(JSON.stringify(items)) > 16384 ||
+    !items.every((row) => row && typeof row === "object" && !Array.isArray(row))
+  )
+    throw failed;
+  return { items, stopReason: "complete", truncated: false, warnings: [] };
 }
 
 function links(v, action, record, fields, relation) {

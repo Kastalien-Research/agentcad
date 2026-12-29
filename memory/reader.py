@@ -16,21 +16,25 @@ ALLOWED = {"min", "max", "count", "length", "coalesce"}
 TOKEN = re.compile(r"[a-z_][a-z0-9_]*|[0-9]+|\?|<>|!=|<=|>=|[(),.<>*=]|\s+", re.I)
 
 
+class Rejected(Exception):
+    """Only statement validation and authorization can produce a denial."""
+
+
 def validate(statement, values):
     tokens = TOKEN.findall(statement)
     if not tokens or "".join(tokens) != statement:
-        raise ValueError
+        raise Rejected
     words = [token.lower() for token in tokens if not token.isspace()]
     if words[0] != "select" or words.count("select") != 1 or words.count("join") > 4:
-        raise ValueError
+        raise Rejected
     if len(words) > 512 or words.count("?") != len(values):
-        raise ValueError
+        raise Rejected
     if any(word in words for word in ("with", "over", "recursive", "cross", "pragma", "union", "attach", "window", "glob", "regexp")):
-        raise ValueError
+        raise Rejected
     # Only numeric LIMIT and OFFSET literals are accepted. Values are bound.
     for index, word in enumerate(words):
         if word.isdecimal() and (not index or words[index - 1] not in ("limit", "offset")):
-            raise ValueError
+            raise Rejected
     # Disallow implicit joins via comma in the FROM clause.
     collecting = False
     for word in words:
@@ -39,7 +43,7 @@ def validate(statement, values):
         if word in ("where", "group", "order", "limit"):
             collecting = False
         if collecting and word == ",":
-            raise ValueError
+            raise Rejected
 
 
 def execute():
@@ -103,19 +107,31 @@ def execute():
 
     db.set_authorizer(authorize)
     db.set_progress_handler(progress, 1000)
-    cursor = db.execute(sql, params)
-    names = [column[0] for column in cursor.description]
-    if len(set(names)) != len(names):
-        raise ValueError
-    result = [dict(zip(names, row)) for row in cursor.fetchmany(51)]
+    try:
+        cursor = db.execute(sql, params)
+        names = [column[0] for column in cursor.description]
+        if len(set(names)) != len(names):
+            raise Rejected
+        result = [dict(zip(names, row)) for row in cursor.fetchmany(51)]
+    except sqlite3.Error as exc:
+        if budget <= 0:
+            sys.exit(65)  # Instruction budget exhausted. Never return a partial aggregate.
+        if getattr(exc, "sqlite_errorcode", None) in (
+            sqlite3.SQLITE_AUTH, sqlite3.SQLITE_ERROR, sqlite3.SQLITE_MISMATCH,
+            sqlite3.SQLITE_RANGE, sqlite3.SQLITE_TOOBIG,
+        ) or isinstance(exc, sqlite3.ProgrammingError):
+            raise Rejected from None
+        raise
     data = json.dumps(result, separators=(",", ":"))
     if len(result) > 50 or len(data) > 16384:
-        raise ValueError
-    print(data)
+        sys.exit(66)  # Row or byte budget exhausted.
+    print('{"stopReason":"complete","items":' + data + "}")
 
 
 if __name__ == "__main__":
     try:
         execute()
+    except Rejected:
+        sys.exit(64)
     except Exception:
         sys.exit(1)
