@@ -5,7 +5,7 @@ import { evidence, type Experiment, filters, search, suggest, suggestion } from 
 import { Snapshot } from "./projection.js";
 import { investigate, question } from "./investigate.js";
 import { query, schema, type Row } from "./sql.js";
-import { Archive, chunkSize, readers, type Vault } from "./vault.js";
+import { Archive, chunkSize, graphemes, readers, type Vault } from "./vault.js";
 
 export const protocol = "uc.memory/1";
 const verbs = [
@@ -95,7 +95,6 @@ const neighborParams = z
   })
   .strict();
 
-const graphemes = new Intl.Segmenter("und", { granularity: "grapheme" });
 function exactText(raw: Buffer, lo: number, hi: number) {
   // A slice on its own cannot reveal a leading combining mark, a split
   // emoji sequence, or an empty range in the middle of a scalar.
@@ -148,15 +147,7 @@ function save(v: Vault, kind: string, filter: string, data: unknown) {
   requireThat(Buffer.byteLength(encoded) <= 4 * 1024 * 1024, "LIMIT");
   const n = v.d.one<{ n: number }>("SELECT COUNT(*) AS n FROM v.pages WHERE binding=?", v.b.tokenId)!.n;
   requireThat(n < 64, "LIMIT");
-  v.d.run(
-    "INSERT INTO v.pages VALUES(?,?,?,?,?,?)",
-    handle,
-    v.b.tokenId,
-    kind,
-    filter,
-    encoded,
-    Math.min(v.d.clock() + 60_000, v.b.until),
-  );
+  v.d.run("INSERT INTO v.pages VALUES(?,?,?,?,?,?)", handle, v.b.tokenId, kind, filter, encoded, v.validUntil);
   return handle;
 }
 function load(v: Vault, handle: string, kind: string, filter: string) {
@@ -169,6 +160,7 @@ function load(v: Vault, handle: string, kind: string, filter: string) {
       cached.until > v.d.clock(),
     "STALE_VIEW",
   );
+  v.limitValidity(cached.until);
   return JSON.parse(cached.data);
 }
 
@@ -288,11 +280,23 @@ export class Reader {
     const needs: Right[] =
       op === "query" ? ["sql"] : op === "state" || op === "suggest" || op === "investigate" ? ["state"] : [];
     return this.archive.access(token, which, readers, needs, (v) => {
+      v.limitValidity(v.d.clock() + 60_000);
       const stateVisible = !!v.b.task && v.b.rights.includes("state");
       result.asOf = v.cut;
       const { cursor: _cursor, limit: _limit, ...rest } = params;
       const { cursor, limit } = pageOptions.parse(params);
-      const binding = opaque(v.d.config.secret, [op, rest, limit, v.d.generation, v.row.retention]);
+      // Live state becomes stale on a new observation or challenge. Materialized
+      // history retains its original order, subject to current access and expiry.
+      const binding = opaque(v.d.config.secret, [
+        "cursor-v2",
+        op,
+        rest,
+        limit,
+        v.d.generation,
+        v.row.retention,
+        op === "state" ? v.cut : null,
+        v.b.run ? v.scope : null,
+      ]);
       function page(items: unknown[]) {
         result.items = items.slice(0, limit);
         if (items.length > limit) {
@@ -501,6 +505,7 @@ export class Reader {
       requireThat(experiment.gate!(v.b.sid) === "clear", "FENCED");
       const current = suggest(new Snapshot(v, true), suggestion.parse(params), experiment);
       requireThat(current.stamp === stamp, "STALE_VIEW");
+      v.assertFresh();
       submit(current);
     });
   }

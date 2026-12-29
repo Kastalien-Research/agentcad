@@ -2,7 +2,7 @@ import { z } from "zod";
 import { id, opaque, requireThat, sha, stable } from "./base.js";
 import { eventKind, type Item, ref } from "./events.js";
 import { type ClaimView, Snapshot, usable } from "./projection.js";
-import { excerpt, type Vault } from "./vault.js";
+import { excerpt, excerptBudget, graphemes, type Vault } from "./vault.js";
 
 export const terms = z
   .array(
@@ -67,27 +67,30 @@ export function search(v: Vault, f: Filter, count = 64, scopeOnly = false) {
   const where = predicates.length ? " WHERE " + predicates.join(" AND ") : "";
   const from = f.terms.length ? "v.docs JOIN v.events AS e ON e.seq=docs.rowid" : "v.events AS e";
   const rank = f.terms.length ? "bm25(docs)" : "0";
-  const rows = v.d.all<{ ref: string; score: number }>(
-    `SELECT e.ref,${rank} AS score FROM ${from}${where}
+  // Use FTS5's actual token match. Unicode case folding can change string length,
+  // and a substring of a longer token need not be a hit. The admission filter
+  // rejects literal braces in indexed text. Count original bytes before the marker.
+  const match = f.terms.length
+    ? `CASE WHEN e.bytes > ${excerptBudget} THEN instr(CAST(highlight(docs,0,'{','') AS BLOB),x'7b') - 1 END`
+    : "NULL";
+  const rows = v.d.all<{ ref: string; score: number; offset: number | null }>(
+    `SELECT e.ref,${rank} AS score,${match} AS offset FROM ${from}${where}
     ORDER BY score, e.ref LIMIT ?`,
     ...args,
     count,
   );
-  return rows.map(({ ref: target, score }) => {
+  return rows.map(({ ref: target, score, offset }) => {
     const row = v.get(target);
     const hit = evidence(row);
-    if (
-      hit.text !== null &&
-      f.terms.length &&
-      !f.terms.some((t) => hit.text?.toLowerCase().includes(t.toLowerCase()))
-    ) {
-      const body = v.bytes(row).toString();
-      const start = Math.min(...f.terms.map((t) => body.indexOf(t)).filter((n) => n >= 0));
-      if (Number.isFinite(start)) {
-        const lo = Buffer.byteLength(body.slice(0, start));
-        hit.text = excerpt(body.slice(start));
-        hit.range = [lo, lo + Buffer.byteLength(hit.text)];
-      }
+    if (offset !== null) {
+      const raw = v.bytes(row);
+      requireThat(offset >= 0 && offset < raw.length && !raw.includes(0x7b), "UNAVAILABLE");
+      const body = raw.toString();
+      const cluster = graphemes.segment(body).containing(raw.toString("utf8", 0, offset).length);
+      requireThat(cluster, "UNAVAILABLE");
+      const lo = Buffer.byteLength(body.slice(0, cluster.index));
+      hit.text = excerpt(body.slice(cluster.index)) || null;
+      hit.range = hit.text === null ? null : [lo, lo + Buffer.byteLength(hit.text)];
     }
     return { ...hit, score };
   });

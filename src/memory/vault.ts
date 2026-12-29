@@ -136,7 +136,7 @@ export class Archive {
         v.expire();
         const result = body(v);
         this.d.auth(token, roles, which, ...needs);
-        requireThat(!this.d.one("SELECT 1 FROM v.events WHERE expires<=? LIMIT 1", this.d.clock()), "STALE_VIEW");
+        v.assertFresh();
         return result;
       });
     } finally {
@@ -253,6 +253,7 @@ function nativeKey(d: Desk, b: { host: string; native: string; child: string }, 
 }
 
 export class Vault {
+  private deadline = Number.MAX_SAFE_INTEGER;
   readonly d: Desk;
   readonly b: Binding;
   readonly row: VaultRow;
@@ -271,6 +272,20 @@ export class Vault {
   }
   get cut() {
     return opaque(this.d.config.secret, [this.row.stamp, this.d.generation, this.b.tokenId]);
+  }
+  // A continuation or supporting fact can only shorten this transaction's lease.
+  limitValidity(until: number) {
+    this.deadline = Math.min(this.deadline, until);
+  }
+  get validUntil() {
+    return Math.min(this.deadline, this.b.until, this.b.expires);
+  }
+  assertFresh() {
+    const now = this.d.clock();
+    requireThat(
+      now < this.validUntil && !this.d.one("SELECT 1 FROM v.events WHERE expires<=? LIMIT 1", now),
+      "STALE_VIEW",
+    );
   }
   get scope(): Scope {
     let manifest: string | null = null;
@@ -587,11 +602,16 @@ export class Vault {
   }
 }
 
+export const graphemes = new Intl.Segmenter("und", { granularity: "grapheme" });
+export const excerptBudget = 256;
+
+/** A prefix of an admitted text or of a suffix starting at a grapheme boundary. */
 export function excerpt(text: string) {
-  let out = "";
-  for (const c of text) {
-    if (Buffer.byteLength(out) + Buffer.byteLength(c) > 256) break;
-    out += c;
+  if (Buffer.byteLength(text) <= excerptBudget) return text;
+  let bytes = 0;
+  for (const { segment, index } of graphemes.segment(text)) {
+    bytes += Buffer.byteLength(segment);
+    if (bytes > excerptBudget) return text.slice(0, index);
   }
-  return out;
+  return text;
 }

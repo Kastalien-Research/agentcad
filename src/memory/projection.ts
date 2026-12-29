@@ -231,6 +231,7 @@ export class Snapshot {
   private evaluate() {
     const v = this.v;
     const scope = v.scope;
+    const asOf = v.d.clock();
     const status = new Map(
       v.d.all<{ ref: string; status: ClaimStatus }>("SELECT * FROM v.veto").map((r) => [r.ref, r.status]),
     );
@@ -258,19 +259,16 @@ export class Snapshot {
       }
       if (c) {
         const expires = Math.min(e.admitted + c.validForMs, e.expires);
+        // Filtered and earlier pages can carry premises of later claims.
+        // Bound the complete projection before filtering or paginating it.
+        if (applicable && expires > asOf && !status.has(e.ref)) v.limitValidity(expires);
         const supporting = [...roots.values()].filter(
           (f) => f && f.subject === c.subject && f.predicate === c.predicate && f.value === c.value,
         );
         const state: ClaimStatus = !applicable
           ? "historical"
           : (status.get(e.ref) ??
-            (expires <= v.d.clock()
-              ? "expired"
-              : !valid
-                ? "unsupported"
-                : supporting.length >= 2
-                  ? "verified"
-                  : "working"));
+            (expires <= asOf ? "expired" : !valid ? "unsupported" : supporting.length >= 2 ? "verified" : "working"));
         valid &&= current(state);
         this.claims.set(e.ref, {
           ref: e.ref,

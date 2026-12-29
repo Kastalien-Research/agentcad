@@ -205,6 +205,67 @@ describe("private and shared authorized history", () => {
     expect(readFileSync(join(d.home, vid + ".sqlite")).includes(Buffer.from("leakvalue"))).toBe(false);
     expect(() => read(host, "read", { ref: receipts[0].ref })).toThrow("UNAVAILABLE");
   });
+  it("uses the original byte range of the first true FTS match and whole graphemes at both ends", () => {
+    const { a, token, read } = fixture();
+    a.provision();
+    const h = token("A", "host");
+    const prefix = "erroring " + "🌄 市 İ ".repeat(283);
+    // U+0600 shares a grapheme with the first letter, but FTS5 starts at the E.
+    for (const expected of ["ERROR", "ÉrRoR", "e\u0301rror", "\u0600ERROR"]) {
+      const target = prefix + expected + " " + "z ".repeat(Math.floor((254 - Buffer.byteLength(expected)) / 2));
+      const text = target + "e\u0301👩‍🔧";
+      const [row] = a.append(h, "project", [{ kind: "returned", nonce: uuid(), text }]);
+      const hits = read(h, "search", { terms: ["missing", "error"] }).items as {
+        ref: string;
+        range: [number, number];
+        text: string;
+      }[];
+      const hit = hits.find((hit) => hit.ref === row.ref)!;
+      const [lo, hi] = hit.range;
+      expect(lo).toBe(Buffer.byteLength(prefix));
+      expect(hi - lo).toBeLessThanOrEqual(256);
+      expect(hit.text).toContain(expected);
+      expect(hit.text).toBe(Buffer.from(text).subarray(lo, hi).toString());
+      expect(read(h, "read", { ref: row.ref, lo, hi, encoding: "text" }).items[0]).toMatchObject({ bytes: hit.text });
+    }
+    const [short] = a.append(h, "project", [{ kind: "returned", nonce: uuid(), text: "small ERROR here" }]);
+    expect(read(h, "search", { terms: ["error"] }).items).toContainEqual(
+      expect.objectContaining({ ref: short.ref, text: "small ERROR here", range: [0, 16] }),
+    );
+    expect(read(h, "search", { terms: ["erro"] }).items).toEqual([]);
+  });
+
+  it("omits a match too large to show as one grapheme without losing the evidence handle", () => {
+    const { a, token, read } = fixture();
+    a.provision();
+    const h = token("A", "host");
+    const text = "e" + "\u0301".repeat(130);
+    const [row] = a.append(h, "project", [{ kind: "returned", nonce: uuid(), text }]);
+    const result = read(h, "search", { terms: ["e"] });
+    expect(result.items[0]).toMatchObject({ ref: row.ref, range: null, text: null });
+    expect(read(h, "read", { ref: row.ref, encoding: "text" }).items[0]).toMatchObject({ bytes: text });
+  });
+
+  it("does not renew the original one-minute deadline when paging a frozen search", () => {
+    const { a, token, read, tick } = fixture();
+    a.provision();
+    const h = token("A", "host");
+    a.append(
+      h,
+      "project",
+      Array.from({ length: 4 }, () => ({ kind: "returned" as const, nonce: uuid(), text: "invoice" })),
+    );
+    const page = (cursor?: string) => read(h, "search", { terms: ["invoice"], limit: 1, cursor });
+    const first = page();
+    tick(59000);
+    const second = page(first.next);
+    expect(second.next).toBeDefined();
+    expect(second.asOf).toBe(first.asOf);
+    tick(1000);
+    expect(() => page(second.next)).toThrow("STALE_VIEW");
+    expect(page().next).toBeDefined();
+  });
+
   it("never ranks private documents or exposes their cursor, count, gap, claim or grant changes", () => {
     const { a, token, read, d } = fixture();
     a.provision();

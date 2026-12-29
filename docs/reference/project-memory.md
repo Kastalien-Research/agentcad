@@ -101,14 +101,21 @@ async () => {
 - `capabilities` and `describe` disclose the authorized operations and logical
   schema. `sessions`, `turns`, `coverage` and literal FTS5 `search` expose
   only admitted work. A callback return, denial, timeout and verified executor
-  outcome remain distinct. An open stream may have missed events.
+  outcome remain distinct. An open stream may have missed events. Search
+  excerpts use the index's actual match in the original UTF-8 bytes, with
+  whole graphemes and a 256-byte budget. If the first matching grapheme
+  alone exceeds that budget, the hit retains its evidence handle without
+  a text excerpt.
 - `read` checks the full object and digest. Use half-open byte ranges up to
   65,536 bytes. Binary and arbitrary cuts use base64. Text checks both endpoints
   against the complete UTF-8 grapheme sequence and returns `BYTE_BOUNDARY` on
   a split. A handle confers no authority. `neighbors` follows typed links.
 - `select` freezes permitted references for `query`. Pages use expiring
-  cursors bound to the connection, operation and filters. A withdrawal
-  invalidates cursors. A change of cut invalidates a selection. Default page
+  cursors bound to the connection, operation and filters. Paging never
+  extends the original 60-second deadline. A withdrawal invalidates cursors.
+  A change of cut invalidates a selection or live state cursor. Reissue
+  the query after `STALE_VIEW`, including when a supporting claim expires.
+  Frozen history retains its order across later admissions. Default page
   size is 8 and maximum is 50. The logical projection caps at 2,000 events.
   Larger projections decline SQL and conditioned ranking. Narrow searches
   and direct reads remain available. There is no million-row performance claim.
@@ -296,7 +303,7 @@ pnpm build
 node --test --test-concurrency=3 packages/decision-wiki/test/*.test.ts
 ```
 
-Local verification covered 765 Vitest checks including 29 memory cases,
+Local verification covered 771 Vitest checks including 35 memory cases,
 13 bundled wiki checks and 92 standalone tests. The memory suite includes
 independent processes, interrupted admission and lost replies, private
 controls, deletion, stale restores, callback races, grapheme cuts, SQL

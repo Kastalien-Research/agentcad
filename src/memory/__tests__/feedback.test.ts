@@ -69,6 +69,70 @@ function experiment() {
     },
   };
 }
+it("caps the whole state cursor chain at the first expiring premise, including filtered-out dependencies", () => {
+  const { read, report, host, tick } = experiment();
+  const premise = report({ claim: { ...claim, validForMs: 1100 } });
+  const derived = report({
+    claim: { ...claim, type: "entity" },
+    links: [{ ref: premise, relation: "based_on" }],
+  });
+  report({ claim: { ...claim, type: "entity" } });
+  report({ claim: { ...claim, type: "entity" } });
+  const page = (cursor?: string) => read(host, "state", { part: "entities", limit: 1, cursor });
+  const first = page();
+  expect(first.next).toBeDefined();
+  tick(1099);
+  const second = page(first.next);
+  expect(second.items[0]).toMatchObject({ status: "working" });
+  expect(second.next).toBeDefined();
+  expect(page(second.next).items[0]).toMatchObject({ ref: derived, status: "working" });
+  tick(1);
+  expect(() => page(second.next)).toThrow("STALE_VIEW");
+  const fresh = read(host, "state").items;
+  expect(fresh).toContainEqual(expect.objectContaining({ ref: premise, status: "expired" }));
+  expect(fresh).toContainEqual(expect.objectContaining({ ref: derived, status: "unsupported" }));
+  expect(page(page().next).items[0]).toMatchObject({ status: "working" });
+});
+
+it("discards a pending projection if a claim expired between computation and release", () => {
+  const { a, host, report, tick, state } = experiment();
+  report({ claim: { ...claim, validForMs: 10 } });
+  expect(state()[0].status).toBe("working");
+  expect(() =>
+    a.access(host, "project", ["host"], ["state"], (v) => {
+      const pending = new Snapshot(v, true).newestClaims();
+      expect(pending[0].status).toBe("working");
+      tick(10);
+      return pending;
+    }),
+  ).toThrow("STALE_VIEW");
+  expect(state()[0].status).toBe("expired");
+});
+
+it("invalidates a live state page on doubt but keeps raw evidence pages frozen", () => {
+  const { read, report, host, reporter, d, token } = experiment();
+  const prior = report();
+  report();
+  const page = (cursor?: string) => read(host, "state", { limit: 1, cursor });
+  const raw = (cursor?: string) => read(host, "search", { terms: ["reference"], limit: 1, cursor });
+  const state = page();
+  const evidence = raw();
+  expect(page(state.next).items[0]).toMatchObject({ ref: prior, status: "working" });
+  read(reporter, "challenge", { prior, reason: "The reference points to different metadata." });
+  expect(() => page(state.next)).toThrow("STALE_VIEW");
+  expect(page(page().next).items[0]).toMatchObject({ ref: prior, status: "questioned" });
+  expect(raw(evidence.next).asOf).toBe(evidence.asOf);
+  const fresh = page();
+  expect(() => read(token("B", "reader"), "state", { limit: 1, cursor: fresh.next })).toThrow("STALE_VIEW");
+  d.configure("state", false);
+  expect(() => page(fresh.next)).toThrow("UNSUPPORTED");
+  d.configure("state", true);
+  expect(() => page(fresh.next)).toThrow("STALE_VIEW");
+  const beforeRevoke = page();
+  d.revoke(host);
+  expect(() => page(beforeRevoke.next)).toThrow("UNAUTHENTICATED");
+});
+
 it("uses a single conjecture for both lanes, preserves explicit choices and cancels a queued step on reasoned doubt", () => {
   const { host, reporter, birch, cedar, suggest, report, config, api, input, state, read, a, hold } = experiment();
   expect(suggest().route).toBe("raw_search");
