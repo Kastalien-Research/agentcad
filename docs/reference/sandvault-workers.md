@@ -155,6 +155,9 @@ supervisor decision may be needed for gated modules.
 An open supervisor checks the durable pending inbox on startup and while a
 worker is idle. An impact arriving mid-turn waits for the next turn. The
 same native session resumes to read the evidence, reply and acknowledge.
+On Hubs that track directed questions, each answer links to a question
+the worker read. A new question can wake that worker again even after
+the original impact has been acknowledged.
 An unanswered notification is surfaced for attention instead of repeatedly
 spending model turns. Each turn has a one-hour deadline. Intents last 24
 hours and renew at the next run near expiry. After a crash, inspect an

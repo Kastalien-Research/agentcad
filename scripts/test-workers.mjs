@@ -12,7 +12,7 @@ import { connectHub } from "../plugins/unicomplex-impact/hub.mjs";
 import { enableProject, projectLocation, supervisorActivity } from "../plugins/unicomplex-impact/project.mjs";
 import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 import { activity, hostCommand } from "./supervisor.mjs";
-import { bind, createBridge, pending } from "./workers/bridge.mjs";
+import { bind, createBridge, notices, pending } from "./workers/bridge.mjs";
 import { codexArgs } from "./workers/clients.mjs";
 import { hostKey, protectedHub } from "./workers/host.mjs";
 import { manager, savedWorkers } from "./workers/manager.mjs";
@@ -214,6 +214,55 @@ test("a guest cannot impersonate another worker, publish, acknowledge without di
   await call("reply", { impactId: "ours", content: "Verified the change." });
   await call("acknowledge", ack);
   assert.deepEqual(await call("inbox", {}), []);
+});
+
+test("answer only questions read for this impact and wake again for follow-ups after acknowledgment", async () => {
+  const w = create();
+  const impactId = "ours";
+  const question = messageId => ({ messageId, recipientAgentId: w.agentId });
+  const impact = { impactId, targetAgentId: w.agentId, targetProblemId: w.problemId, changeId: "change",
+    sourceAgentId: "source", status: "pending", openQuestions: [question("first"), question("second")] };
+  const messages = [{ id: "first", impactId }, { id: "second", impactId }];
+  const hub = async (method, args) => {
+    switch (method) {
+      case "listImpacts":
+        assert.equal(args.needsAttention, true);
+        return { impacts: [impact] };
+      case "readWorkspaceEvents":
+        return { events: [{ type: "work_change_recorded", data: { change: { changeId: "change" } } }] };
+      case "readChannel":
+        return { messages: args.messageId ? messages.filter(m => m.id === args.messageId) : messages.slice(-1) };
+      case "postMessage": {
+        assert.equal(args.impactId, impactId);
+        const message = { id: randomUUID(), impactId, agentId: w.agentId, content: args.content, replyTo: args.replyTo };
+        messages.push(message);
+        impact.openQuestions = impact.openQuestions.filter(q => q.messageId !== message.replyTo);
+        return { message };
+      }
+      case "acknowledgeImpact": impact.status = "acknowledged"; return { impact };
+      default: throw new Error("Unexpected method " + method);
+    }
+  };
+  const call = createBridge(hub, w, () => {});
+  const reply = { impactId, content: "Checked." };
+  const ack = { impactId, disposition: "accepted", note: "Reviewed." };
+  await assert.rejects(call("reply", reply), /Read/);
+  const view = await call("read_impact", { impactId });
+  assert.deepEqual(view.messages.map(m => m.id).sort(), ["first", "second"]);
+  await assert.rejects(call("reply", reply), /replyTo/);
+  await assert.rejects(call("reply", { ...reply, replyTo: "unrelated" }), /replyTo/);
+  assert.equal((await call("reply", { ...reply, replyTo: "first" })).replyTo, "first");
+  await assert.rejects(call("acknowledge", ack), /Answer/);
+  assert.equal((await call("reply", reply)).replyTo, "second");
+  await call("acknowledge", ack);
+  assert.deepEqual(await pending(hub, w), []);
+  impact.openQuestions.push(question("follow-up"));
+  messages.push({ id: "follow-up", impactId });
+  assert.deepEqual(notices(w, await pending(hub, w)), [impactId, "follow-up"]);
+  await assert.rejects(call("reply", reply), /Read/);
+  await call("read_impact", { impactId });
+  assert.equal((await call("reply", reply)).replyTo, "follow-up");
+  assert.deepEqual(await pending(hub, w), []);
 });
 
 test("both clients hold every parallel first write and require their own model boundary, including after compaction", async t => {

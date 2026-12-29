@@ -48,9 +48,17 @@ export async function bind(hub, w, save) {
   }
 }
 
+// Some Hubs also track directed questions independently of acknowledgment.
+// Use only questions addressed to this identity in its own assigned task.
+const questions = (w, impact) => (impact.openQuestions ?? [])
+  .filter(q => q.recipientAgentId === w.agentId).map(q => q.messageId);
+
+export const notices = (w, inbox) => inbox.flatMap(i => [i.impactId, ...questions(w, i)]);
+
 export async function pending(hub, w) {
-  const result = await hub("listImpacts", { ...scope(w), targetAgentId: w.agentId, status: "pending" });
-  return result.impacts.filter(i => i.targetAgentId === w.agentId && i.targetProblemId === w.problemId && i.status === "pending");
+  const result = await hub("listImpacts", { ...scope(w), targetAgentId: w.agentId, needsAttention: true });
+  return result.impacts.filter(i => i.targetAgentId === w.agentId && i.targetProblemId === w.problemId &&
+    (i.status === "pending" || questions(w, i).length));
 }
 
 async function origin(hub, w, changeId) {
@@ -99,8 +107,10 @@ function decisionHook(w, input) {
 }
 
 export function createBridge(hub, w, save) {
-  const read = new Set();
-  const channel = async () => (await hub("readChannel", { ...scope(w), problemId: w.problemId, limit: 30 })).messages;
+  const read = new Map();
+  const channel = async (selector = {}) => (await hub("readChannel", {
+    ...scope(w), problemId: w.problemId, limit: 30, ...selector,
+  })).messages;
   return async (name, input) => {
     if (Date.parse(w.leaseUntil) <= Date.now()) throw new Error("Worker lease expired.");
     if (name === "hook") {
@@ -133,23 +143,38 @@ export function createBridge(hub, w, save) {
     const { impactId } = args;
     const impact = inbox.find(i => i.impactId === impactId);
     if (!impact) throw new Error("No such pending impact for this assignment.");
+    const open = questions(w, impact);
     if (name === "read_impact") {
       const change = await origin(hub, w, impact.changeId);
       const messages = await channel();
-      read.add(impactId);
+      for (const messageId of open) {
+        if (!messages.some(m => m.id === messageId)) {
+          const question = (await channel({ messageId })).find(m => m.id === messageId && m.impactId === impactId);
+          if (!question) throw new Error("Could not retrieve an open question.");
+          messages.push(question);
+        }
+      }
+      read.set(impactId, open);
       return { impact, change, messages };
     }
     if (!read.has(impactId)) throw new Error("Read the impact before responding.");
     const prefix = "[" + impactId + "] ";
     if (name === "reply") {
       const content = prefix + args.content;
-      const { message } = await mutate(hub, w, "postMessage", { problemId: w.problemId, content });
-      if (!(await channel()).some(m => m.id === message.id && m.content === content && m.agentId === w.agentId)) {
+      const replyTo = args.replyTo ?? (open.length === 1 ? open[0] : undefined);
+      if ((replyTo || open.length) && (!open.includes(replyTo) || !read.get(impactId).includes(replyTo))) {
+        throw new Error("Read the current impact and name the open question in replyTo.");
+      }
+      const addressing = impact.sourceAgentId || replyTo ? { impactId, replyTo } : {};
+      const { message } = await mutate(hub, w, "postMessage", { problemId: w.problemId, content, ...addressing });
+      if (!(await channel({ messageId: message.id })).some(m => m.id === message.id && m.content === content &&
+          m.agentId === w.agentId && (!replyTo || (m.replyTo === replyTo && m.impactId === impactId)))) {
         throw new Error("Worker reply could not be verified.");
       }
       return message;
     }
     if (name === "acknowledge") {
+      if (open.length) throw new Error("Answer the open questions before acknowledging this impact.");
       if (!(await channel()).some(m => m.agentId === w.agentId && m.content.startsWith(prefix))) {
         throw new Error("Discuss the impact in its channel first.");
       }

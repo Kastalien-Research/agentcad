@@ -23,9 +23,10 @@ export const assignment = z.object({
 export const inScope = (file, scopes) => scopes.some(root => file === root || file.startsWith(root + "/"));
 
 export const workerTools = {
-  inbox: ["List pending impacts for this assignment.", {}],
-  read_impact: ["Read a pending impact, its originating change and this task's channel.", { impactId: id }],
-  reply: ["Discuss a change in this task's channel before acknowledging it.", { impactId: id, content: text }],
+  inbox: ["List pending impacts and open questions for this assignment.", {}],
+  read_impact: ["Read an impact, its originating change, open questions and this task's channel.", { impactId: id }],
+  reply: ["Discuss a change in this task's channel. If there are several open questions, supply the message ID in replyTo.",
+    { impactId: id, content: text, replyTo: id.optional() }],
   acknowledge: ["Acknowledge a discussed impact.", {
     impactId: id, disposition: z.enum(["accepted", "not_applicable"]), note: text,
   }],
