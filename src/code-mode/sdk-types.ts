@@ -12,6 +12,13 @@
  * - vars:    src/code-mode/vars-operations.ts (VARS_OPERATIONS catalog)
  */
 
+/** A single authenticated capability set. Never construct from request arguments. */
+export interface MemoryPort {
+  catalog: Record<string, { title: string; description: string; category: string; sdkMethod: string; readOnly: boolean }>;
+  call(op: string, input: Record<string, unknown>): unknown;
+  requireHandle(value: unknown): void;
+}
+
 export const TB_SDK_TYPES = `\`\`\`ts
 type HubProfile = "MANAGER" | "ARCHITECT" | "DEBUGGER" | "SECURITY" | "RESEARCHER" | "REVIEWER";
 
