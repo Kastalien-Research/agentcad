@@ -311,6 +311,31 @@ describe("an independent history broker", () => {
     expect(a.one("investigate", { ref: follow.ref }).operations).toBe(2);
   });
 
+  it("discards a timed-out SQL aggregate without confusing it with a rejected statement or an empty result", () => {
+    const a = f.bind("one", [...access], { classes });
+    for (let i = 0; i < 64; i++) a.capture({ kind: "response", text: "control" });
+    const ask = (sql: string) => a.broker.handle(JSON.stringify({ schema: wire, requestId: uid(), op: "query", params: { sql } }));
+    const count = "SELECT count(*) AS n FROM events";
+    expect(ask(count)).toMatchObject({ items: [{ n: 64 }] });
+    // All rows share the same kind. The allowed four joins require the
+    // disposable worker to count 64^5 tuples, well beyond its wall deadline.
+    const slow = count + " AS a JOIN events AS b ON a.kind=b.kind JOIN events AS c ON a.kind=c.kind" +
+      " JOIN events AS d ON a.kind=d.kind JOIN events AS e ON a.kind=e.kind";
+    expect(ask(slow)).toEqual({ schema: wire, error: "BUSY" });
+    expect(ask("PRAGMA journal_mode")).toEqual({ schema: wire, error: "QUERY_REJECTED" });
+    expect(ask("SELECT missing.kind FROM events")).toEqual({ schema: wire, error: "QUERY_REJECTED" });
+    expect(ask(count)).toMatchObject({ items: [{ n: 64 }] });
+  });
+
+  it("withholds all SQL rows when the output budget is exceeded", () => {
+    const a = f.bind("one", [...access], { classes });
+    for (let i = 0; i < 4; i++) a.capture({ kind: "response", text: "control ".repeat(512) });
+    const result = a.broker.handle(JSON.stringify({ schema: wire, requestId: uid(),
+      op: "query", params: { sql: "SELECT text FROM events" } }));
+    expect(result).toEqual({ schema: wire, error: "LIMIT" });
+    expect(a.one("query", { sql: "SELECT count(*) AS n FROM events" })).toEqual({ n: 4 });
+  });
+
   it("registers Code Mode per connection, rechecks grants, and refuses a second mutation", async () => {
     const a = f.bind("one", ["read", "body", "report"], { classes: ["report"], destination: "model", host: "codex" });
     const memory = memoryAdapter(a.broker);

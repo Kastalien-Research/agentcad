@@ -108,6 +108,10 @@ function compile(input: string, valueCount: number) {
   return { tables: [...tables], sql: output.join(" ") + " " + limit };
 }
 
+// The worker sends complete rows on success. Recognized refusals use
+// dedicated exit codes so the broker never has to interpret SQLite stderr.
+const rejected = 64;
+const oversized = 65;
 const worker = String.raw`
 const { DatabaseSync, constants } = require("node:sqlite");
 const { sql, values, schema, tables, functions } = JSON.parse(require("node:fs").readFileSync(0,"utf8"));
@@ -128,9 +132,16 @@ if (db.setAuthorizer) db.setAuthorizer((code, first, second) => {
 });
 const result = [];
 let budget = 16384;
-for (const item of db.prepare(sql).iterate(...values)) {
+let statement;
+try { statement = db.prepare(sql); }
+catch (error) {
+  // SQLITE_ERROR (e.g. an unresolved column) or SQLITE_AUTH.
+  if (error.errcode === 1 || error.errcode === 23) process.exit(${rejected});
+  process.exit(1);
+}
+for (const item of statement.iterate(...values)) {
   budget -= Buffer.byteLength(JSON.stringify(item)) + 1;
-  if (budget < 2) throw new Error();
+  if (budget < 2) process.exit(${oversized});
   result.push(item);
 }
 db.close();
@@ -148,6 +159,17 @@ export function query(tables: Tables, params: unknown): unknown[] {
   const result = spawnSync(process.execPath,
     ["--permission", "--max-old-space-size=64", "--no-warnings", "--input-type=commonjs", "-e", worker],
     { input, encoding: "utf8", env: {}, cwd: "/", timeout: 500, maxBuffer: 16384, killSignal: "SIGKILL" });
-  check(result.status === 0 && !result.error && !result.signal, "QUERY_REJECTED");
-  return JSON.parse(result.stdout);
+  // A deadline can leave both a kill signal and buffered output. Check the
+  // timeout first and discard all output on every unsuccessful attempt.
+  const failure: NodeJS.ErrnoException | undefined = result.error;
+  check(failure?.code !== "ETIMEDOUT", "BUSY");
+  check(!failure && !result.signal, "UNAVAILABLE");
+  check(result.status !== rejected, "QUERY_REJECTED");
+  check(result.status !== oversized, "LIMIT");
+  check(result.status === 0, "UNAVAILABLE");
+  let output: unknown;
+  try { output = JSON.parse(result.stdout); }
+  catch { check(false, "UNAVAILABLE"); }
+  check(Array.isArray(output), "UNAVAILABLE");
+  return output;
 }

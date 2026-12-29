@@ -210,8 +210,14 @@ to the worker. The worker also sets a SQLite authorizer where supported.
 The Node 22 implementation depends on the compiler, projected tables and
 worker isolation. Queries return at most 50 rows and 16 KiB. SQL and
 derived views require a complete authorized projection of at most 2,000
-events and 4 MiB. A limit error withholds that view. Basic stream paging,
-FTS and exact reads remain separate.
+events and 4 MiB.
+
+A query that reaches the deadline returns `BUSY`. An unavailable worker
+returns `UNAVAILABLE`. The broker makes one attempt and withholds all rows
+on failure. Back off before another attempt or narrow the query.
+Malformed or disallowed SQL returns `QUERY_REJECTED`. Oversized input
+projections and results return `LIMIT`. Basic stream paging, FTS and exact
+reads remain separate.
 
 `mcp FILE TREE` starts a stdio server for an approved model destination.
 Use `uc_search` with `{"audience":"project","params":{"terms":["invoice"]}}`,
