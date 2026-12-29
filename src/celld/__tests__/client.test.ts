@@ -5,12 +5,27 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { createCelldClient } from '../client.js';
+import { coordinationHealth, createCelldClient } from '../client.js';
+import { CELL_PROFILE } from '../contracts.js';
 import { CelldError } from '../errors.js';
 import type { HubCommandV1, HubEventV1 } from '../contracts.js';
 
 const ENDPOINT_A = 'http://celld-a.test';
 const ENDPOINT_B = 'http://celld-b.test';
+
+describe('worker readiness', () => {
+  it('reports disabled, unavailable and mixed versions without leaking the configured addresses', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ profile: CELL_PROFILE }));
+    const check = (endpoints = [ENDPOINT_A, ENDPOINT_B]) =>
+      coordinationHealth({ endpoints, timeoutMs: 100, fetchImpl });
+    expect(await check([])).toMatchObject({ status: 'disabled', ready: 0 });
+    fetchImpl.mockRejectedValueOnce(new Error('private address'));
+    expect(await check()).toEqual({ status: 'unavailable', configured: 2, ready: 1, profile: CELL_PROFILE });
+    fetchImpl.mockResolvedValueOnce(Response.json({ profile: 'other' }));
+    expect(await check()).toMatchObject({ status: 'incompatible', ready: 1 });
+    expect(await check()).toMatchObject({ status: 'ready', ready: 2 });
+  });
+});
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

@@ -31,7 +31,7 @@ async function readChangeImpacts(call: Hub, changeId: string) {
   const seen = new Set<string>();
   let after: string | undefined;
   for (;;) {
-    const result = page.parse(await call("listImpacts", { changeId, ...(after ? { after } : {}) }));
+    const result = page.parse(await call("listImpacts", { changeId, headersOnly: true, ...(after ? { after } : {}) }));
     matches.push(...result.impacts);
     if (!result.next) return matches;
     after = result.next.after;

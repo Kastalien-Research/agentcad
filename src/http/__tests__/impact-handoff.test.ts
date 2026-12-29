@@ -82,7 +82,10 @@ it("serves the same skill alongside impact events on stateless MCP", async () =>
     });
     const { tools } = (await rpc("tools/list")).result;
     expect(tools.map((tool: { name: string }) => tool.name).sort()).toEqual(["thoughtbox_execute", "thoughtbox_search"]);
-    expect((await rpc("events/list")).result.events).toMatchObject([{ name: "impact_detected" }]);
+    const descriptors = (await rpc("events/list")).result.events;
+    expect(descriptors.map((event: { name: string }) => event.name)).toEqual(["impact_detected", "handoff_ready"]);
+    expect(Object.keys(descriptors[0].payloadSchema.properties)).toEqual(["impactId"]);
+    expect(Object.keys(descriptors[1].payloadSchema.properties)).toEqual(["impactId", "messageId"]);
     expect((await rpc("skills/list")).result).toMatchObject({ ...complete, skills: [entry] });
     expect((await rpc("skills/get", { uri })).result).toMatchObject({ ...complete, skill: entry });
     expect((await rpc("resources/read", { uri })).result.contents).toEqual(contents);

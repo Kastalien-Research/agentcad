@@ -1,7 +1,7 @@
 [
   {
     "name": "unicomplex-impact",
-    "description": "Receive targeted Unicomplex impact IDs from the workspace",
+    "description": "Receive targeted Unicomplex impact and reply IDs from the workspace",
     "command": "node \"${CLAUDE_PLUGIN_ROOT}/ide-watch.mjs\" claude"
   }
 ]

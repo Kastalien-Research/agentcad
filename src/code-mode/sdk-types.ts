@@ -152,7 +152,7 @@ interface TB {
     /** Completion on celld requires the current assignee's intentGeneration (caller's if unassigned) and no pending blocking impacts on this problem. */
     updateProblem(args: { workspaceId: string; problemId: string; status: "open" | "in-progress" | "resolved" | "closed"; resolution?: string; output?: Record<string, unknown>; intentGeneration?: number; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     /** On celld, repeat collection reads with original filters plus ...next until next is absent. Join any fragment.json parts for one large record and parse once. */
-    listProblems(args: { workspaceId: string; agentId?: string; status?: "open" | "in-progress" | "resolved" | "closed"; assignedTo?: string; problemId?: string; after?: string; fragment?: string }): Promise<unknown>;
+    listProblems(args: { workspaceId: string; agentId?: string; status?: "open" | "in-progress" | "resolved" | "closed"; assignedTo?: string; problemId?: string; includeIntents?: boolean; after?: string; fragment?: string }): Promise<unknown>;
     addDependency(args: { workspaceId: string; problemId: string; dependsOnProblemId: string; agentId?: string }): Promise<unknown>;
     removeDependency(args: { workspaceId: string; problemId: string; dependsOnProblemId: string; agentId?: string }): Promise<unknown>;
     readyProblems(args: { workspaceId: string }): Promise<unknown>;
@@ -166,8 +166,9 @@ interface TB {
     markConsensus(args: { workspaceId: string; name: string; description: string; thoughtRef: number; branchId?: string; agentId?: string }): Promise<unknown>;
     endorseConsensus(args: { workspaceId: string; consensusId: string; agentId?: string }): Promise<unknown>;
     listConsensus(args: { workspaceId: string }): Promise<unknown>;
-    postMessage(args: { workspaceId: string; problemId: string; content: string; ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string }; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
-    readChannel(args: { workspaceId: string; problemId: string; agentId?: string; since?: string; messageId?: string; limit?: number; after?: string; fragment?: string }): Promise<unknown>;
+    /** On celld, use impactId in the affected problem's channel to notify the other participant. replyTo answers one open question. requestReply asks a new one. */
+    postMessage(args: { workspaceId: string; problemId: string; content: string; impactId?: string; requestReply?: boolean; replyTo?: string; ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string }; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
+    readChannel(args: { workspaceId: string; problemId: string; agentId?: string; since?: string; messageId?: string; impactId?: string; limit?: number; after?: string; fragment?: string }): Promise<unknown>;
     postSystemMessage(args: { workspaceId: string; problemId: string; content: string; ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string } }): Promise<unknown>;
     workspaceStatus(args: { workspaceId: string }): Promise<unknown>;
     workspaceDigest(args: { workspaceId: string }): Promise<unknown>;
@@ -197,10 +198,10 @@ interface TB {
      */
     /** leaseUntil (ISO 8601) is required; the intent is treated as expired for matching after it passes. */
     declareWorkIntent(args: { workspaceId: string; problemId: string; readScopes?: string[]; writeScopes?: string[]; contractRefs?: string[]; assumptionIds?: string[]; branchId?: string; leaseUntil: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
-    /** Matches against every OTHER agent's active, unexpired work intents; the change author is excluded. 'blocking' severity gates that agent's problem completion until acknowledged. */
-    recordWorkChange(args: { workspaceId: string; kind: string; summary: string; scopes?: string[]; contractRefs?: string[]; assumptionIds?: string[]; severity: "blocking" | "advisory"; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
-    /** Returns { impacts, count, coordination }. Set targetAgentId to scope the results to that recipient. Each impact includes its impactId, changeId, targetProblemId and targetIntentGeneration. */
-    listImpacts(args: { workspaceId: string; agentId?: string; targetAgentId?: string; sourceAgentId?: string; impactId?: string; changeId?: string; status?: "pending" | "acknowledged"; after?: string; fragment?: string }): Promise<unknown>;
+    /** Returns contacts with reasons and channel IDs. openingQuestion posts your question to each affected channel in the same transaction. To add a disjoint dependency, name an active intent from listProblems({includeIntents:true}) in alsoNotify. */
+    recordWorkChange(args: { workspaceId: string; kind: string; summary: string; openingQuestion?: string; alsoNotify?: Array<{ problemId: string; agentId: string; intentGeneration: number; reason: string }>; scopes?: string[]; contractRefs?: string[]; assumptionIds?: string[]; severity: "blocking" | "advisory"; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
+    /** needsAttention selects your pending impacts and unanswered questions addressed to you, even after acknowledgment. Inspect sourceAgentId, targetAgentId, targetProblemId, targetIntentGeneration, changeId, matchingReasons and openQuestions. */
+    listImpacts(args: { workspaceId: string; agentId?: string; targetAgentId?: string; targetProblemId?: string; needsAttention?: boolean; headersOnly?: boolean; sourceAgentId?: string; impactId?: string; changeId?: string; status?: "pending" | "acknowledged"; after?: string; fragment?: string }): Promise<unknown>;
     /** Durable; must precede completing a problem with a pending blocking impact against it. */
     acknowledgeImpact(args: { workspaceId: string; impactId: string; disposition: "accepted" | "not_applicable"; note?: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     /** Returns { events, count, coordination } from the durable journal. Rows include eventId, sequence, type and data. Page forward with the last sequence; after defaults to 0, limit defaults to 100. */

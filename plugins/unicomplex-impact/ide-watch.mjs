@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { requireLoadedThread } from "./codex-session.mjs";
-import { connectHub } from "./hub.mjs";
-import { notifySession, watchSession } from "./project.mjs";
+import { watchBinding, watchSession } from "./project.mjs";
 
 async function readBinding(file, deadline) {
   for (;;) {
@@ -37,12 +36,7 @@ async function start() {
     throw new Error("A session binding needs url, workspaceId and agentId.");
   }
   if (host === "codex") await requireLoadedThread(appServer, threadId);
-  const { initialImpactCursor, impactPages } = connectHub(url);
-  const scope = { workspaceId, agentId };
-  const startCursor = await initialImpactCursor(scope);
-  for await (const page of impactPages(scope, startCursor)) {
-    await notifySession({ host, threadId, appServer }, page.impactIds);
-  }
+  await watchBinding({ workspaceId, agentId }, url, { host, threadId, appServer });
 }
 
 try {

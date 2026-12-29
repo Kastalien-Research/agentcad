@@ -25,7 +25,7 @@ import {
   type ThoughtStoreAdapter,
 } from "./hub/thought-store-adapter.js";
 import { createHubApiSurface, shouldWarnOnExposedLocalMode } from "./http/hub-http.js";
-import { createCelldClient } from "./celld/client.js";
+import { coordinationHealth, createCelldClient } from "./celld/client.js";
 import { createBackendRegistry } from "./celld/backend-registry.js";
 import { createRoutedHubHandler } from "./celld/routed-handler.js";
 import { createHubReadModel } from "./celld/read-model.js";
@@ -298,6 +298,11 @@ async function startHttpServer() {
     })
   );
 
+  app.get("/health/coordination", async (_: Request, res: Response) => {
+    const result = await coordinationHealth({ endpoints: celldEndpoints, timeoutMs: 2000 });
+    res.status(result.status === "ready" ? 200 : 503).json(result);
+  });
+
   app.get("/info", (_: Request, res: Response) =>
     res.json({
       status: "ok",
@@ -305,7 +310,7 @@ async function startHttpServer() {
       workspaceId: LOCAL_WORKSPACE_ID,
       dataDir,
       tools: ["thoughtbox_search", "thoughtbox_execute"],
-      endpoints: ["/mcp", "/mcp/modern", "/hub/api", "/events", "/dashboard", "/health", "/info"],
+      endpoints: ["/mcp", "/mcp/modern", "/hub/api", "/events", "/dashboard", "/health", "/health/coordination", "/info"],
     })
   );
 

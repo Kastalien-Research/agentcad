@@ -12,6 +12,8 @@ import type { CelldRejection } from './errors.js';
 
 export const COMMAND_SCHEMA_VERSION = 'hub-command-v1' as const;
 export const EVENT_SCHEMA_VERSION = 'hub-event-v1' as const;
+/** Deployment compatibility. Bump the Compose worker labels at the same time. */
+export const CELL_PROFILE = 'handoff-1';
 
 export {
   CELLD_ERROR_CODES,

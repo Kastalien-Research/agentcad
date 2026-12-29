@@ -45,6 +45,13 @@ export interface CellChannelMessage {
   content: string;
   timestamp: string;
   ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string };
+  /** Linked messages stay in the impacted task. The cell derives the recipient. */
+  impactId?: string;
+  recipientAgentId?: string;
+  requestReply?: true;
+  replyTo?: string;
+  /** Posted in the original publication. Its impact already wakes the recipient. */
+  opening?: true;
 }
 
 export interface WorkIntentV1 {
@@ -69,7 +76,7 @@ export interface WorkIntentV1 {
 export type ImpactSeverity = 'blocking' | 'advisory';
 
 export interface ImpactMatchingReason {
-  kind: 'scope' | 'contractRef' | 'assumptionId';
+  kind: 'scope' | 'contractRef' | 'assumptionId' | 'explicit';
   source: string;
   target: string;
 }
@@ -88,6 +95,9 @@ export interface ImpactV1 {
   note?: string;
   detectedAt: string;
   acknowledgedAt?: string;
+  /** Only outstanding requests are in the snapshot. Bodies remain in the channel. */
+  openQuestions?: Array<{ messageId: string; recipientAgentId: string }>;
+  lastMessageId?: string;
 }
 
 export interface WorkChangeV1 {

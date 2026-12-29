@@ -24,7 +24,10 @@ export function mutationReceipt(result: HubPage, coordination: Record<string, Js
   return {
     coordination, resultTooLarge: true,
     readWorkspaceEvents: { after: first - 1, limit: 1 },
-    ...(result.impactCount === undefined ? {} : { impactCount: result.impactCount }),
+    ...(result.impactCount === undefined ? {} : {
+      impactCount: result.impactCount,
+      listImpacts: { changeId: (result.change as { changeId: string }).changeId },
+    }),
   };
 }
 

@@ -169,6 +169,122 @@ describe('journal notifications', () => {
   });
 });
 
+describe('producer contact and a two-way handoff', () => {
+  it('opens one conversation per affected task and wakes only the other participant, including after acknowledgment', async () => {
+    const { call, poll, snapshot, workspaceId, transport } = await team();
+    const handoff = (actor: string, cursor?: string) => poll(actor, cursor, { name: 'handoff_ready', maxEvents: 1 });
+    const r = await handoff('reader');
+    const w = await handoff('writer');
+    const other = await handoff('control');
+    const old = await poll('reader');
+    const writerOld = await poll('writer');
+    await expect(handoff('reader', old.cursor)).rejects.toMatchObject({ code: -32602 });
+    const problemId = 'prob:reader';
+    const change = {
+      contractRefs: ['reader'], severity: 'blocking', kind: 'pricing', summary: 'Apply rounding per line',
+      openingQuestion: 'Can the importer preserve the new rounding rule?',
+    };
+    const send = () => call('writer', 'record_work_change', change, 'new-rule');
+    const posted = await send();
+    expect(posted.coordination.lastEventSequence - posted.coordination.firstEventSequence).toBe(2);
+    expect(posted.impactCount).toBe(1);
+    expect((await send()).contacts).toEqual(posted.contacts);
+    const [{ impactId, openingMessageId }] = posted.contacts;
+    expect(posted.contacts[0]).toEqual({
+      impactId, openingMessageId, targetAgentId: 'reader', targetProblemId: problemId, targetIntentGeneration: 1,
+      matchingReasons: [{ kind: 'contractRef', source: 'reader', target: 'reader' }],
+    });
+    const wake = await handoff('reader', r.cursor);
+    expect(wake.events.map(e => e.data)).toEqual([{ impactId }]);
+    expect(wake.hasMore).toBe(false);
+    expect((await handoff('writer', w.cursor)).events).toEqual([]);
+    expect((await poll('reader', old.cursor)).events.map(e => e.data)).toEqual([{ impactId }]);
+    const thread = async () => (await call('reader', 'read_channel', { problemId, impactId })).messages;
+    const attention = async (actor: string) => (await call(actor, 'list_impacts', { needsAttention: true })).impacts;
+    expect(await thread()).toMatchObject([{
+      id: openingMessageId, content: change.openingQuestion, agentId: 'writer', recipientAgentId: 'reader', impactId,
+    }]);
+    await call('control', 'post_message', { problemId, content: 'unrelated' }, 'general');
+    expect(await thread()).toHaveLength(1);
+    await call('reader', 'acknowledge_impact', { impactId, disposition: 'accepted' }, 'ack');
+    expect(await attention('reader')).toMatchObject([{
+      status: 'acknowledged', sourceAgentId: 'writer', openQuestions: [{ messageId: openingMessageId }],
+    }]);
+    expect(await attention('writer')).toEqual([]);
+    const answer = { problemId, impactId, replyTo: openingMessageId, content: 'Yes. How should refunds round?', requestReply: true };
+    const reply = () => call('reader', 'post_message', answer, 'answer');
+    const responseId = (await reply()).message.id;
+    expect((await reply()).coordination.replayed).toBe(true);
+    await expect(call('reader', 'post_message', answer, 'second-answer')).rejects.toThrow(/unanswered/);
+    const heard = await handoff('writer', w.cursor);
+    expect(heard.events.map(e => e.data)).toEqual([{ impactId, messageId: responseId }]);
+    expect(await handoff('writer', w.cursor)).toEqual(heard);
+    expect((await poll('writer', writerOld.cursor)).events).toEqual([]);
+    expect(await attention('reader')).toEqual([]);
+    expect(await attention('writer')).toMatchObject([{ openQuestions: [{ messageId: responseId, recipientAgentId: 'writer' }] }]);
+    const response = { problemId, impactId, replyTo: responseId, content: 'Round toward zero.' };
+    await call('writer', 'post_message', response, 'clarify');
+    expect((await handoff('reader', wake.cursor)).events.map(e => e.data)).toEqual([{ impactId, messageId: 'msg:clarify' }]);
+    expect((await handoff('control', other.cursor)).events).toEqual([]);
+    expect(await attention('writer')).toEqual([]);
+    expect(await thread()).toHaveLength(3);
+    expect((await call('writer', 'list_problems', { problemId })).problems[0].status).toBe('open');
+    const { events } = await transport.events(workspaceId, 0, 100);
+    expect(events.filter(e => e.type === 'impact_detected')).toHaveLength(1);
+    expect(events.filter(e => e.type === 'message_posted')).toHaveLength(4);
+    expect(events.reduce((s, e) => apply(s, e), null as ReturnType<typeof apply> | null)).toEqual((await snapshot()).state);
+  });
+
+  it('routes evidence-backed disjoint dependencies without duplicating an automatic hit', async () => {
+    const { call, snapshot } = await team();
+    const problemId = 'prob:reader';
+    const [{ intents }] = (await call('writer', 'list_problems', { problemId, includeIntents: true })).problems;
+    const [{ agentId, generation: intentGeneration }] = intents;
+    const explicit = { problemId, agentId, intentGeneration, reason: 'Reads the derived invoice totals' };
+    const change = { kind: 'pricing', summary: 'Changed an upstream unit', severity: 'advisory', scopes: ['unrelated'] };
+    const send = (args: object, id: string) => call('writer', 'record_work_change', { ...change, ...args }, id);
+    expect((await send({}, 'none')).contacts).toEqual([]);
+    const direct = await send({ alsoNotify: [explicit] }, 'named');
+    expect(direct.contacts).toMatchObject([{
+      targetAgentId: agentId, targetProblemId: problemId, matchingReasons: [{ kind: 'explicit', source: explicit.reason }],
+    }]);
+    const both = await send({ contractRefs: ['reader'], alsoNotify: [explicit] }, 'both');
+    expect(both.contacts).toHaveLength(1);
+    expect(both.contacts[0].matchingReasons).toHaveLength(2);
+    expect((await call('writer', 'read_channel', { problemId })).messages).toEqual([]);
+    await call('reader', 'declare_work_intent', {
+      problemId, contractRefs: ['reader'], leaseUntil: '2099-01-01T00:00:00Z',
+    }, 'reassigned');
+    const before = await snapshot();
+    await expect(send({ contractRefs: ['control'], alsoNotify: [explicit], openingQuestion: 'Ready?' }, 'stale'))
+      .rejects.toThrow(/WORK_INTENT_GENERATION_STALE/);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('does not let a bystander, wrong channel, wrong party or made-up question trigger a reply', async () => {
+    const { call, snapshot } = await team();
+    const { contacts: [{ impactId, openingMessageId }] } = await call('writer', 'record_work_change', {
+      summary: 'Money unit', kind: 'price', severity: 'blocking', contractRefs: ['reader'], openingQuestion: 'Migration?',
+    }, 'change');
+    const before = await snapshot();
+    const message = { impactId, problemId: 'prob:reader', content: 'reply', replyTo: openingMessageId };
+    const invalid: [string, object][] = [
+      ['control', message], ['writer', message], ['reader', { ...message, problemId: 'prob:control' }],
+      ['reader', { ...message, replyTo: 'unknown' }], ['reader', { ...message, impactId: 'unrelated' }],
+      ['reader', { ...message, recipientAgentId: 'control' }], ['reader', { ...message, content: '  ' }],
+    ];
+    for (const [i, [actor, data]] of invalid.entries()) {
+      await expect(call(actor, 'post_message', data, 'bad-' + i)).rejects.toThrow(/VALIDATION_FAILED/);
+    }
+    expect(await snapshot()).toEqual(before);
+    await call('reader', 'post_message', message, 'real-reply');
+    expect((await call('reader', 'list_impacts', { impactId })).impacts[0].status).toBe('pending');
+    await expect(call('reader', 'update_problem', {
+      problemId: 'prob:reader', status: 'resolved', intentGeneration: 1,
+    }, 'premature')).rejects.toThrow(/BLOCKING_IMPACT_UNACKNOWLEDGED/);
+  });
+});
+
 describe('channel history', () => {
   it.each([true, false])('pages, resumes and reconstructs the public snapshot (legacy inline %s)', async inline => {
     const { db, call, snapshot, poll, publish, transport, workspaceId } = await team();

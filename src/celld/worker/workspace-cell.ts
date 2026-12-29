@@ -12,13 +12,13 @@
  */
 
 import { canonicalJson, commandPayloadHash, type JsonValue } from '../canonical-json.js';
-import { hubCommandV1Schema, COMMAND_SCHEMA_VERSION, type HubCommandV1 } from '../contracts.js';
+import { hubCommandV1Schema, CELL_PROFILE, COMMAND_SCHEMA_VERSION, type HubCommandV1 } from '../contracts.js';
 import { rejection, type CelldRejection } from '../errors.js';
 import { apply, reduce, type ReducerCommand } from '../domain/reducer.js';
 import { query } from '../domain/queries.js';
 import type { CellWorkspaceState } from '../domain/state.js';
 import { decideDedup, type StoredReceipt } from './receipts.js';
-import { notifications } from './notifications.js';
+import { MESSAGE_NOTIFICATIONS_INDEX, notifications } from './notifications.js';
 import { channelPage, eventWindow, hydrateChannels, JOURNAL_STATE } from './journal.js';
 import type { CellSqlStorage, CellState, WorkerEnv } from './runtime-types.js';
 
@@ -62,6 +62,7 @@ const SCHEMA_SQL = [
    ON events(json_extract(data_json, '$.problemId'), sequence) WHERE type = 'message_posted'`,
   `CREATE INDEX IF NOT EXISTS events_message
    ON events(json_extract(data_json, '$.message.id')) WHERE type = 'message_posted'`,
+  MESSAGE_NOTIFICATIONS_INDEX,
 ];
 
 export class WorkspaceCell {
@@ -454,6 +455,7 @@ export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/health') return new Response('ok');
+    if (url.pathname === '/v1/coordination') return json({ profile: CELL_PROFILE });
     const match = /^\/v1\/workspaces\/([^/]+)\//.exec(url.pathname);
     if (match === null) return json({ error: 'not found', path: url.pathname }, 404);
     const id = env.WORKSPACES.idFromName(decodeURIComponent(match[1] as string));

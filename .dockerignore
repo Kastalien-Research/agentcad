@@ -8,6 +8,8 @@ dist
 
 # Runtime data (the container writes to HUB_DATA_DIR, not the build context)
 .team-hub
+.tmp-hubdata
+.worktrees
 data
 
 # Agent tooling and machine-local state

@@ -15,7 +15,7 @@
 
 import { CelldError, rejection } from './errors.js';
 import type { CelldRejection } from './errors.js';
-import { hubEventV1Schema } from './contracts.js';
+import { CELL_PROFILE, hubEventV1Schema } from './contracts.js';
 import type { CellCommandResult, HubCommandV1, HubEventV1 } from './contracts.js';
 import type { JsonValue } from './canonical-json.js';
 
@@ -52,6 +52,26 @@ export interface CelldClientOptions {
   endpoints: string[];
   timeoutMs: number;
   fetchImpl?: typeof fetch;
+}
+
+/** Check each deployed bundle, independently of filesystem Hub health.
+ * Do not create probe workspaces or expose endpoint addresses to callers. */
+export async function coordinationHealth({ endpoints, timeoutMs, fetchImpl = fetch }: CelldClientOptions) {
+  const outcomes = await Promise.all(endpoints.map(async endpoint => {
+    try {
+      const response = await fetchImpl(endpoint + '/v1/coordination', { signal: AbortSignal.timeout(timeoutMs) });
+      if (response.status === 404) return 'incompatible';
+      if (!response.ok) return 'unavailable';
+      const body = await response.json() as { profile?: string };
+      return body?.profile === CELL_PROFILE ? 'ready' : 'incompatible';
+    } catch {
+      return 'unavailable';
+    }
+  }));
+  const ready = outcomes.filter(x => x === 'ready').length;
+  const status = !outcomes.length ? 'disabled' : outcomes.includes('incompatible') ? 'incompatible'
+    : ready === outcomes.length ? 'ready' : 'unavailable';
+  return { status, profile: CELL_PROFILE, configured: endpoints.length, ready };
 }
 
 // =============================================================================

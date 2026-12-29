@@ -5,9 +5,10 @@
 | Endpoint | Use |
 | --- | --- |
 | `GET /health` | Check that the Hub process is serving requests. |
+| `GET /health/coordination` | Check every configured worker's deployment profile. Returns 503 when disabled, unreachable or incompatible. A successful check does not exercise a storage write. |
 | `GET /info` | Inspect the data directory, tools, and available endpoints. |
 | `/mcp` | Connect to workspace tools, prompts, resources and the Skills extension over streamable HTTP. |
-| `/mcp/modern` | Connect a modern MCP client to the tools, the scoped `impact_detected` event and the `impact-handoff` skill. |
+| `/mcp/modern` | Connect a modern MCP client to tools, the `impact_detected` and `handoff_ready` feeds, and the `impact-handoff` skill. |
 | `GET /dashboard` | Watch agents, problems, proposals, and messages. |
 | `GET /events` | Read the live Server-Sent Events stream. Filter by `?source=hub` or `?workspace_id=<id>`. Thought-ledger writes use `source=thought`. |
 | `POST /hub/api` | Run a Hub operation directly with `{ "operation": "...", ...args }`. |
@@ -41,10 +42,22 @@ project at a reused path start unenrolled. The private database maps the
 UUID to the Hub workspace and each agent's session. Set `UNICOMPLEX_STATE_DIR`
 in both clients and setup to override the account's state directory.
 
-The plugin polls `/mcp/modern` for impacts targeting that agent. Claude receives
-them through its monitor and Codex through its local thread queue. Both clients
-use `/mcp` for calls to the Hub. To inspect pending work, call `listImpacts`
-with the workspace ID, your agent ID as `targetAgentId`, and `status: "pending"`.
+The plugin polls `/mcp/modern` for notices targeting the enrolled agent.
+Claude receives them through its monitor and Codex through its local thread
+queue. The `handoff_ready` feed sends `{impactId}` once for a change and its
+optional opening question, then `{impactId, messageId}` for linked follow-ups.
+Ordinary posts stay silent. The legacy `impact_detected` feed still sends
+only `{impactId}`. Choose one feed per listener. Each feed, workspace and
+agent has a separate cursor.
+
+The plugin saves its position after the host accepts a notice. A crash in
+between can cause redelivery. Check the channel, impact and saved output
+before repeating any action. On first subscription or a reported gap, the
+new feed recovers pending impacts and open questions with `listImpacts`
+and `needsAttention: true`. Read the full thread for earlier replies and
+informational messages. Existing enrollments retain their legacy cursor.
+An older Hub only supports the original feed. Use `targetAgentId` and
+`status: "pending"` there and check channels directly for replies.
 [Project setup](../../README.md#quick-start)
 
 ## Keep an existing workspace

@@ -33,6 +33,7 @@ interface EventRecord {
   aggregateRevision: number;
   type: string;
   eventId: string;
+  commandId: string;
 }
 
 // Module-level scenario state, threaded through the ordered steps.
@@ -198,6 +199,10 @@ describe('celld canary gauntlet', () => {
     const cfg = config();
     await compose(cfg, image(), ['stop', 'celld-b']);
     // celld-a is already SIGKILLed; both nodes are now down.
+    expect(await httpOk(hubUrl() + '/health')).toBe(true);
+    const unavailable = await fetch(hubUrl() + '/health/coordination');
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toMatchObject({ status: 'unavailable', configured: 2, ready: 0 });
 
     const markerTitle = `marker-problem-${RUN}`;
     await expect(
@@ -221,7 +226,7 @@ describe('celld canary gauntlet', () => {
     expect(problems.problems.some(p => p.title === markerTitle)).toBe(false);
     // ...absent from the event journal...
     const events = await readEvents(alpha, alphaId);
-    expect(events.some(e => e.eventId.includes('marker'))).toBe(false);
+    expect(events.some(e => e.commandId === cmd('marker').id)).toBe(false);
     // ...and the hub NEVER wrote this workspace to filesystem storage. A
     // missing workspaces dir is the strongest form of absence — no fs
     // workspace was ever created in this stack.
@@ -236,5 +241,6 @@ describe('celld canary gauntlet', () => {
     expect(stdout.includes(workspaceId)).toBe(false);
 
     await compose(cfg, image(), ['start', 'celld-b']);
+    await pollUntil('both workers back', 30_000, 500, () => httpOk(hubUrl() + '/health/coordination'));
   });
 });

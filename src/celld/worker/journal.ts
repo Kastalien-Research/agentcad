@@ -46,7 +46,7 @@ function messageData(row: CellSqlRow): { problemId: string; message: CellChannel
  * other channels or replaying previous pages. The cursor is located before
  * filters. The latest N is selected only once, never slid during a resume. */
 export function channelPage(sql: CellSqlStorage, filter: ChannelRead): QueryOutcome {
-  const { problemId, after, since, messageId, limit } = filter;
+  const { problemId, after, since, messageId, impactId, limit } = filter;
   let where = CHANNEL;
   const binds: CellSqlBind[] = [problemId];
   if (after !== undefined) {
@@ -63,6 +63,10 @@ export function channelPage(sql: CellSqlStorage, filter: ChannelRead): QueryOutc
   if (messageId !== undefined) {
     where += ' AND ' + BY_ID;
     binds.push(messageId);
+  }
+  if (impactId !== undefined) {
+    where += " AND json_extract(data_json, '$.message.impactId') = ?";
+    binds.push(impactId);
   }
   const total = Number(sql.exec(`SELECT COUNT(*) AS n FROM events WHERE ${where}`, ...binds).one().n);
   const offset = after === undefined && limit !== undefined ? Math.max(0, total - limit) : 0;

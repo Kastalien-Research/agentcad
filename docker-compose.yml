@@ -52,6 +52,10 @@ services:
   # node starts (nodes load their deployment at startup — probed v0.1.0
   # behavior). Requires host node_modules to bundle the workspace worker.
   celld-deployer:
+    # celld loads its deployed bundle at startup. A profile change must
+    # refresh the deployer and both nodes, retaining their named volumes.
+    labels: &worker-profile
+      io.kastalien.unicomplex.cell-profile: handoff-1
     build:
       context: .
       dockerfile: celld-deployer.Dockerfile
@@ -82,6 +86,7 @@ services:
         condition: service_completed_successfully
 
   celld-a:
+    labels: *worker-profile
     image: ${CELLD_IMAGE:-ghcr.io/denoland/celld:553ae73f83c87c3f7c7a5f73c32c2211d9d7341f-arm64}
     command:
       [
@@ -108,6 +113,7 @@ services:
     restart: unless-stopped
 
   celld-b:
+    labels: *worker-profile
     image: ${CELLD_IMAGE:-ghcr.io/denoland/celld:553ae73f83c87c3f7c7a5f73c32c2211d9d7341f-arm64}
     command:
       [

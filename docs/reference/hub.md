@@ -62,10 +62,29 @@ the records you need. The following filters can be combined.
 
 | Method | Selectors |
 | --- | --- |
-| `listImpacts` | `impactId`, `changeId`, `sourceAgentId`, `targetAgentId`, `status` |
+| `listImpacts` | `impactId`, `changeId`, `sourceAgentId`, `targetAgentId`, `targetProblemId`, `status`, `needsAttention`, `headersOnly` |
 | `readWorkspaceEvents` | `changeId` selects the committed change. A plain read starts after a sequence. `headersOnly: true` returns just sequence, event ID and type. |
-| `listProblems` | `problemId`, `assignedTo`, `status` |
-| `readChannel` | `problemId` is required. `messageId` selects one message. `since` is exclusive. `limit` selects the most recent N messages on the first read. |
+| `listProblems` | `problemId`, `assignedTo`, `status`, `includeIntents` |
+| `readChannel` | `problemId` is required. `impactId` selects the linked conversation and `messageId` a specific message. `since` is exclusive. `limit` selects the most recent N messages on the first read. |
+
+With `recordWorkChange`, pass an optional `openingQuestion` to write a question
+in every matched task in the same transaction. Each entry in `contacts` gives
+the recipient, problem, generation, matching reasons, impact ID and optional
+opening message ID. For dependencies across disjoint scopes, use
+`listProblems({ workspaceId, agentId, includeIntents: true })`. Select an
+unexpired intent on an active task. Add
+`alsoNotify: [{ problemId, agentId, intentGeneration: intent.generation, reason }]`
+to your report. A stale reference rejects the entire write. A named and
+automatic match on the same intent produce one impact with both reasons.
+
+Only the author and affected agent can address each other with `postMessage`
+using the impact ID in the target channel. Use `replyTo` to answer one
+open question addressed to you. Add `requestReply: true` to ask a question
+in the same turn. With `needsAttention: true`, either participant can find
+unanswered questions after acknowledgment. It also includes the caller's
+pending impacts. With `headersOnly: true` the first open question ID for
+the caller is a pointer to the thread. Read the full impact for the rest.
+The [handoff skill](../../skills/impact-handoff/SKILL.md) covers both roles.
 
 When a result includes `next`, repeat the original read with the fields
 in `next`. Use the original filters each time. The cursor is exclusive.
