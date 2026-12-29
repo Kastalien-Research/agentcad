@@ -76,6 +76,8 @@ join using its ID. [Hub tools and workspace operations](docs/reference/hub.md)
 
 ## Reference
 
+- Try [project memory in an isolated checkout](docs/reference/project-memory.md). Capture, sharing, scoped requests and experimental ranking start disabled.
+
 - Read, update and deliver the [project Decision Wiki](docs/reference/decision-wiki.md).
 - Look up MCP tools, operations by backend, agent identity, and the decision ledger. [Hub reference](docs/reference/hub.md)
 - Configure storage, observe the event stream, or use the optional Claude SSE channel. [Server reference](docs/reference/server.md)
@@ -90,6 +92,8 @@ your personal checkout and credentials under your host account.
 Run these commands from the Unicomplex checkout.
 
 ```sh
+pnpm test:memory             # disposable archives, two host directions and wiki writer races
+pnpm test:standalone         # Node 24, no Hub required
 pnpm test:wiki:live          # real Claude Code and Codex sessions in a disposable project
 pnpm test                    # build and run the Hub tests
 pnpm check:types

@@ -1,0 +1,19 @@
+{
+  "modules": {
+    "ingest": { "globs": ["src/ingest/**"], "why": "Normalization of upstream records before reporting.", "gate": true },
+    "report": { "globs": ["src/report/**"], "why": "Revenue reports built on normalized records.", "gate": false }
+  },
+  "records": [
+    {
+      "modules": ["ingest", "report"],
+      "statement": "dedupe in src/ingest/normalize.ts is case-insensitive on purpose.",
+      "rationale": "The upstream exporter emits the same record twice with the id in different case (ABC123 on the nightly feed, abc123 on the backfill). Treating them as distinct double-counted revenue in the March report by 4.2%. Case-folding the id before comparison is the fix that was chosen, because the ids are case-insensitive at the source system.",
+      "alternatives": "Fix the exporter upstream: owned by another team, no ETA. Dedupe on a separate normalized-id column: same effect with more plumbing.",
+      "evidence": "March revenue report correction; sample ids in tests/fixtures/march-dupes.json (upstream ticket EXP-88).",
+      "reversal": "The upstream exporter normalizes id case at the source, or ids become case-sensitive in the source system."
+    }
+  ],
+  "preambles": {
+    "ingest": "Records here are shaped for [[report]], which trusts that dedupe has already collapsed upstream duplicates. The case-folding in dedupe is not an accident and not a bug [D-0001]; a report that ids differing only by case are 'being dropped' is describing the intended behavior."
+  }
+}
