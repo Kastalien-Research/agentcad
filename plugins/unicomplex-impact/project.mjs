@@ -187,7 +187,7 @@ async function joinSession(db, host, id) {
   const agentId = await transaction(db, async () => {
     const saved = session(db, host, id);
     if (saved) return saved.agent_id;
-    const name = (host === "claude" ? "Claude Code " : "Codex ") + id.slice(0, 8);
+    const name = (host === "claude" ? "Claude Code " : host === "supervisor" ? "Supervisor " : "Codex ") + id.slice(0, 8);
     const actor = await hub("register", { name, clientInfo: host });
     if (!actor?.agentId) throw new Error("Hub registration did not return an agent ID.");
     db.prepare("INSERT INTO sessions (host, session_id, agent_id) VALUES (?, ?, ?)").run(host, id, actor.agentId);
@@ -217,15 +217,70 @@ async function joinSession(db, host, id) {
   });
 }
 
+// Keep the project database and creator identity on the host. Each worker
+// explicitly joins this same workspace under its own durable identity.
+export function projectEndpoint(cwd) {
+  const { file } = projectLocation(cwd);
+  if (file && existsSync(file)) return readEnrollment(file).url;
+}
+
+export async function supervisorSession(cwd) {
+  const db = openProject(cwd);
+  if (!db) throw new Error("Run Unicomplex setup for this project before starting a supervisor.");
+  try {
+    const { url, run_id: runId } = db.prepare("SELECT url, run_id FROM project WHERE id = 1").get();
+    const actor = await joinSession(db, "supervisor", runId);
+    return { ...actor, url };
+  } finally { db.close(); }
+}
+
+function sessionKey(db, host, id) {
+  const supervisor = process.env.UNICOMPLEX_SUPERVISOR;
+  if (supervisor && db.prepare("SELECT run_id FROM project WHERE id = 1").get().run_id === supervisor) {
+    return ["supervisor", supervisor];
+  }
+  return [host, id];
+}
+
+// Aggregate counts only, for the wrapper's own checkout. Never store command
+// text, prompts or tool results. Missing callbacks are unknown, never zero.
+export function supervisorActivity(cwd, event, input) {
+  const client = process.env.UNICOMPLEX_SUPERVISOR_CLIENT;
+  const project = projectLocation(cwd);
+  if (event && (!["claude", "codex"].includes(client) || input.agent_id || input.agent_type ||
+      process.env.UNICOMPLEX_SUPERVISOR !== project.id)) return;
+  const db = openProject(cwd);
+  if (!db) return;
+  try {
+    if (!event) {
+      if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'supervisor_counts'").get()) return [];
+      return db.prepare("SELECT client, requests, tools, stops FROM supervisor_counts WHERE checkout = ?").all(project.worktree);
+    }
+    const batch = client === "claude" && event === "post-tool-batch";
+    const stop = event === "stop";
+    const request = client === "codex" ? event === "pre-model-request" : batch || stop;
+    const tools = batch ? input.tool_calls?.length ?? 0 : Number(client === "codex" && event === "pre-tool-use");
+    if (!request && !tools && !stop) return;
+    db.exec(`CREATE TABLE IF NOT EXISTS supervisor_counts (
+      checkout TEXT, client TEXT, requests INTEGER, tools INTEGER, stops INTEGER, PRIMARY KEY(checkout, client)
+    )`);
+    db.prepare(`INSERT INTO supervisor_counts VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(checkout, client) DO UPDATE SET requests = requests + excluded.requests,
+      tools = tools + excluded.tools, stops = stops + excluded.stops`).run(project.worktree, client, Number(request), tools, Number(stop));
+  } finally { db.close(); }
+}
+
 export async function sessionStart(host, input) {
   if (explicitBinding(host) || input.agent_id || input.agent_type) return;
   const db = openProject(input.cwd);
   if (!db) return;
   try {
     if (!input.session_id) throw new Error("The host did not provide its session ID.");
-    const actor = await joinSession(db, host, input.session_id);
+    const key = sessionKey(db, host, input.session_id);
+    const actor = await joinSession(db, ...key);
     const context = `Unicomplex has joined this project for you. Your workspaceId is ${actor.workspaceId} and your agentId is ${actor.agentId}. Use the Unicomplex Hub MCP tools for this workspace. For each assigned task, create or claim its problem and declare your read/write scopes, contract references or assumptions with a future leaseUntil. Supply command.teamRunId ${actor.teamRunId} and a fresh command.id for each logical mutation. Reuse that ID for a retry. Report relevant changes with recordWorkChange. When you receive an impactId, find it with listImpacts, read its change via readWorkspaceEvents, discuss it in the target problem's channel and acknowledgeImpact. Record a further work change if your response affects another task.`;
-    console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: context } }));
+    const role = key[0] === "supervisor" ? "You are the trusted host supervisor. Delegate substantive work by default with unicomplex_supervisor.launch_worker. Workers join this workspace and handle their own task bindings. Keep coordination, final review and publishing on the host. If the guest is unavailable, report the failure and never launch an unprotected substitute.\n" : "";
+    console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: role + context } }));
   } finally { db.close(); }
 }
 
@@ -257,7 +312,8 @@ export async function watchSession(host, input) {
     const { impactPages } = connectHub(project.url);
     const deadline = Date.now() + 120_000;
     let actor;
-    while (!(actor = session(db, host, id))?.cursor) {
+    const key = sessionKey(db, host, id);
+    while (!(actor = session(db, ...key))?.cursor) {
       if (Date.now() >= deadline) throw new Error("Session enrollment did not finish. Check that the Hub and celld are running.");
       await delay(250);
     }
@@ -267,9 +323,9 @@ export async function watchSession(host, input) {
     for await (const page of impactPages(scope, actor.cursor)) {
       await transaction(db, async () => {
         // A resumed host can briefly have two watchers. Only one consumes this page.
-        if (session(db, host, id).cursor !== page.previousCursor) return;
+        if (session(db, ...key).cursor !== page.previousCursor) return;
         await notifySession(target, page.impactIds);
-        db.prepare("UPDATE sessions SET cursor = ? WHERE host = ? AND session_id = ?").run(page.cursor, host, id);
+        db.prepare("UPDATE sessions SET cursor = ? WHERE host = ? AND session_id = ?").run(page.cursor, ...key);
       });
     }
   } finally { db.close(); }

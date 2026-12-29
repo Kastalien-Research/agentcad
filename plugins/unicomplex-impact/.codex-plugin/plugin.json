@@ -1,6 +1,6 @@
 {
   "name": "unicomplex-impact",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Deliver governing decisions before module changes, maintain the project wiki, and wake Codex for teammate impacts.",
   "hooks": "./codex-hooks.json",
   "mcpServers": "./dist/codex-mcp.json"

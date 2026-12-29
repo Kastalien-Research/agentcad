@@ -155,12 +155,13 @@ claude --dangerously-load-development-channels server:unicomplex-channel
 | `HUB_CHANNEL_WORKSPACE_ID` | Filter the stream to one workspace. |
 | `HUB_CHANNEL_FORWARD` | Comma-separated extra event types to forward, such as `message_posted`. |
 
-To start a teammate with a persistent identity and a generated channel config,
+The [managed launcher](sandvault-workers.md) runs teammates through SandVault.
+For a manual host-only teammate with a persistent identity and a generated channel config,
 run the launcher from the project the teammate will work on. The optional
 `--workspace` flag joins and filters to an existing workspace.
 
 ```sh
-node /absolute/path/to/unicomplex/scripts/teammate-launch.mjs adapter --workspace "$WORKSPACE_ID"
+node /absolute/path/to/unicomplex/scripts/teammate-launch.mjs --host-only adapter --workspace "$WORKSPACE_ID"
 ```
 
 The launcher registers `teammate-adapter` once, saves the ID and MCP config

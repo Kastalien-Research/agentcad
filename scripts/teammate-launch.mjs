@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * teammate-launch — give a teammate Claude Code session its OWN durable
+ * Default to an actual SandVault assignment read as JSON from stdin.
+ * The explicit --host-only path below is the legacy manual launcher.
+ * teammate-launch --host-only — give a teammate Claude Code session its OWN durable
  * Unicomplex identity and its OWN channel (one command, idempotent).
  *
- *   node unicomplex/scripts/teammate-launch.mjs <name> [--workspace <id>] [--cwd <dir>]
+ *   node unicomplex/scripts/teammate-launch.mjs --host-only <name> [--workspace <id>] [--cwd <dir>]
  *                                                     [--hub <url>] [--team-run <id>]
  *                                                     [--inherit-mcp] [--print-only]
  *
@@ -39,7 +41,8 @@ const DEFAULT_HUB = "http://localhost:1731";
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 function usage(exitCode) {
-  const text = `usage: node unicomplex/scripts/teammate-launch.mjs <name> [options]
+  const text = `usage: node unicomplex/scripts/teammate-launch.mjs [project-directory] < assignment.json
+  or: node unicomplex/scripts/teammate-launch.mjs --host-only <name> [options]
   --workspace <id>   join this workspace as the teammate; filter its channel to it
   --cwd <dir>        directory the printed launch line cd's into (default: cwd)
   --hub <url>        hub base URL (default ${DEFAULT_HUB})
@@ -106,7 +109,14 @@ async function hub(base, body) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  if (["-h", "--help"].includes(argv[0])) usage(0);
+  if (argv[0] !== "--host-only") {
+    if (argv.length > 1 || process.stdin.isTTY) usage(2);
+    const { main: supervisor } = await import("./supervisor.mjs");
+    return supervisor(["run", ...argv]);
+  }
+  const args = parseArgs(argv.slice(1));
   const channelBin = resolve(HERE, "../dist/channel/index.js");
   if (!existsSync(channelBin)) {
     console.error(`channel binary missing: ${channelBin}\n  build it: (cd ${resolve(HERE, "..")} && pnpm build:local)`);

@@ -1,0 +1,270 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import express from "express";
+import { requireHostToken } from "../src/http/host-access.ts";
+import { connectHub } from "../plugins/unicomplex-impact/hub.mjs";
+import { enableProject } from "../plugins/unicomplex-impact/project.mjs";
+import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
+import { hostCommand } from "./supervisor.mjs";
+import { bind, createBridge, pending } from "./workers/bridge.mjs";
+import { codexArgs } from "./workers/clients.mjs";
+import { protectedHub } from "./workers/host.mjs";
+import { manager } from "./workers/manager.mjs";
+import { assignment, path } from "./workers/protocol.mjs";
+import { inspectBundle } from "./workers/review.mjs";
+import { verifyIdentity } from "./workers/sandvault.mjs";
+
+function temp(t) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "uc-test-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+const spec = { client: "codex", title: "Review", task: "Check the service", readScopes: ["src"], writeScopes: ["src/api"], contractRefs: ["service"] };
+const create = () => ({ ...spec, workspaceId: randomUUID(), teamRunId: randomUUID(), id: randomUUID(),
+  agentId: randomUUID(), problemId: randomUUID(), leaseUntil: new Date(Date.now() + 60000).toISOString() });
+const git = (cwd, ...args) => execFileSync("git", ["-c", "user.email=test@example.invalid", "-c", "user.name=Test",
+  "-c", "commit.gpgSign=false", ...args], { cwd, encoding: "utf8" }).trim();
+function checkout(cwd) {
+  git(cwd, "init", "-q", "-b", "fixture");
+  mkdirSync(join(cwd, "src/api"), { recursive: true });
+  writeFileSync(join(cwd, "src/api/value"), "first\n");
+  git(cwd, "add", "src");
+  git(cwd, "commit", "-qm", "Fixture");
+  return git(cwd, "rev-parse", "HEAD");
+}
+
+test("the protected Hub rejects unsigned requests on every transport and limits dashboard access to reads", async t => {
+  const key = join(temp(t), "key");
+  writeFileSync(key, "invalid");
+  assert.throws(() => requireHostToken(key), /Invalid/);
+  const token = randomBytes(32).toString("hex");
+  writeFileSync(key, token);
+  const app = express();
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const url = origin + "/mcp/modern";
+  await assert.rejects(protectedHub(url, token), /Unprotected/);
+  app.use(requireHostToken(key));
+  app.use((_req, res) => res.json({ server: { name: "unicomplex" } }));
+  await protectedHub(url, token);
+  await assert.rejects(protectedHub(url, "a".repeat(64)), /authentication/);
+  assert.equal((await fetch(origin + "/health")).status, 200);
+  assert.throws(() => connectHub("http://example.com/mcp/modern", token), /local/);
+  const credential = await (await fetch(origin + "/dashboard/access", { method: "POST", headers: { authorization: "Bearer " + token } })).json();
+  const headers = { authorization: "Basic " + Buffer.from("viewer:" + credential.password).toString("base64") };
+  for (const route of ["/dashboard", "/events", "/hub/workspaces", "/hub/workspaces/w/snapshot"]) {
+    assert.equal((await fetch(origin + route, { headers })).status, 200);
+    assert.equal((await fetch(origin + route, { method: "POST", headers })).status, 401);
+  }
+  for (const route of ["/dashboard/access", "/info", "/hub/api", "/mcp", "/mcp/modern"]) {
+    assert.equal((await fetch(origin + route, { headers })).status, 401);
+    assert.equal((await fetch(origin + route, { method: "POST", headers })).status, 401);
+  }
+});
+
+test("only the supervisor chooses runtime, identity and endpoint", () => {
+  for (const p of ["../escape", "./src", "/tmp/src", "src/**", "src//a", "src/.git/config", "src\n*** Delete File: x", "C:\\dir"]) {
+    assert.equal(path.safeParse(p).success, false, p);
+  }
+  for (const client of ["host", "claude; echo", ""]) assert.throws(() => assignment.parse({ ...spec, client }));
+  for (const field of ["command", "env", "sv", "cwd", "agentId", "workspaceId", "url", "session", "profile"]) {
+    assert.throws(() => assignment.parse({ ...spec, [field]: "invalid" }));
+  }
+  assert.throws(() => verifyIdentity({ user: "host", root: "/", profile: "default" }), /Unverified/);
+  const project = { cwd: "/path with spaces", url: "http://127.0.0.1:1731/mcp/modern" };
+  const codex = hostCommand("codex", project);
+  assert.ok(codex.includes("agents.enabled=false") && codex.includes("features.multi_agent_v2=false"));
+  assert.ok(codex.includes('mcp_servers.unicomplex_supervisor.required=true'));
+  const claude = hostCommand("claude", project);
+  assert.equal(claude[claude.indexOf("--disallowedTools") + 1], "Agent");
+  assert.ok(claude.at(-1).includes("UNICOMPLEX_HUB_TOKEN"));
+});
+
+test("Codex resume retains the guest sandbox and hook config without startup-only flags", () => {
+  const config = { hooks: {}, mcp: { command: "node", args: ["guest", "mcp"] } };
+  const session = randomUUID();
+  const first = codexArgs(config, session, false);
+  const next = codexArgs(config, session, true);
+  for (const flag of ["--no-subagents", "--no-read-memories"]) {
+    assert.ok(first.includes(flag));
+    assert.ok(!next.includes(flag));
+  }
+  assert.deepEqual(next.slice(-3), ["resume", session, "-"]);
+  for (const cmd of [first, next]) {
+    assert.ok(cmd.includes("agents.enabled=false"));
+    assert.ok(cmd.includes("workspace-write"));
+    assert.ok(!cmd.includes("--dangerously-bypass-approvals-and-sandbox"));
+  }
+});
+
+test("join the existing workspace once and retry a lost intent response with its original command", async () => {
+  const w = { ...create(), agentId: undefined, problemId: undefined };
+  const calls = [];
+  const hub = async (method, args) => {
+    calls.push({ method, args });
+    if (method === "register") return { agentId: "guest" };
+    assert.equal(args.agentId, "guest");
+    assert.equal(args.workspaceId, w.workspaceId);
+    if (method === "createProblem") return { problem: { id: "problem" } };
+    if (method === "declareWorkIntent") {
+      if (calls.length === 5) throw new Error("Connection lost");
+      return { intent: { ...args, generation: 1 } };
+    }
+    return {};
+  };
+  const snapshots = [];
+  const store = () => snapshots.push(structuredClone(w));
+  await assert.rejects(bind(hub, w, store), /Connection lost/);
+  await bind(hub, w, store);
+  assert.equal(calls.filter(c => c.method === "register").length, 1);
+  assert.equal(calls.filter(c => c.method === "createProblem").length, 1);
+  assert.deepEqual(calls.filter(c => c.method === "joinWorkspace").map(c => c.args.command.id),
+    [calls[1].args.command.id, calls[1].args.command.id]);
+  assert.deepEqual(calls.at(-1), calls[4]);
+  assert.equal(snapshots.at(-1).generation, 1);
+});
+
+test("a guest cannot impersonate another worker, publish, acknowledge without discussion or escape its channel", async () => {
+  const w = create();
+  const messages = [];
+  const impact = { impactId: "ours", targetAgentId: w.agentId, targetProblemId: w.problemId, changeId: "change", status: "pending" };
+  const hub = async (method, args) => {
+    assert.equal(args.workspaceId, w.workspaceId);
+    assert.equal(args.agentId, w.agentId);
+    if (args.problemId) assert.equal(args.problemId, w.problemId);
+    switch (method) {
+      case "listImpacts": return { impacts: [impact, { ...impact, targetAgentId: "stranger" }, { ...impact, targetProblemId: "other" }] };
+      case "readWorkspaceEvents": return { events: args.after ?
+        [{ sequence: 2, type: "work_change_recorded", data: { change: { changeId: "change" } } }] :
+        [{ sequence: 1, type: "unrelated" }] };
+      case "readChannel": return { messages };
+      case "postMessage": {
+        const message = { id: "m", content: args.content, agentId: w.agentId };
+        messages.push(message);
+        return { message };
+      }
+      case "acknowledgeImpact": impact.status = "acknowledged"; return { impact };
+      default: throw new Error("Unexpected method " + method);
+    }
+  };
+  const call = createBridge(hub, w, () => {});
+  for (const tool of ["register", "launch_worker", "thoughtbox_execute", "git", "constructor", "record_decision"]) {
+    await assert.rejects(call(tool, {}), /Unknown/);
+  }
+  await assert.rejects(call("inbox", { agentId: "other" }));
+  await assert.rejects(call("read_impact", { impactId: "other" }), /pending/);
+  await assert.rejects(call("report_change", { summary: "x", severity: "blocking", scopes: ["src/api-other"] }), /assigned/);
+  assert.deepEqual(await pending(hub, w), [impact]);
+  const ack = { impactId: "ours", disposition: "accepted", note: "Confirmed" };
+  await assert.rejects(call("acknowledge", ack), /Read/);
+  const read = await call("read_impact", { impactId: "ours" });
+  assert.equal(read.change.changeId, "change");
+  await assert.rejects(call("acknowledge", ack), /Discuss/);
+  await call("reply", { impactId: "ours", content: "Verified the change." });
+  await call("acknowledge", ack);
+  assert.deepEqual(await call("inbox", {}), []);
+});
+
+test("both clients hold every parallel first write and require their own model boundary, including after compaction", async t => {
+  const cwd = temp(t);
+  const previous = process.env.UNICOMPLEX_STATE_DIR;
+  process.env.UNICOMPLEX_STATE_DIR = join(cwd, "state");
+  t.after(() => { if (previous) process.env.UNICOMPLEX_STATE_DIR = previous; else delete process.env.UNICOMPLEX_STATE_DIR; });
+  mkdirSync(join(cwd, ".claude"));
+  const config = join(cwd, ".claude/decision-wiki.json");
+  writeFileSync(config, JSON.stringify({ version: 1, modules: {
+    service: { globs: ["src/**"] }, api: { globs: ["src/api/**"], gate: true },
+  } }));
+  enableProject(cwd);
+  const wiki = openWiki(cwd);
+  for (const module of ["*", "service", "api"]) wiki.record({ modules: [module], statement: "rule " + module,
+    rationale: "why " + module, reversal: "unless " + module });
+  for (const client of ["codex", "claude"]) {
+    const w = { ...create(), cwd, client, wiki: true };
+    const call = createBridge(null, w, () => {});
+    const session_id = randomUUID();
+    const invoke = (event, rest) => call("hook", { session_id, event, ...rest });
+    const turn = client === "codex" ? { turn_id: "turn" } : {};
+    const edit = (tool_use_id, paths = ["src/api/value"]) => invoke("pre-tool-use", { tool_use_id, paths, ...turn });
+    await assert.rejects(edit("early"), /startup/);
+    await invoke("session-start");
+    await assert.rejects(invoke("session-start", { session_id: randomUUID() }), /session/);
+    await assert.rejects(edit("scope", ["src/other"]), /outside/);
+    await assert.rejects(edit("escape", ["../src/api/value"]));
+    const attempts = await Promise.all([edit("first"), edit("second"), edit("third")]);
+    assert.ok(attempts.every(a => a.hookSpecificOutput.permissionDecision === "deny"));
+    const first = attempts[0].hookSpecificOutput;
+    const payload = first.additionalContext ?? first.permissionDecisionReason;
+    for (const module of ["*", "service", "api"]) {
+      assert.ok(payload.includes("why " + module) && payload.includes("unless " + module));
+    }
+    if (client === "codex") {
+      await invoke("pre-model-request", { turn_id: "other" });
+      assert.equal((await edit("fourth")).hookSpecificOutput.permissionDecision, "deny");
+      await invoke("pre-model-request", turn);
+    } else {
+      await invoke("post-tool-batch", { tool_calls: [{ tool_use_id: "first", tool_response: payload.slice(0, -1) }] });
+      const retry = await edit("retry");
+      assert.equal(retry.hookSpecificOutput.permissionDecision, "deny");
+      await invoke("post-tool-batch", { tool_calls: [{ tool_use_id: "retry", tool_response: retry.hookSpecificOutput.permissionDecisionReason }] });
+    }
+    assert.equal(await edit("allowed"), null);
+    const key = "sv-" + w.id + "-" + session_id;
+    assert.deepEqual(wiki.review(key, ["src/api/value"]), ["api"]);
+    assert.throws(() => wiki.review(key, ["src/api/other"]), /receipt/);
+    const record = wiki.record({ modules: ["api"], statement: "Approved " + client + " test", rationale: "Verify coverage." });
+    assert.equal(wiki.decision(record.id).sections.Rationale, "Verify coverage.");
+    assert.deepEqual(wiki.review(key, ["src/api/value"]), []);
+    await invoke("post-compact");
+    assert.equal((await edit("again")).hookSpecificOutput.permissionDecision, "deny");
+    renameSync(config, config + ".away");
+    await assert.rejects(edit("offline"), /missing/);
+    renameSync(config + ".away", config);
+  }
+});
+
+test("only an in-scope, held and released Git diff returns to a private review repository", t => {
+  const cwd = temp(t);
+  const base = checkout(cwd);
+  const w = { cwd, base, writeScopes: ["src/api"], edits: ["src/api/value"] };
+  writeFileSync(join(cwd, "src/api/value"), "second\n");
+  git(cwd, "commit", "-qam", "Update");
+  const head = git(cwd, "rev-parse", "HEAD");
+  const bundle = () => {
+    const dir = temp(t);
+    git(cwd, "bundle", "create", join(dir, "worker.bundle"), base + "..HEAD");
+    return dir;
+  };
+  const result = inspectBundle(w, bundle(), head);
+  assert.deepEqual(result.files, ["src/api/value"]);
+  assert.ok(readFileSync(result.patch, "utf8").includes("+second"));
+  assert.throws(() => inspectBundle({ ...w, edits: [] }, bundle(), head), /authorized/);
+  assert.throws(() => inspectBundle(w, bundle(), base), /guest HEAD/);
+  assert.throws(() => inspectBundle({ ...w, writeScopes: ["src/other"] }, bundle(), head), /authorized/);
+});
+
+test("a failed guest check cannot create an actor or fall back to a host client", async t => {
+  const cwd = temp(t);
+  checkout(cwd);
+  const project = { cwd, state: join(cwd, "state"), teamRunId: randomUUID(), workspaceId: randomUUID(),
+    verify() {}, hub: () => assert.fail("Hub mutation") };
+  const sv = { probe() { throw new Error("Guest not signed in"); }, run() { assert.fail("Host fallback"); } };
+  const first = manager(project, sv);
+  assert.throws(() => manager(project, sv), /Another supervisor/);
+  const w = await first.wait(first.launch(spec).id);
+  assert.equal(w.status, "failed");
+  assert.match(w.error, /not signed in/);
+  assert.equal(w.agentId, undefined);
+  await first.close();
+  const second = manager(project, sv);
+  assert.equal(second.list(w.id).activity.incompleteRuns, 1);
+  await second.close();
+});

@@ -1,0 +1,13 @@
+# Overlay for the host supervisor. Do not publish the celld or MinIO ports.
+services:
+  team-hub:
+    image: ${UNICOMPLEX_HUB_IMAGE:-team-hub:sandvault}
+    ports: !override
+      - "127.0.0.1:${UNICOMPLEX_HUB_PORT:-1731}:1731"
+    environment:
+      UNICOMPLEX_HUB_TOKEN_FILE: /run/secrets/hub-token
+    secrets:
+      - hub-token
+secrets:
+  hub-token:
+    file: ${UNICOMPLEX_HUB_TOKEN_FILE:?Run pnpm supervisor setup first}

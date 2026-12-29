@@ -9,7 +9,7 @@ const read = { readOnlyHint: true, openWorldHint: false };
 const edit = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
 export async function serve(openWiki) {
-  const server = new McpServer({ name: "unicomplex-wiki", version: "0.4.0" });
+  const server = new McpServer({ name: "unicomplex-wiki", version: "0.4.1" });
   function tool(name, description, schema, annotations, run) {
     server.registerTool(name, { description, inputSchema: z.object(schema).strict(), annotations }, input => {
       // Reopen on each call to see other agents' changes. Only the client

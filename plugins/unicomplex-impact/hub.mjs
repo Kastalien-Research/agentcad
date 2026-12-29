@@ -6,20 +6,25 @@ const extension = "io.modelcontextprotocol/events";
 const impactEvent = "impact_detected";
 
 // Modern requests carry their own client identity and protocol negotiation.
-export function connectHub(url) {
+export function connectHub(url, token = process.env.UNICOMPLEX_HUB_TOKEN) {
+  if (token && !/^http:\/\/127\.0\.0\.1:\d+\/mcp\/modern$/.test(url)) {
+    throw new Error("Host credentials require a local Unicomplex endpoint.");
+  }
   let nextId = 1;
   async function rpc(method, params = {}) {
     const id = nextId++;
     const response = await fetch(url, {
       method: "POST",
+      redirect: "error",
       headers: {
+        ...(token ? { authorization: "Bearer " + token } : {}),
         "content-type": "application/json", accept: "application/json, text/event-stream",
         "mcp-protocol-version": version, "mcp-method": method,
         ...(params.name ? { "mcp-name": params.name } : {}),
       },
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params: { ...params, _meta: {
         "io.modelcontextprotocol/protocolVersion": version,
-        "io.modelcontextprotocol/clientInfo": { name: "unicomplex-impact", version: "0.4.0" },
+        "io.modelcontextprotocol/clientInfo": { name: "unicomplex-impact", version: "0.4.1" },
         "io.modelcontextprotocol/clientCapabilities": { extensions: { [extension]: {} } },
       } } }),
       signal: AbortSignal.timeout(30_000),

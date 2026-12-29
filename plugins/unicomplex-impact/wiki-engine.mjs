@@ -3,6 +3,9 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { reviewGate } from "../../src/memory/gate.ts";
+import { check } from "../../packages/decision-wiki/src/core/check.ts";
+import { newRecords, loadLedger } from "../../packages/decision-wiki/src/core/ledger.ts";
+import { readState } from "../../packages/decision-wiki/src/core/state.ts";
 import { CONFIG_RELATIVE_PATH, loadRepoAt, formatFrontmatter, moduleTable, runHook,
   contentHash, loadContextLedger, writeDecision, generate, modulePagePath, parsePage,
   renderContext, renderModulePage, modulesForPath, withLedgerWrite } from "../../packages/decision-wiki/index.ts";
@@ -59,6 +62,16 @@ export function open(project, source) {
   return {
     mapping(path) {
       return { revision: contentHash(JSON.stringify(repo.config)), modules: modulesForPath(repo, path) };
+    },
+    // The guest can request a decision but cannot append to the host ledger.
+    // Recheck the actual diff and the saved records before resolving its task.
+    review(sessionId, files) {
+      const state = readState(repo, sessionId, new Date());
+      const governed = files.filter(file => modulesForPath(repo, file).length);
+      if (governed.some(file => !state?.touched.includes(file))) {
+        throw new Error("Missing Decision Wiki receipt for a changed file.");
+      }
+      return check(repo, governed, newRecords(loadLedger(repo), state?.knownIds ?? [], sessionId)).uncovered;
     },
     hook(event, input) {
       const now = new Date();
