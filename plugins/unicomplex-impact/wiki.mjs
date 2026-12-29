@@ -1,6 +1,8 @@
 // Host entry point. An unenrolled project or a project without a wiki stays
 // silent. A broken configured wiki must hold a proposed edit.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -23,7 +25,27 @@ export function openWiki(cwd) {
 export function hook(event, input) {
   try {
     const cwd = realpathSync(input.cwd || process.cwd());
-    return openWiki(cwd)?.hook(event, { ...input, cwd });
+    const wiki = openWiki(cwd);
+    if (!wiki) return;
+    const binding = process.env.UNICOMPLEX_INBOX;
+    if (!binding) return wiki.hook(event, { ...input, cwd });
+    // The launcher assigns a separate credential path to each host context.
+    // SessionStart can precede provisioning. Require the broker on mapped
+    // changes only, while still holding the wiki session lock.
+    const worktree = projectLocation(cwd).worktree;
+    const agent = createHash("sha256")
+      .update(JSON.stringify([binding, worktree, input.session_id, input.agent_id])).digest("hex");
+    return wiki.hook(event, { ...input, cwd, agent_id: agent }, modules => {
+      try {
+        const rows = JSON.parse(execFileSync(process.execPath, [join(import.meta.dirname, "memory-client.mjs")], {
+          input: JSON.stringify({ modules, session: input.session_id, child: input.agent_id,
+            host: input.turn_id ? "codex" : "claude", worktree }),
+          encoding: "utf8", timeout: 3500, stdio: ["pipe", "pipe", "ignore"],
+        }));
+        if (!Array.isArray(rows)) throw new Error();
+        return rows;
+      } catch { throw new Error("The scoped message check is unavailable. Retry after reconnecting."); }
+    });
   } catch (error) {
     if (event !== "pre-tool-use") throw error;
     return { hookSpecificOutput: {

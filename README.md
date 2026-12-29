@@ -76,6 +76,7 @@ join using its ID. [Hub tools and workspace operations](docs/reference/hub.md)
 
 ## Reference
 
+- Try [project memory in a disposable project](docs/reference/project-memory.md). Collection, sharing and experimental suggestions are opt-in.
 - Read, update and deliver the [project Decision Wiki](docs/reference/decision-wiki.md).
 - Look up MCP tools, operations by backend, agent identity, and the decision ledger. [Hub reference](docs/reference/hub.md)
 - Configure storage, observe the event stream, or use the optional Claude SSE channel. [Server reference](docs/reference/server.md)
@@ -91,6 +92,7 @@ Run these commands from the Unicomplex checkout.
 
 ```sh
 pnpm test:wiki:live          # real Claude Code and Codex sessions in a disposable project
+pnpm test:memory             # isolated local broker, stdio clients and wiki writer races
 pnpm test                    # build and run the Hub tests
 pnpm check:types
 pnpm check:lint

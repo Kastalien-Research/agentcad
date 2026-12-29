@@ -21,7 +21,7 @@ the editing worktree. This lets linked worktrees use a project’s ignored
 wiki without creating duplicate ledgers. A tracked wiki follows its branch.
 Changes between independently tracked copies travel through Git.
 
-Setup bundles the pinned [Decision Wiki engine](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
+Setup bundles the [internal Decision Wiki package](../../packages/decision-wiki/UPSTREAM.md), based on the retained [comparison pin](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055),
 with the [local wiki tools and hooks](../../plugins/unicomplex-impact) for both clients.
 The project's own configuration selects its ledger and module pages. A Hub
 enrollment alone never creates or replaces a ledger. Run setup again if the Unicomplex checkout
@@ -80,6 +80,10 @@ continue across held attempts until every part arrives. Codex requests the
 entire context with `additionalContextLimit: 0` and uses `PreModelRequest` as
 its next-request boundary. Codex does not echo the delivered result to that
 callback. Compaction clears delivery state. Legacy wiki byte budgets are ignored.
+
+The optional [project memory pilot](project-memory.md#an-unanswered-request-and-a-wiki-reread)
+can redeliver the complete local wiki for a new scoped request. It requires an
+explicit launcher binding. Ordinary setups have no memory service dependency.
 
 This depends on the host running its hooks and having enough model context.
 The hooks cover native file edits, Codex patches and recognized shell changes
