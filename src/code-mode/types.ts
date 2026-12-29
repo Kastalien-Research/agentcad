@@ -14,6 +14,7 @@ export interface CodeModeResult {
   /** Error message if execution failed */
   error?: string;
   code?: string;
+  reason?: "QUERY_TIMEOUT";
   retryable?: boolean;
   /** True if the result was truncated due to size limits */
   truncated?: boolean;

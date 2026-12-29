@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +9,11 @@ import { execute } from "../broker.js";
 import { decode, hash, schema } from "../kernel.js";
 import { importPage } from "../hub.js";
 import { lane } from "../feedback.js";
+
+vi.mock("node:child_process", async (importOriginal) => {
+  const child = await importOriginal<typeof import("node:child_process")>();
+  return { ...child, spawnSync: vi.fn(child.spawnSync) };
+});
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -329,6 +335,41 @@ describe("authority and archive", () => {
     f.call("rotate");
     expect(() => f.call("read", { ref: e.ref })).toThrow("UNAVAILABLE");
     expect(f.call("search", { terms: ["units"] }).ref).not.toBe(e.ref);
+  });
+
+  it("terminates a slow query once, discards partial output and keeps authorized reads usable", async () => {
+    const f = setup();
+    const { ref } = f.result("approved");
+    const valid = { sql: "SELECT text FROM events LIMIT 1" };
+    expect(f.call("query", valid).rows).toEqual([["approved"]]);
+    const real = await vi.importActual<typeof import("node:child_process")>("node:child_process");
+    const launch = vi.mocked(spawnSync).mockClear();
+    launch.mockImplementationOnce((_command, _args, options) => {
+      expect(options).toMatchObject({ timeout: 500, killSignal: "SIGKILL" });
+      const slow =
+        'process.stdin.resume();console.log("{}");console.error("worker details");setTimeout(()=>{},3000)';
+      const stopped = real.spawnSync(process.execPath, ["-e", slow], options);
+      expect(stopped.error).toMatchObject({ code: "ETIMEDOUT" });
+      return stopped;
+    });
+    expect(() => f.call("query", valid)).toThrow(
+      expect.objectContaining({ message: "BUSY", reason: "QUERY_TIMEOUT" }),
+    );
+    expect(launch).toHaveBeenCalledTimes(1);
+    expect(f.call("sessions").session_ref).toBeTruthy();
+    expect(f.call("read", { ref, encoding: "text" }).content).toBe("approved");
+    expect(launch).toHaveBeenCalledTimes(1);
+    expect(() => f.call("query", { sql: "PRAGMA database_list" })).toThrow(/^QUERY_REJECTED$/);
+    expect(f.call("query", valid).rows).toEqual([["approved"]]);
+  });
+
+  it("stops an aggregate at its instruction budget without serving a partial count", () => {
+    const f = setup();
+    for (let i = 0; i < 12; i++) f.result("sample");
+    const sql =
+      "SELECT count(*) FROM events AS a JOIN events AS b JOIN events AS c JOIN events AS d JOIN events AS e";
+    expect(() => f.call("query", { sql })).toThrow(/^LIMIT$/);
+    expect(f.call("query", { sql: "SELECT count(*) FROM events" }).rows).toEqual([[12]]);
   });
 
   it("runs only a bounded authorized SQL window in a separate worker", () => {

@@ -534,12 +534,14 @@ export class ExecuteTool {
         durationMs,
       };
     } catch (err) {
-      const failure = err as { message?: string; code?: unknown; retryable?: unknown } | null;
+      const failure = err as { message?: string; code?: unknown; reason?: unknown; retryable?: unknown } | null;
       output = {
         result: null,
         logs,
         error: failure?.message ?? String(err),
         ...(typeof failure?.code === "string" ? { code: failure.code } : {}),
+        ...(failure?.message === "BUSY" && failure.reason === "QUERY_TIMEOUT"
+          ? { code: "BUSY", reason: "QUERY_TIMEOUT" as const } : {}),
         ...(typeof failure?.retryable === "boolean" ? { retryable: failure.retryable } : {}),
         durationMs: Date.now() - start,
       };

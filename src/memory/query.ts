@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { expect, parse } from "./kernel.js";
+import { expect, Fault, parse } from "./kernel.js";
 import { columns } from "./model.js";
 
 const spec = z
@@ -15,6 +15,11 @@ const spec = z
       .default([]),
   })
   .strict();
+
+// Worker exit codes are internal. Never infer a deadline from a signal,
+// elapsed time, query text or the subprocess's diagnostic output.
+const timedOut = 124;
+const exhausted = 125;
 
 // The interpreter and statement cache die after one execution. Only broker
 // supplied table names and columns enter the DDL. The client query never
@@ -54,10 +59,13 @@ def allow(code,a,b,db,origin):
 c.set_authorizer(allow)
 budget=time.process_time()+0.1
 steps=0
+stopped=0
 def stop():
-    global steps
+    global steps, stopped
     steps+=1000
-    return int(time.process_time()>budget or steps>250000)
+    if time.process_time()>budget: stopped=${timedOut}
+    elif steps>250000: stopped=${exhausted}
+    return int(stopped!=0)
 c.set_progress_handler(stop,1000)
 def guard(event,args):
     if event.startswith(("socket.","subprocess.","sqlite3.load_extension","os.")) or event=="open":
@@ -75,8 +83,12 @@ for i,w in enumerate(words):
     if w in allowed or re.fullmatch("[a-z][a-z0-9_]{0,23}",w) and (words[i-1]=="as" or (i+1<len(words) and words[i+1]==".")): continue
     if i and words[i-1]=="limit" and w.isdecimal() and 0<int(w)<=50: continue
     raise ValueError()
-cursor=c.execute(sql,payload["bindings"])
-rows=cursor.fetchmany(51)
+try:
+    cursor=c.execute(sql,payload["bindings"])
+    rows=cursor.fetchmany(51)
+except sqlite3.OperationalError:
+    if stopped: sys.exit(stopped)
+    raise
 if len(rows)>50: raise ValueError()
 names=[col[0] for col in cursor.description]
 if len(set(names))!=len(names): raise ValueError()
@@ -100,7 +112,11 @@ export function query(input: unknown, tables: object) {
       maxBuffer: 16385,
       killSignal: "SIGKILL",
     });
-    expect(!result.error && result.status === 0, "QUERY_REJECTED");
+    const failure = result.error as NodeJS.ErrnoException | undefined;
+    if (failure?.code === "ETIMEDOUT" || result.status === timedOut) throw new Fault("BUSY", "QUERY_TIMEOUT");
+    expect(result.status !== exhausted, "LIMIT");
+    expect(!failure && !result.signal, "UNAVAILABLE");
+    expect(result.status === 0, "QUERY_REJECTED");
     return JSON.parse(result.stdout);
   } finally {
     rmSync(scratch, { recursive: true, force: true });

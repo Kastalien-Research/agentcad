@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { spawn } from "node:child_process";
+import childProcess, { spawn } from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -59,7 +60,7 @@ test("a model reader negotiates authorized methods in MCP and loses access on re
   mkdirSync(tree);
   t.after(() => rmSync(root, { recursive: true, force: true }));
   initAuthority(home, tree, {
-    enabled: ["capture", "bodies"],
+    enabled: ["capture", "bodies", "sql"],
     retentionMs: 60000,
     quotaBytes: 500000,
     bodyKinds: ["result"],
@@ -129,6 +130,34 @@ test("a model reader negotiates authorized methods in MCP and loses access on re
   const ref = search.result.items[0].ref;
   const read = await call("async () => tb.memory.read({ref:" + JSON.stringify(ref) + ',encoding:"text"})');
   assert.equal(read.result.items[0].content, "invoice below threshold");
+  const query = 'async () => tb.memory.query({sql:"SELECT text FROM events LIMIT 1"})';
+  const before = await call(query);
+  assert.deepEqual(before.result.items[0].rows, [["invoice below threshold"]]);
+  const launch = childProcess.spawnSync;
+  const probe = t.mock.method(childProcess, "spawnSync", (command, args, options) => {
+    assert.equal(command, "python3");
+    const slow =
+      'process.stdin.resume();console.log("{}");console.error("worker details");setTimeout(()=>{},3000)';
+    return launch(process.execPath, ["-e", slow], options);
+  });
+  syncBuiltinESMExports();
+  try {
+    const stopped = await call(query);
+    assert.equal(probe.mock.callCount(), 1);
+    assert.equal(stopped.result, null);
+    assert.equal(stopped.error, "BUSY");
+    assert.equal(stopped.code, "BUSY");
+    assert.equal(stopped.reason, "QUERY_TIMEOUT");
+    assert.doesNotMatch(JSON.stringify(stopped), /worker details|ETIMEDOUT|SIGKILL/);
+  } finally {
+    probe.mock.restore();
+    syncBuiltinESMExports();
+  }
+  const denied = await call('async () => tb.memory.query({sql:"PRAGMA database_list"})');
+  assert.equal(denied.error, "QUERY_REJECTED");
+  assert.equal(denied.reason, undefined);
+  assert.deepEqual((await call(query)).result.items, before.result.items);
+  assert.equal((await call("async () => tb.memory.sessions({})")).result.items.length, 1);
   revoke(home, reader.key);
   const last = await call("async () => tb.memory.sessions({})");
   assert.match(last.error, /UNAUTHENTICATED/);

@@ -83,6 +83,8 @@ async () => {
 
 `query` admits one restricted SELECT over an authorized logical copy in a new in-memory Python SQLite process. Bind values with `?` and `bindings`. The worker checks both syntax and engine authorization, limits VM work, uses a scratch directory, and returns at most 50 rows and 16 KiB. It receives neither a database handle nor the credentials. The worker has no independent OS sandbox, so keep SQL disabled for untrusted callers. SQL, the graph and broad joins cap materialization at 2,000 events. The SQL copy also caps bytes at 4 MiB. Narrow SQL by `session` or split discovery by date or session. Session discovery and literal FTS can search beyond that window with up to 2,000 matches per request. `LIMIT` requires a narrower question. `investigate` performs bounded programmatic traversal up to depth two and 20 nodes. It explicitly returns partial coverage and never dispatches a model.
 
+If the worker reaches its 500 ms wall deadline or SQLite interrupts execution at the 100 ms CPU budget, the broker returns `BUSY` with reason `QUERY_TIMEOUT`. It discards the output and makes no retry. The instruction cap returns `LIMIT`. Malformed or disallowed SQL returns `QUERY_REJECTED`. You can still use `sessions` and `read` after a timeout.
+
 Search excerpts contain the first matching FTS phrase in its original spelling. The returned `range` covers at most 256 UTF-8 bytes in the admitted event. Both ends fall on grapheme boundaries. When even the matched phrase and its enclosing graphemes exceed this limit, `snippet` is null and the empty range points at the start. Reopen the reference for a wider span.
 
 ## What can enter history
@@ -134,7 +136,7 @@ The wiki resolver snapshots applicable modules and their mapping revision. `sour
 | XREFs and behavior controls | `src/memory/__tests__/registry.test.ts` checks independent assignments, contact delays, missed changes, counterproposals, deadline and generation fences, altered output and the repository's celld reducer with lost-response retry. |
 | Wiki integration | `scripts/test-memory-wiki.mjs` checks both callback sequences, held parallel attempts, reverse questions, reset, new guidance during a hold, malformed index, and standalone, bundled and mixed writer races. The internal [v1 package](../../packages/decision-wiki/README.md) starts at the pinned 321c669 source. Both distributions share the writer lock. The original dependency remains pinned for comparison. |
 
-Run the following from the checkout. The memory command includes its 32 Vitest cases, also counted in the full suite. Local verification passed 15 process/client cases, 768 repository Vitest cases and nine plugin checks.
+Run the following from the checkout. The memory command includes its 34 Vitest cases, also counted in the full suite. Local verification passed 15 process/client cases, 770 repository Vitest cases and nine plugin checks.
 
 ```sh
 pnpm test:wiki

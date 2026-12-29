@@ -2,7 +2,16 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { z } from "zod";
 
-export class Fault extends Error {}
+export class Fault extends Error {
+  readonly reason?: "QUERY_TIMEOUT";
+  constructor(code: string, reason?: unknown) {
+    super(code);
+    if (code === "BUSY" && reason === "QUERY_TIMEOUT") this.reason = reason;
+  }
+}
+export function faultReply(error: unknown) {
+  return error instanceof Fault ? { error: error.message, reason: error.reason } : { error: "UNAVAILABLE" };
+}
 export function expect(condition: unknown, code = "INVALID"): asserts condition {
   if (!condition) throw new Fault(code);
 }

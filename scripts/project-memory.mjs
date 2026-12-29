@@ -8,7 +8,7 @@ import { importPage, relay } from "../src/memory/hub.ts";
 import { connectHub } from "../plugins/unicomplex-impact/hub.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { execute } from "../src/memory/broker.ts";
-import { Fault, decode, expect, schema, uid } from "../src/memory/kernel.ts";
+import { Fault, faultReply, decode, expect, schema, uid } from "../src/memory/kernel.ts";
 import { observe } from "../src/memory/observer.ts";
 import { connectMemory, listen, recoverSocket, rpc, serve } from "../src/memory/sidecar.ts";
 import { projectLocation } from "../plugins/unicomplex-impact/project.mjs";
@@ -120,12 +120,12 @@ See docs/reference/project-memory.md for authorization, limits and disposable ex
       throw new Fault("UNSUPPORTED");
   }
 } catch (error) {
-  const code = error instanceof Fault ? error.message : "UNAVAILABLE";
+  const failure = faultReply(error);
   if (op === "observe") {
     // Never emit a hook response or hold unrelated tools on an optional failure.
-    process.stderr.write("Project history incomplete (" + code + ").\n");
+    process.stderr.write("Project history incomplete (" + failure.error + ").\n");
   } else {
-    print({ schema, error: code });
+    print({ schema, ...failure });
     process.exitCode = 1;
   }
 }

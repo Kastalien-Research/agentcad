@@ -5,7 +5,7 @@ import { z } from "zod";
 import { agentOperations, type MemoryPort } from "../code-mode/memory.js";
 import { authenticate, enabled, openAuthority, permit } from "./authority.js";
 import { execute, type Answer } from "./broker.js";
-import { atomic, decode, expect, Fault, parse, request, schema, uid } from "./kernel.js";
+import { atomic, decode, expect, Fault, faultReply, parse, request, schema, uid } from "./kernel.js";
 import { dispatch, type Ping } from "./messages.js";
 
 const envelope = z.object({ token: z.string().length(43), call: request }).strict();
@@ -96,7 +96,7 @@ export function serve(home: string) {
         send(socket, result);
         if (connected.size) pump();
       } catch (e) {
-        send(socket, { error: e instanceof Fault ? e.message : "UNAVAILABLE" });
+        send(socket, faultReply(e));
       }
     });
   });
@@ -177,9 +177,9 @@ export function rpc(
     socket.once("error", failed);
     socket.once("close", () => reject(new Fault("UNAVAILABLE")));
     consume(socket, (input) => {
-      const response = input as Answer & { error?: string };
+      const response = input as Answer & { error?: string; reason?: unknown };
       if (response.error) {
-        reject(new Fault(response.error));
+        reject(new Fault(response.error, response.reason));
         socket.destroy();
         return;
       }
