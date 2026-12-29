@@ -11,6 +11,10 @@ and all recorded reversal conditions in its own context.** The plugin enforces
 this through the client’s edit hooks in projects with a [Decision Wiki](docs/reference/decision-wiki.md).
 Agents can read and update the existing project wiki through Unicomplex.
 
+Try [project history and change review](docs/reference/project-memory.md)
+in a disposable project with `pnpm demo:memory`. History, project sharing
+and experimental suggestions require separate opt-in grants.
+
 ## Quick start
 
 Unicomplex recognizes existing projects at their original paths. You can use

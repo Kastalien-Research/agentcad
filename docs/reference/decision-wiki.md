@@ -21,13 +21,18 @@ the editing worktree. This lets linked worktrees use a project’s ignored
 wiki without creating duplicate ledgers. A tracked wiki follows its branch.
 Changes between independently tracked copies travel through Git.
 
-Setup bundles the pinned [Decision Wiki engine](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
+Setup bundles the [local Decision Wiki package](../../packages/decision-wiki/UPSTREAM.md)
 with the [local wiki tools and hooks](../../plugins/unicomplex-impact) for both clients.
 The project's own configuration selects its ledger and module pages. A Hub
 enrollment alone never creates or replaces a ledger. Run setup again if the Unicomplex checkout
 moves because the Codex MCP command uses the checkout’s absolute path.
 Use one set of delivery hooks in a project. Disable duplicate standalone wiki
 hooks there if you previously installed them separately.
+
+The optional [project review binding](project-memory.md#message-triggered-wiki-reread)
+checks for new questions before governed edits. It works when history is off.
+Leave existing installations on their chosen release until a separate project
+cutover. Keep just one delivery owner through the entire session.
 
 ## Client check
 
