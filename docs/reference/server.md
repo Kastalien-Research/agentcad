@@ -60,6 +60,15 @@ An older Hub only supports the original feed. Use `targetAgentId` and
 `status: "pending"` there and check channels directly for replies.
 [Project setup](../../README.md#quick-start)
 
+### Resume after a Hub restart
+
+The Hub keeps transport sessions in memory. For a request with an expired
+`Mcp-Session-Id`, the session endpoint returns HTTP 404. Initialize again
+without that header, then use the new session ID with the existing agent
+and workspace IDs. Retry an uncertain command with its original ID and
+payload. Read back the result. See the [Streamable HTTP session lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#session-management).
+The modern endpoint has no transport session to renew.
+
 ## Keep an existing workspace
 
 For projects enrolled before UUID-based lookup, the plugin checks the original

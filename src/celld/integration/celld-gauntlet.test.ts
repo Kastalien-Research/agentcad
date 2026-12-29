@@ -243,4 +243,30 @@ describe('celld canary gauntlet', () => {
     await compose(cfg, image(), ['start', 'celld-b']);
     await pollUntil('both workers back', 30_000, 500, () => httpOk(hubUrl() + '/health/coordination'));
   });
+
+  it('expires old transport sessions after Hub restart and preserves agent identity and command receipts', async () => {
+    const before = await readEvents(winnerSession, winnerAgentId);
+    const sessionId = winnerSession.transportSessionId;
+    expect(sessionId).toBeTruthy();
+    await compose(config(), image(), ['restart', 'team-hub']);
+    await pollUntil('Hub restarted', 30_000, 500, () => httpOk(hubUrl() + '/health/coordination'));
+    const headers = { 'mcp-session-id': sessionId!, 'content-type': 'application/json',
+      accept: 'application/json, text/event-stream' };
+    // A 404 is the signal to reinitialize the transport. A client-supplied
+    // session ID cannot allocate a replacement or execute the old command.
+    const expired = await fetch(hubUrl() + '/mcp', {
+      method: 'POST', headers, signal: AbortSignal.timeout(4000),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 42, method: 'tools/list', params: {} }),
+    });
+    expect(expired.status).toBe(404);
+    expect(expired.headers.has('mcp-session-id')).toBe(false);
+    expect(await expired.json()).toMatchObject({ id: 42, error: { code: -32001 } });
+    const fresh = new McpSession(hubUrl());
+    await fresh.initialize('gauntlet-reconnected');
+    expect(fresh.transportSessionId).toBeTruthy();
+    expect(fresh.transportSessionId).not.toBe(sessionId);
+    const retry = await fresh.hub('claimProblem', winnerClaimArgs);
+    expect(retry).toMatchObject({ coordination: { replayed: true } });
+    expect(await readEvents(fresh, winnerAgentId)).toEqual(before);
+  });
 });

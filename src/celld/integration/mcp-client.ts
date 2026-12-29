@@ -20,6 +20,10 @@ export class McpSession {
     this.baseUrl = baseUrl.replace(/\/$/, '');
   }
 
+  get transportSessionId(): string | undefined {
+    return this.sessionId;
+  }
+
   private async rpc(method: string, params: unknown): Promise<unknown> {
     const headers: Record<string, string> = {
       'content-type': 'application/json',
