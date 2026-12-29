@@ -159,6 +159,10 @@ boundary for adversarial code.
 | report, ground, challenge | Submit attributed claims or corrections, resource declarations and doubts. These operations cannot impersonate an executor. |
 | state, suggest, topics | Optional views and research rankings. Inspect capabilities for availability. |
 
+SQL `events.text` includes at most 512 UTF-16 units and stops at a whole
+grapheme. Truncation sets `fidelity` to `excerpt`. Use the returned reference
+with `read` to inspect the full admitted bytes.
+
 The query worker gets only permitted primitive rows. SQLite authorizes one
 cold read-only SELECT, approved relations and functions, no attachments and
 bounded instructions. Maxima include 2,000 input events, 4 MiB serialized
@@ -199,6 +203,20 @@ Use `ask` with `problem generation modules body`, then `inbox` or
 target. A `reply` adds body and optionally a new question. Each direction
 gets an independent request. `review` requires assignment generation,
 verdict and evidence. Acknowledgment alone never disposes of a review.
+
+For a long exchange, call `channel` with `{exchange}`. Collect `posts`,
+`requests` and `pings` from each result. Pass `{exchange, cursor: result.next}`
+until there is no next token. The optional initial `limit` is 1–50 rows
+across all three lists, which can span separate pages. The broker also
+limits serialized data to fit Code Mode. A very large request can point to
+`bodyFromPost` for the same text by post ID. If `reasonsPaged` is true,
+concatenate the decoded `reasons` lists across the traversal.
+
+The cursor fixes which rows were present on the first read. Receipt and
+delivery status are current when their row is read. A fresh traversal
+includes later arrivals. Cursors live at most 60 seconds, require the same
+ticket, exchange, limit and assignment, and survive client restarts. Start
+again on `STALE_VIEW`. Paging never acknowledges a request.
 
 Run `watch STORE` as a trusted foreground pump for a cooperating host.
 It dispatches targeted NDJSON records at the next tick (100 ms), checks

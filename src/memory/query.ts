@@ -19,6 +19,18 @@ const columns = {
 };
 export const schema = Object.fromEntries(Object.entries(columns).map(([k, v]) => [k, v.split(" ")]));
 
+const excerptUnits = 512;
+const segmenter = new Intl.Segmenter("und", { granularity: "grapheme" });
+
+// Keep SQL excerpts as exact prefixes. Splitting a surrogate produces a
+// string SQLite cannot ingest, even for a query that never selects text.
+function preview(v: Vault, event: Data) {
+  const data = event.media === "text/plain" ? v.readBody(event).toString("utf8") : null;
+  if (data === null || data.length <= excerptUnits) return { text: data, fidelity: event.fidelity };
+  const end = segmenter.segment(data).containing(excerptUnits)!.index;
+  return { text: data.slice(0, end), fidelity: "excerpt" };
+}
+
 export function snapshot(s: Session, v: Vault, p: Data, claims: Data[]) {
   object(p, "sql bindings sid selection");
   const sql = text(p.sql, 4096);
@@ -42,8 +54,7 @@ export function snapshot(s: Session, v: Vault, p: Data, claims: Data[]) {
     events: events.map(e => ({
       ref: v.ref(e.eid), session_ref: e.sid, turn_ref: e.turn ?? "unassigned_" + e.eid, step_ref: e.step,
       action_ref: e.action, call_ref: e.call, ordinal: ord.get(v.ref(e.eid)), observed_at: e.observed ?? e.admitted,
-      kind: e.kind, provenance: e.provenance, fidelity: e.bytes > 512 ? "excerpt" : e.fidelity,
-      scope_ref: e.scope, run_ref: e.run, text: e.media === "text/plain" ? v.readBody(e).toString().slice(0, 512) : null,
+      kind: e.kind, provenance: e.provenance, scope_ref: e.scope, run_ref: e.run, ...preview(v, e),
     })),
     links: edges
       .map(r => ({ source: v.ref(r.source), relation: r.relation, target: v.ref(r.target) }))

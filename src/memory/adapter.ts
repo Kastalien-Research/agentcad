@@ -22,6 +22,7 @@ const hints: Record<string, string> = {
   ack: "Acknowledge a directed exchange and request. This does not resolve an impact.",
   reply: "Reply with exchange, request, body and optional new question.",
   inbox: "Read assigned directed requests and their acknowledgment states.",
+  channel: "Read posts, requests and pings by exchange. Pass result.next as cursor with the same exchange until absent. Optional limit 1–50.",
 };
 
 export function connectMemory(s: Session, wikiPresent = true) {

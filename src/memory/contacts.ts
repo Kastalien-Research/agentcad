@@ -159,23 +159,134 @@ function accessible(s: Session, exchangeId: string) {
   return { e, owner };
 }
 
+// Reserve space below the Code Mode cap for the protocol envelope and cursor.
+// Limit the rows fetched as well as the serialized bytes. An escaped control
+// character can use six JSON bytes for a single byte in the original post.
+const channelBytes = 18_000;
+const collections = ["posts", "requests", "pings"] as const;
+type Collection = typeof collections[number];
+interface ChannelCut {
+  limit: number;
+  until: number;
+  bounds: Record<Collection, number>;
+  after: Record<Collection, number>;
+  reason: number;
+}
+
+function channelCut(s: Session, e: Data, owner: Data, p: Data): ChannelCut {
+  const limit = integer(p.limit ?? 50, 1, 50);
+  if (p.cursor !== undefined) {
+    const token = id(p.cursor);
+    requireThat(s.db.one("SELECT 1 FROM sqlite_master WHERE name='channel_pages'"), "STALE_VIEW");
+    const row = s.db.one(`SELECT payload FROM channel_pages WHERE token=? AND principal=?
+      AND exchange_id=? AND generation=? AND epoch=? AND until>?`,
+    token, s.principal.digest, e.id, e.generation, s.authority.control().epoch, s.now);
+    requireThat(row, "STALE_VIEW");
+    const cut = JSON.parse(row.payload) as ChannelCut;
+    requireThat(p.limit === undefined || cut.limit === limit, "STALE_VIEW");
+    return cut;
+  }
+  // These append-only tables never reuse a position. Keep positions inside
+  // the authority. A follow-up arriving mid-read belongs to a fresh traversal.
+  const bounds = s.db.one(`SELECT coalesce((SELECT max(seq) FROM posts),0) AS posts,
+    coalesce((SELECT max(position) FROM requests),0) AS requests,
+    coalesce((SELECT max(rowid) FROM pings),0) AS pings`)!;
+  return { limit, until: Math.min(s.now + 60_000, owner.lease, s.principal.expires),
+    bounds: { posts: bounds.posts, requests: bounds.requests, pings: bounds.pings },
+    after: { posts: 0, requests: 0, pings: 0 }, reason: 0 };
+}
+
+function saveChannelCut(s: Session, e: Data, cut: ChannelCut) {
+  // The cache contains only numeric frontiers. Create on first use so an
+  // existing contacts-only store needs no archive enrollment or migration.
+  s.db.db.exec(`CREATE TABLE IF NOT EXISTS channel_pages(token TEXT PRIMARY KEY,
+    principal TEXT, exchange_id TEXT, generation INTEGER, epoch INTEGER, until INTEGER, payload TEXT)`);
+  s.db.run("DELETE FROM channel_pages WHERE until<=?", s.now);
+  requireThat(s.db.one("SELECT count(*) n FROM channel_pages WHERE principal=?", s.principal.digest)!.n < 256, "LIMIT");
+  const token = random();
+  s.db.run("INSERT INTO channel_pages VALUES(?,?,?,?,?,?,?)", token, s.principal.digest, e.id, e.generation,
+    s.authority.control().epoch, cut.until, JSON.stringify(cut));
+  return token;
+}
+
+const pageQueries = {
+  posts: "SELECT seq AS _at,* FROM posts WHERE exchange_id=? AND seq>? AND seq<=? ORDER BY seq LIMIT ?",
+  requests: "SELECT position AS _at,* FROM requests WHERE exchange_id=? AND position>? AND position<=? ORDER BY position LIMIT ?",
+  pings: `SELECT p.rowid AS _at,p.* FROM pings p JOIN requests r ON r.id=p.request
+    WHERE r.exchange_id=? AND p.rowid>? AND p.rowid<=? ORDER BY p.rowid LIMIT ?`,
+};
+
+function channel(s: Session, p: Data) {
+  object(p, "exchange cursor limit");
+  return s.db.transaction(() => {
+    s.authority.require("contacts");
+    s.check("contacts");
+    const { e, owner } = accessible(s, p.exchange);
+    const cut = channelCut(s, e, owner, p);
+    const page: Data = { ...e, posts: [], requests: [], pings: [] };
+    const size = (row: Data) => Buffer.byteLength(JSON.stringify(row));
+    const reasons: Data[] = size(page) > 3000 ? JSON.parse(e.reasons) : [];
+    if (reasons.length) Object.assign(page, { reasons: "[]", reasonsPaged: true });
+    const reasonPage: Data[] = [];
+    const base = size(page);
+    let used = base;
+    let count = 0;
+
+    function finish(more: boolean) {
+      s.check("contacts");
+      requireThat(s.now < cut.until, "STALE_VIEW");
+      if (reasons.length) page.reasons = JSON.stringify(reasonPage);
+      if (more) {
+        requireThat(count, "LIMIT");
+        page.next = saveChannelCut(s, e, cut);
+        page.truncated = true;
+      }
+      return page;
+    }
+
+    for (const name of collections) {
+      const rows = s.db.all(pageQueries[name], e.id, cut.after[name], cut.bounds[name], cut.limit - count + 1);
+      for (const { _at, ...row } of rows) {
+        // When both the module list and escaped body are large, keep the
+        // exact post once. The request already references it by message ID.
+        if (name === "requests" && base + size(row) + 1 > channelBytes) {
+          delete row.body;
+          row.bodyFromPost = row.message;
+        }
+        const bytes = size(row) + 1;
+        if (count >= cut.limit || used + bytes > channelBytes) return finish(true);
+        page[name].push(row);
+        cut.after[name] = _at;
+        used += bytes;
+        count++;
+      }
+    }
+    // A large dependency list must not crowd all messages out of every page.
+    while (cut.reason < reasons.length) {
+      const item = reasons[cut.reason];
+      const delta = Buffer.byteLength(JSON.stringify(JSON.stringify(item))) - 2 + (reasonPage.length ? 1 : 0);
+      if (count >= cut.limit || used + delta > channelBytes) return finish(true);
+      reasonPage.push(item);
+      used += delta;
+      cut.reason++;
+      count++;
+    }
+    return finish(false);
+  });
+}
+
 export const contactOperations = ["inbox", "channel", "ask", "reply", "ack", "followUp", "review", "links", "references"];
 export function contact(s: Session, op: string, p: Data, requestId: string) {
   s.authority.require("contacts");
   s.check("contacts");
   const a = s.authority;
-  if (op === "inbox" || op === "channel") {
-    object(p, op === "inbox" ? "" : "exchange");
-    if (op === "inbox") {
-      return s.db.all(`SELECT r.id,r.exchange_id,r.problem,r.modules,r.author,r.body,r.message,r.position,r.arrival,r.ack,
-        CASE WHEN r.ack IS NOT NULL THEN 'acknowledged' WHEN r.arrival+r.window_ms<=? THEN 'timed_out' ELSE 'pending' END AS status
-        FROM requests r JOIN assignments t ON t.problem=r.problem AND t.generation=r.generation
-        WHERE r.target=? AND r.retired=0 AND t.active=1 AND t.lease>? ORDER BY r.position DESC LIMIT 100`, s.now, s.actor, s.now);
-    }
-    const { e } = accessible(s, p.exchange);
-    return { ...e, posts: s.db.all("SELECT * FROM posts WHERE exchange_id=? ORDER BY seq", e.id),
-      requests: s.db.all("SELECT * FROM requests WHERE exchange_id=? ORDER BY position", e.id),
-      pings: s.db.all("SELECT p.* FROM pings p JOIN requests r ON r.id=p.request WHERE r.exchange_id=? ORDER BY p.at", e.id) };
+  if (op === "channel") return channel(s, p);
+  if (op === "inbox") {
+    object(p, "");
+    return s.db.all(`SELECT r.id,r.exchange_id,r.problem,r.modules,r.author,r.body,r.message,r.position,r.arrival,r.ack,
+      CASE WHEN r.ack IS NOT NULL THEN 'acknowledged' WHEN r.arrival+r.window_ms<=? THEN 'timed_out' ELSE 'pending' END AS status
+      FROM requests r JOIN assignments t ON t.problem=r.problem AND t.generation=r.generation
+      WHERE r.target=? AND r.retired=0 AND t.active=1 AND t.lease>? ORDER BY r.position DESC LIMIT 100`, s.now, s.actor, s.now);
   }
   if (op === "references") {
     object(p, "problem");

@@ -161,6 +161,22 @@ test("an older archive is quarantined by independent controls. A verified rebuil
   expect(() => rebuild(a,"mine",true)).toThrow("FENCED");
 });
 
+test("SQL preserves exact Unicode prefixes and an oversized grapheme cannot poison unrelated aggregates", () => {
+  const a = "a".repeat(511);
+  const fit = "b".repeat(510) + "🍋";
+  const inputs = [a + "🍋 tail", fit, a + "e\u0301", a + "👨‍👩‍👧‍👦", "e" + "\u0301".repeat(513)];
+  const events = capture(executor, inputs.map(t => data(t)));
+  const sql = (query: string) => send(reporter, "query", { sql: query }).items;
+  expect(sql("SELECT count(*) AS n FROM events")).toEqual([{ n: inputs.length }]);
+  const rows = sql("SELECT text, fidelity FROM events ORDER BY ordinal");
+  expect(rows.map((row: Data) => row.text)).toEqual([a, fit, a, a, ""]);
+  expect(rows.map((row: Data) => row.fidelity)).toEqual(["excerpt", "exact", "excerpt", "excerpt", "excerpt"]);
+  for (const [i, row] of rows.entries()) {
+    expect(open(reporter, events[i].ref!, { encoding: "text", hi: Buffer.byteLength(row.text) }).data).toBe(row.text);
+    expect(open(reporter, events[i].ref!, { encoding: "text" }).data).toBe(inputs[i]);
+  }
+});
+
 test("the query worker sees only approved relations and never returns a partial aggregate or engine error", () => {
   capture(executor,[data("typed evidence",{turn:"t1"})]);
   const sql = (q:string,bindings:unknown[]=[])=>send(reporter,"query",{sql:q,bindings}).items;

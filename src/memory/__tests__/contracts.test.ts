@@ -237,3 +237,81 @@ test("relay posts under distinct Hub identities and reads back both directions a
   expect(call(producer,"channel",{exchange}).posts.every((m:Data)=>m.readback===m.hub)).toBe(true);
   expect(Object.values(snapshot.impacts).map((m:any)=>m.status)).toEqual(["pending"]);
 });
+
+test("channel pages bind a fixed row frontier to the reader, exchange, limit and live assignment", () => {
+  const open = () => call(producer, "ask", { problem: "import", generation: 1, modules: ["api"], body: "First question" });
+  const { exchange, request } = open();
+  const initial = call(reader, "channel", { exchange });
+  expect(initial.next).toBeUndefined();
+  expect(initial.requests[0].id).toBe(request);
+  const other = open();
+  for (let i = 1; i < 9; i++) {
+    call(producer, "followUp", { exchange, body: "Question " + i, newQuestion: true });
+  }
+  tick(a, () => "dispatched");
+  now += 30000;
+  tick(a, () => "received");
+  const all = call(reader, "channel", { exchange });
+  expect([all.posts.length, all.requests.length, all.pings.length]).toEqual([9, 9, 18]);
+  const first = call(reader, "channel", { exchange, limit: 2 });
+  const cursor = first.next;
+  expect(cursor).toBeTruthy();
+  expect(() => call(producer, "channel", { exchange, cursor })).toThrow("STALE_VIEW");
+  expect(() => call(third, "channel", { exchange, cursor })).toThrow("UNAVAILABLE");
+  expect(() => call(reader, "channel", { exchange: other.exchange, cursor })).toThrow("STALE_VIEW");
+  expect(() => call(reader, "channel", { exchange, cursor, limit: 3 })).toThrow("STALE_VIEW");
+  expect(() => call(reader, "channel", { exchange, cursor: random() })).toThrow("STALE_VIEW");
+  for (const limit of [0, 51, 2.5]) expect(() => call(reader, "channel", { exchange, limit })).toThrow("INVALID");
+  call(producer, "followUp", { exchange, body: "Later arrival", newQuestion: true });
+  const pages = [first];
+  while (pages.at(-1)?.next) {
+    expect(pages.length).toBeLessThan(24);
+    const page = call(reader, "channel", { exchange, cursor: pages.at(-1).next });
+    expect(page.posts.length + page.requests.length + page.pings.length).toBeLessThanOrEqual(2);
+    pages.push(page);
+  }
+  for (const name of ["posts", "requests", "pings"]) expect(pages.flatMap(page => page[name])).toEqual(all[name]);
+  expect(call(reader, "channel", { exchange }).posts.at(-1).content).toBe("Later arrival");
+  expect(call(reader, "inbox").every((r: Data) => r.ack === null)).toBe(true);
+  now += 60000;
+  expect(() => call(reader, "channel", { exchange, cursor })).toThrow("STALE_VIEW");
+  const fresh = call(reader, "channel", { exchange, limit: 1 }).next;
+  task("import", "C", 1);
+  expect(() => call(reader, "channel", { exchange, cursor: fresh })).toThrow("UNAVAILABLE");
+  expect(() => call(third, "channel", { exchange, cursor: fresh })).toThrow("STALE_VIEW");
+});
+
+test("a fully escaped request with the maximum module list still has exact accessible content", () => {
+  const modules = Array.from({ length: 64 }, (_, i) => String(i).padStart(128, "x"));
+  assign(a, { problem: "volume", owner: "B", prior: 0, lease: now + 600000, modules });
+  const body = "\u0001".repeat(2047) + "!";
+  const { exchange, message } = call(producer, "ask", { problem: "volume", generation: 1, modules, body });
+  const pages = [call(reader, "channel", { exchange })];
+  while (pages.at(-1).next) {
+    expect(pages.length).toBeLessThan(4);
+    pages.push(call(reader, "channel", { exchange, cursor: pages.at(-1).next }));
+  }
+  expect(pages.every(page => Buffer.byteLength(JSON.stringify(page)) <= 20000)).toBe(true);
+  expect(pages.flatMap(page => page.posts)).toMatchObject([{ id: message, content: body }]);
+  expect(pages.flatMap(page => page.requests)).toMatchObject([{ bodyFromPost: message, modules: JSON.stringify(modules) }]);
+  expect(pages.flatMap(page => page.pings)).toHaveLength(1);
+});
+
+test("many dependency reasons never crowd the messages out of the channel", () => {
+  for (let i = 0; i < 125; i++) {
+    linkWork(a, { problem: "import", source: "guide", property: "field-" + i + "-".repeat(120), basis: "opened" });
+  }
+  reconcileSource(a, "guide", "A", [{ source: "guide", change: "revision", serial: 1, summary: "Read the guide." }], 1);
+  const [notice] = call(reader, "inbox");
+  const exchange = notice.exchange_id;
+  const pages = [call(reader, "channel", { exchange })];
+  while (pages.at(-1).next) {
+    expect(pages.length).toBeLessThan(10);
+    pages.push(call(reader, "channel", { exchange, cursor: pages.at(-1).next }));
+  }
+  expect(pages.length).toBeGreaterThan(1);
+  expect(pages.every(p => p.reasonsPaged && Buffer.byteLength(JSON.stringify(p)) <= 20000)).toBe(true);
+  expect(pages.flatMap(p => p.posts)).toMatchObject([{ id: notice.message }]);
+  const reasons = pages.flatMap(p => JSON.parse(p.reasons));
+  expect(new Set(reasons.map(r => r.property)).size).toBe(125);
+});
