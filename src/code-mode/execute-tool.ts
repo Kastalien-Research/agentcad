@@ -9,7 +9,7 @@
 import * as vm from "node:vm";
 import { z } from "zod";
 import type { CodeModeResult } from "./types.js";
-import { TB_SDK_TYPES } from "./sdk-types.js";
+import { TB_SDK_TYPES, type MemoryAdapter } from "./sdk-types.js";
 import { HUB_SDK_METHODS } from "./hub-sdk-methods.js";
 import { isBareStatementSubmission } from "./submission-contract.js";
 
@@ -51,6 +51,7 @@ export interface HubDispatcher {
 }
 
 export interface ExecuteToolDeps {
+  memory?: MemoryAdapter;
   thoughtTool: ThoughtTool;
   sessionTool: SessionTool;
   /**
@@ -340,8 +341,23 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   };
 
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
+  let mutated = false;
+  const claimMutation = () => {
+    if (mutated) throw new Error("Only one mutation is permitted in this memory-enabled call.");
+    mutated = true;
+  };
+  const memory = deps.memory && Object.fromEntries(Object.entries(deps.memory.methods).map(([name, method]) =>
+    [name, async (input: Record<string, unknown> = {}) => {
+      if (method.mutation) claimMutation();
+      return deps.memory!.call(name, JSON.parse(JSON.stringify(input)));
+    }],
+  ));
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
     hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
+      if (memory) {
+        if (Object.hasOwn(hubArgs, "operation")) throw new Error("Use the named Hub method.");
+        if (!/^(?:get|list|read|whoami|ready|blocked|workspace|consult)/.test(method)) claimMutation();
+      }
       const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
       deps.onHubDispatch?.(method, hubArgs, result);
       return result;
@@ -349,7 +365,9 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   }
 
   return {
+    ...(memory ? { memory } : {}),
     thought: async (input: ThoughtToolInput) => {
+      if (memory) claimMutation();
       const result = unwrapToolResult(await thoughtTool.handle(input));
       const r = result as Record<string, unknown> | null;
       if (r?.sessionId && typeof r.sessionId === 'string') {

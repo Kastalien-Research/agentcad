@@ -78,6 +78,8 @@ import type { Logger } from './types.js';
 export type { Logger } from './types.js';
 
 export interface CreateMcpServerArgs {
+  /** Host-provided independent principal. Never derive this from Hub args or global env. */
+  memory?: ExecuteToolDeps["memory"];
   /** MCP connection session ID (if available) */
   sessionId?: string;
   /** Server configuration */
@@ -290,8 +292,14 @@ export async function createCodeModeRuntime(
     : undefined;
 
   const searchCatalog = buildSearchCatalog();
+  if (args.memory) {
+    searchCatalog.operations.memory = Object.fromEntries(Object.entries(args.memory.methods).map(([name, method]) =>
+      [name, { title: name, description: method.description, category: method.mutation ? "report" : "read", sdkMethod: "tb.memory." + name }],
+    ));
+  }
   const searchTool = new SearchTool(searchCatalog);
   const executeTool = new ExecuteTool({
+    memory: args.memory,
     thoughtTool,
     sessionTool,
     hubDispatcher,
@@ -363,7 +371,8 @@ export async function createMcpServer(args: CreateMcpServerArgs = {}): Promise<M
   };
 
   registerTool(SEARCH_TOOL, searchTool);
-  registerTool(EXECUTE_TOOL, executeTool);
+  registerTool(args.memory ? { ...EXECUTE_TOOL, description: EXECUTE_TOOL.description +
+    "\nThis authorized session also supports tb.memory. Inspect catalog.operations.memory. Supply audience and requestId on mutations. Keep only references and spans in tb.vars." } : EXECUTE_TOOL, executeTool);
 
   logger.info('Code Mode tools registered (search + execute)');
 

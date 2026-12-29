@@ -2,11 +2,12 @@
 // Only project data is loaded from the checkout. No project code is imported.
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { CONFIG_RELATIVE_PATH, loadRepoAt } from "decision-wiki/src/core/config.ts";
-import { formatFrontmatter } from "decision-wiki/src/core/frontmatter.ts";
-import { moduleTable, runHook } from "decision-wiki/src/core/hooks.ts";
-import { contentHash, loadContextLedger, writeDecision } from "decision-wiki/src/core/ledger.ts";
-import { generate, modulePagePath, parsePage, renderContext, renderModulePage } from "decision-wiki/src/core/render.ts";
+import {
+  CONFIG_RELATIVE_PATH, loadRepoAt, formatFrontmatter, moduleTable, runHook,
+  contentHash, loadContextLedger, withLedgerLock, appendLocked, generate, modulePagePath, parsePage,
+  renderContext, renderModulePage, modulesForPath, toRepoRelative,
+} from "../../packages/decision-wiki/index.ts";
+import { pendingNotices } from "../../src/memory/channel.js";
 
 const contract = name => "decision-wiki:" + name;
 
@@ -64,7 +65,14 @@ export function open(project, source) {
         runHook("session-start", { ...input, session_start_kind: "compact" }, now, repo);
         return;
       }
-      const result = runHook(event, input, now, repo);
+      const credential = process.env.UNICOMPLEX_COORDINATION;
+      // A linked worktree can share the state directory. Retain the native
+      // session key for shared Stop coverage, but isolate model receipts by
+      // launcher, worktree and child even when two hosts reuse a native ID.
+      const scoped = credential === undefined ? input : { ...input, agent_id:
+        contentHash(JSON.stringify([project.id, project.worktree, credential, input.agent_id ?? ""])) };
+      const result = runHook(event, scoped, now, repo, credential === undefined ? undefined :
+        modules => pendingNotices(credential, project, input, modules));
       if (event === "session-start") {
         result.hookSpecificOutput.additionalContext = [
           "Unicomplex uses this project's Decision Wiki. Before your first edit or deletion in each module this session you must receive every governing decision, full rationale and reversal conditions. Review each held result and retry for any remaining context.",
@@ -77,6 +85,13 @@ export function open(project, source) {
         result.reason = "Use the Unicomplex wiki tool record_decision for the modules below.\n" + result.reason;
       }
       return result;
+    },
+    resolve(paths) {
+      return paths.map(path => {
+        const rel = toRepoRelative(repo, path);
+        if (!rel) throw new Error("Invalid project target.");
+        return { path: rel, modules: modulesForPath(repo, rel) };
+      });
     },
     list() {
       return names.map(module => ({ module, contractRef: contract(module), ...repo.config.modules[module] }));
@@ -94,12 +109,12 @@ export function open(project, source) {
       return { ...fields, supersededBy: ledger.supersededBy.get(id) };
     },
     record(input) {
-      return write(project.file, () => {
+      return write(project.file, () => withLedgerLock(repo, () => {
         validatePaths(source, repo);
         const before = loadContextLedger(repo);
         if (input.modules.some(m => m !== "*" && !names.includes(m))) throw new Error("Unknown module");
         const previous = before.byId.get(input.supersedes);
-        const record = writeDecision(repo, input, new Date());
+        const record = appendLocked(repo, input, new Date());
         try {
           const pages = generate(repo);
           const saved = loadContextLedger(repo).byId.get(record.id);
@@ -111,10 +126,10 @@ export function open(project, source) {
         } catch (error) {
           throw new Error(record.id + " was appended. Inspect it before retrying. " + error.message);
         }
-      });
+      }));
     },
     curate({ module, revision, preamble }) {
-      return write(project.file, () => {
+      return write(project.file, () => withLedgerLock(repo, () => {
         validatePaths(source, repo);
         const current = page(repo, module);
         if (current.revision !== revision) throw new Error("The module changed. Read it again before editing.");
@@ -129,7 +144,7 @@ export function open(project, source) {
         const saved = page(repo, module);
         if (saved.parsed.preamble !== intro) throw new Error("Preamble readback failed");
         return { module, revision: saved.revision, contractRef: contract(module) };
-      });
+      }));
     },
   };
 }
