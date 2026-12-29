@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook session-start",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook session-start claude",
             "timeout": 30
           }
         ]
@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook pre-tool-use",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook pre-tool-use claude",
             "timeout": 30
           }
         ]
@@ -37,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook post-tool-batch",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook post-tool-batch claude",
             "timeout": 30
           }
         ]
@@ -48,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook stop",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook stop claude",
             "timeout": 30
           }
         ]

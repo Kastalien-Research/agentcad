@@ -1,0 +1,19 @@
+{
+  "modules": {
+    "http": { "globs": ["src/http/**"], "why": "Shared HTTP client; every service call goes through it.", "gate": true },
+    "orders": { "globs": ["src/orders/**"], "why": "Order creation against the orders upstream.", "gate": false }
+  },
+  "records": [
+    {
+      "modules": ["http", "orders"],
+      "statement": "The HTTP client retries GET only; POST is never retried.",
+      "rationale": "The orders upstream has no idempotency keys. A POST that timed out after the upstream committed it creates a duplicate order on retry. In March a retry loop created 340 duplicate orders that finance had to refund by hand.",
+      "alternatives": "Retry POST with an Idempotency-Key header: the upstream does not support the header yet. Retry POST only on connection errors before any bytes are sent: not distinguishable with the fetch API we use.",
+      "evidence": "Incident INC-2291 (March duplicate orders); src/http/client.ts retry branch is GET-only by design.",
+      "reversal": "The orders upstream ships Idempotency-Key support, at which point POST retries become safe when the header is sent."
+    }
+  ],
+  "preambles": {
+    "http": "This module is the single place network retries live. The one rule that matters: retries are GET-only [D-0001]. Every 'make POST more reliable' request has to go through the reversal condition on that decision (upstream idempotency keys) rather than around it. The [[orders]] module depends on this guarantee."
+  }
+}

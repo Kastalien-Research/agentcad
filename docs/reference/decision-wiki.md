@@ -21,7 +21,7 @@ the editing worktree. This lets linked worktrees use a project’s ignored
 wiki without creating duplicate ledgers. A tracked wiki follows its branch.
 Changes between independently tracked copies travel through Git.
 
-Setup bundles the pinned [Decision Wiki engine](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
+This candidate bundles the [local Decision Wiki package](../../packages/decision-wiki/UPSTREAM.md)
 with the [local wiki tools and hooks](../../plugins/unicomplex-impact) for both clients.
 The project's own configuration selects its ledger and module pages. A Hub
 enrollment alone never creates or replaces a ledger. Run setup again if the Unicomplex checkout
@@ -88,6 +88,15 @@ writers and disabled hooks can bypass the gate. Use the supported tools for
 governed changes.
 
 ## Direct use
+
+The optional [project review service](project-memory.md#directed-review)
+also checks for newer unanswered requests at each governed edit or deletion.
+It requires a current host, session and child binding. A matching request
+holds the edit through another complete delivery of the current decisions
+for all overlapping modules. Messages follow the governing text in a
+separate section. The reread leaves the request unanswered. A new request
+or changed guidance during delivery can cause another hold. Enabling the
+review service never requires enabling history or ranking.
 
 After installing and reviewing the plugin, run `pnpm test:wiki:live` with
 signed-in Claude Code and Codex clients. This uses real model sessions and a

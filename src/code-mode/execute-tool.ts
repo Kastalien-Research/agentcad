@@ -12,6 +12,7 @@ import type { CodeModeResult } from "./types.js";
 import { TB_SDK_TYPES } from "./sdk-types.js";
 import { HUB_SDK_METHODS } from "./hub-sdk-methods.js";
 import { isBareStatementSubmission } from "./submission-contract.js";
+import { memoryBridge, type MemoryPort } from "../memory/port.js";
 
 import type { ThoughtTool, ThoughtToolInput } from "../thought/tool.js";
 import type { SessionTool, SessionToolInput } from "../sessions/tool.js";
@@ -51,6 +52,7 @@ export interface HubDispatcher {
 }
 
 export interface ExecuteToolDeps {
+  memory?: MemoryPort;
   thoughtTool: ThoughtTool;
   sessionTool: SessionTool;
   /**
@@ -327,6 +329,7 @@ export class SessionVarsStore {
 
 function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: SessionVarsStore): Record<string, unknown> {
   const { thoughtTool, sessionTool, hubDispatcher } = deps;
+  const memory = deps.memory && memoryBridge(deps.memory);
 
   const requireHubDispatcher = (): HubDispatcher => {
     if (!hubDispatcher) {
@@ -342,6 +345,7 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
     hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
+      memory?.otherDispatch();
       const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
       deps.onHubDispatch?.(method, hubArgs, result);
       return result;
@@ -349,7 +353,9 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   }
 
   return {
+    ...(memory ? { memory: memory.operations } : {}),
     thought: async (input: ThoughtToolInput) => {
+      memory?.otherDispatch();
       const result = unwrapToolResult(await thoughtTool.handle(input));
       const r = result as Record<string, unknown> | null;
       if (r?.sessionId && typeof r.sessionId === 'string') {
