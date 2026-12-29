@@ -2,11 +2,11 @@
 // Only project data is loaded from the checkout. No project code is imported.
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { CONFIG_RELATIVE_PATH, loadRepoAt } from "decision-wiki/src/core/config.ts";
-import { formatFrontmatter } from "decision-wiki/src/core/frontmatter.ts";
-import { moduleTable, runHook } from "decision-wiki/src/core/hooks.ts";
-import { contentHash, loadContextLedger, writeDecision } from "decision-wiki/src/core/ledger.ts";
-import { generate, modulePagePath, parsePage, renderContext, renderModulePage } from "decision-wiki/src/core/render.ts";
+import { CONFIG_RELATIVE_PATH, loadRepoAt, formatFrontmatter, moduleTable, runHook, modulesForPath,
+  contentHash, loadContextLedger, writeDecision, generate, modulePagePath, parsePage, renderContext,
+  renderModulePage, withLedgerWrite, changePaths } from "../../packages/decision-wiki/src/v1.ts";
+
+import { deliveryRoute } from "./wiki-requests.mjs";
 
 const contract = name => "decision-wiki:" + name;
 
@@ -18,17 +18,6 @@ function checkPath(root, path) {
       throw new Error("A project wiki path cannot be a symbolic link. " + current);
     }
   }
-}
-
-// Serialize append + projection and preamble edits across independent MCP
-// processes. A process exit releases the existing local project DB lock.
-function write(file, action) {
-  const { DatabaseSync } = require("node:sqlite");
-  const db = new DatabaseSync(file);
-  try {
-    db.exec("PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE");
-    return action();
-  } finally { db.close(); }
 }
 
 function validatePaths(source, repo) {
@@ -58,13 +47,15 @@ export function open(project, source) {
   validatePaths(source, repo);
   const names = Object.keys(repo.config.modules);
   return {
-    hook(event, input) {
+    hook(event, input, host = input.turn_id ? "codex" : "claude") {
+      const route = deliveryRoute(project, host, input);
+      input = route.input;
       const now = new Date();
       if (event === "post-compact") {
         runHook("session-start", { ...input, session_start_kind: "compact" }, now, repo);
         return;
       }
-      const result = runHook(event, input, now, repo);
+      const result = runHook(event, input, now, repo, route.pending);
       if (event === "session-start") {
         result.hookSpecificOutput.additionalContext = [
           "Unicomplex uses this project's Decision Wiki. Before your first edit or deletion in each module this session you must receive every governing decision, full rationale and reversal conditions. Review each held result and retry for any remaining context.",
@@ -77,6 +68,10 @@ export function open(project, source) {
         result.reason = "Use the Unicomplex wiki tool record_decision for the modules below.\n" + result.reason;
       }
       return result;
+    },
+    paths(input) { return changePaths(repo, input); },
+    map(path) {
+      return { modules: modulesForPath(repo, path), revision: contentHash(JSON.stringify(repo.config.modules)) };
     },
     list() {
       return names.map(module => ({ module, contractRef: contract(module), ...repo.config.modules[module] }));
@@ -94,7 +89,7 @@ export function open(project, source) {
       return { ...fields, supersededBy: ledger.supersededBy.get(id) };
     },
     record(input) {
-      return write(project.file, () => {
+      return withLedgerWrite(repo, () => {
         validatePaths(source, repo);
         const before = loadContextLedger(repo);
         if (input.modules.some(m => m !== "*" && !names.includes(m))) throw new Error("Unknown module");
@@ -114,7 +109,7 @@ export function open(project, source) {
       });
     },
     curate({ module, revision, preamble }) {
-      return write(project.file, () => {
+      return withLedgerWrite(repo, () => {
         validatePaths(source, repo);
         const current = page(repo, module);
         if (current.revision !== revision) throw new Error("The module changed. Read it again before editing.");

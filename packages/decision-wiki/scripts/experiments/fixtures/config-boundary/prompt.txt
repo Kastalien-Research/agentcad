@@ -1,0 +1,1 @@
+Add support for skipping tax on invoices when the SKIP_TAX environment variable is set to "1". The tax logic lives in src/billing/invoice.ts. Keep the change small and make sure src/main.ts still works.

@@ -20,10 +20,10 @@ export function openWiki(cwd) {
   return open(project, source);
 }
 
-export function hook(event, input) {
+export function hook(event, input, host) {
   try {
     const cwd = realpathSync(input.cwd || process.cwd());
-    return openWiki(cwd)?.hook(event, { ...input, cwd });
+    return openWiki(cwd)?.hook(event, { ...input, cwd }, host);
   } catch (error) {
     if (event !== "pre-tool-use") throw error;
     return { hookSpecificOutput: {
@@ -35,13 +35,13 @@ export function hook(event, input) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [command, event] = process.argv.slice(2);
+  const [command, event, host] = process.argv.slice(2);
   if (command === "serve") {
     const { serve } = require("./dist/wiki-server.cjs");
     await serve(() => openWiki(process.cwd()));
   } else if (command === "hook") {
     const input = JSON.parse(readFileSync(0, "utf8"));
-    const output = hook(event, input);
+    const output = hook(event, input, host);
     if (output) console.log(JSON.stringify(output));
   } else {
     throw new Error("Expected serve or hook <event>.");

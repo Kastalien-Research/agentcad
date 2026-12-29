@@ -1,0 +1,14 @@
+{
+  "name": "decision-wiki",
+  "description": "Marketplace for the decision-wiki Claude Code plugin; this repository lists itself.",
+  "owner": {
+    "name": "Kastalien Research"
+  },
+  "plugins": [
+    {
+      "name": "decision-wiki",
+      "source": "./",
+      "description": "Per-module decision context for Claude Code sessions."
+    }
+  ]
+}

@@ -51,6 +51,7 @@ export interface HubDispatcher {
 }
 
 export interface ExecuteToolDeps {
+  memory?: import("./sdk-types.js").MemoryPort;
   thoughtTool: ThoughtTool;
   sessionTool: SessionTool;
   /**
@@ -339,9 +340,25 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
     return hubDispatcher;
   };
 
+  // Opted-in, single-principal runtimes only. The broker keeps authentication
+  // and the control surface outside the object passed to user code.
+  const used = { wroteMemory: false, touchedHub: false };
+  const memory = deps.memory;
+  const methods = memory && Object.fromEntries(Object.entries(memory.catalog).map(([op, spec]) =>
+    [op, async (p: Record<string, unknown> = {}) => {
+      if (!spec.readOnly) {
+        if (used.wroteMemory || used.touchedHub) throw new Error("Use a separate call for a memory mutation.");
+        used.wroteMemory = true;
+      }
+      const value = memory.call(op, JSON.parse(JSON.stringify(p)));
+      if (JSON.stringify(value).length > 20000) throw new Error("LIMIT. Request a smaller page or exact range.");
+      return value;
+    }]));
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
     hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
+      if (used.wroteMemory) throw new Error("Use a separate call for Hub work.");
+      used.touchedHub = true;
       const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
       deps.onHubDispatch?.(method, hubArgs, result);
       return result;
@@ -349,7 +366,10 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   }
 
   return {
+    ...(methods ? { memory: methods } : {}),
     thought: async (input: ThoughtToolInput) => {
+      if (used.wroteMemory) throw new Error("Use a separate call for thoughts.");
+      used.touchedHub = true;
       const result = unwrapToolResult(await thoughtTool.handle(input));
       const r = result as Record<string, unknown> | null;
       if (r?.sessionId && typeof r.sessionId === 'string') {
@@ -408,11 +428,15 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
     vars: {
       set: async (...args: unknown[]) => {
         const a = coerceCallArgs("tb.vars.set", ["name", "value"], ["name", "value"], args);
+        if (memory && (typeof a.name !== "string" || !/^[a-z][a-z0-9_]{0,31}$/i.test(a.name))) throw new Error("INVALID");
+        memory?.requireHandle(a.value);
         return varsStore.set(a.name as string, a.value);
       },
       get: async (...args: unknown[]) => {
         const a = coerceCallArgs("tb.vars.get", ["name"], ["name"], args);
-        return varsStore.get(a.name as string);
+        const value = varsStore.get(a.name as string);
+        memory?.requireHandle(value);
+        return value;
       },
       list: async () => varsStore.list(),
       delete: async (...args: unknown[]) => {
