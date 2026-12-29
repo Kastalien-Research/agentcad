@@ -12,6 +12,7 @@ import type { CodeModeResult } from "./types.js";
 import { TB_SDK_TYPES } from "./sdk-types.js";
 import { HUB_SDK_METHODS } from "./hub-sdk-methods.js";
 import { isBareStatementSubmission } from "./submission-contract.js";
+import { memoryContext, type MemoryPort } from "./memory.js";
 
 import type { ThoughtTool, ThoughtToolInput } from "../thought/tool.js";
 import type { SessionTool, SessionToolInput } from "../sessions/tool.js";
@@ -425,7 +426,7 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
 }
 
 export class ExecuteTool {
-  private deps: ExecuteToolDeps;
+  private deps: ExecuteToolDeps | { memoryOnly: MemoryPort };
   /**
    * tb.vars backing store. ExecuteTool is constructed once per MCP session
    * (server-factory), so this store is exactly session-scoped: it survives
@@ -433,7 +434,7 @@ export class ExecuteTool {
    */
   private varsStore = new SessionVarsStore();
 
-  constructor(deps: ExecuteToolDeps) {
+  constructor(deps: ExecuteToolDeps | { memoryOnly: MemoryPort }) {
     this.deps = deps;
   }
 
@@ -454,7 +455,9 @@ export class ExecuteTool {
     };
 
     const tbCtx: TbContext = {};
-    const tb = buildTbObject(this.deps, tbCtx, this.varsStore);
+    const tb = "memoryOnly" in this.deps
+      ? memoryContext(this.deps.memoryOnly, this.varsStore)
+      : buildTbObject(this.deps, tbCtx, this.varsStore);
 
     // Security: pass only bridged objects, NOT host builtins.
     // vm.createContext auto-provides context-local copies of Object,

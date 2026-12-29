@@ -2,11 +2,11 @@
 // Only project data is loaded from the checkout. No project code is imported.
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { CONFIG_RELATIVE_PATH, loadRepoAt } from "decision-wiki/src/core/config.ts";
-import { formatFrontmatter } from "decision-wiki/src/core/frontmatter.ts";
-import { moduleTable, runHook } from "decision-wiki/src/core/hooks.ts";
-import { contentHash, loadContextLedger, writeDecision } from "decision-wiki/src/core/ledger.ts";
-import { generate, modulePagePath, parsePage, renderContext, renderModulePage } from "decision-wiki/src/core/render.ts";
+import {
+  CONFIG_RELATIVE_PATH, loadRepoAt, formatFrontmatter, moduleTable, runHook,
+  contentHash, loadContextLedger, writeDecision, modulesForPath, withLedgerWrite,
+  generate, modulePagePath, parsePage, renderContext, renderModulePage,
+} from "../../packages/decision-wiki/src/v1.ts";
 
 const contract = name => "decision-wiki:" + name;
 
@@ -22,12 +22,12 @@ function checkPath(root, path) {
 
 // Serialize append + projection and preamble edits across independent MCP
 // processes. A process exit releases the existing local project DB lock.
-function write(file, action) {
+function write(file, repo, action) {
   const { DatabaseSync } = require("node:sqlite");
   const db = new DatabaseSync(file);
   try {
     db.exec("PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE");
-    return action();
+    return withLedgerWrite(repo, action);
   } finally { db.close(); }
 }
 
@@ -58,13 +58,17 @@ export function open(project, source) {
   validatePaths(source, repo);
   const names = Object.keys(repo.config.modules);
   return {
-    hook(event, input) {
+    mapping(paths) {
+      const revision = contentHash(JSON.stringify([source, project.worktree, repo.config]));
+      return { revision, targets: paths.map(path => ({ path, modules: modulesForPath(repo, path) })) };
+    },
+    hook(event, input, check) {
       const now = new Date();
       if (event === "post-compact") {
         runHook("session-start", { ...input, session_start_kind: "compact" }, now, repo);
         return;
       }
-      const result = runHook(event, input, now, repo);
+      const result = runHook(event, input, now, repo, check);
       if (event === "session-start") {
         result.hookSpecificOutput.additionalContext = [
           "Unicomplex uses this project's Decision Wiki. Before your first edit or deletion in each module this session you must receive every governing decision, full rationale and reversal conditions. Review each held result and retry for any remaining context.",
@@ -94,7 +98,7 @@ export function open(project, source) {
       return { ...fields, supersededBy: ledger.supersededBy.get(id) };
     },
     record(input) {
-      return write(project.file, () => {
+      return write(project.file, repo, () => {
         validatePaths(source, repo);
         const before = loadContextLedger(repo);
         if (input.modules.some(m => m !== "*" && !names.includes(m))) throw new Error("Unknown module");
@@ -114,7 +118,7 @@ export function open(project, source) {
       });
     },
     curate({ module, revision, preamble }) {
-      return write(project.file, () => {
+      return write(project.file, repo, () => {
         validatePaths(source, repo);
         const current = page(repo, module);
         if (current.revision !== revision) throw new Error("The module changed. Read it again before editing.");
