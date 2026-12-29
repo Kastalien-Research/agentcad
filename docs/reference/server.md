@@ -15,6 +15,81 @@
 Both endpoints serve the same [impact handoff skill](impact-handoff.md). The
 pilot uses an interactive Claude Code connection or an opt-in Codex adapter.
 
+## Visual workspace
+
+From the Unicomplex checkout, run `pnpm frontend` and open
+[http://127.0.0.1:1732/](http://127.0.0.1:1732/). The viewer runs separately
+from the Hub. It binds to IPv4 loopback, serves its assets locally and makes
+read-only requests to one configured Hub. The [built-in dashboard](http://127.0.0.1:1731/dashboard)
+remains available. Stop the viewer with Ctrl+C.
+
+### Live work and replay
+
+With no configuration, the viewer selects the most recently updated reachable
+workspace. Choose another from the menu at the top. **Snapshot history** uses
+the Hub’s saved members, tasks, channels, proposals and consensus markers. It
+refreshes on workspace events, after reconnecting and periodically while
+visible. A task’s latest status appears on the Hub lane because the snapshot
+doesn’t identify who changed it. Earlier transitions may be missing. The
+viewer only remembers live impact notices during an uninterrupted connection.
+
+For exact event order, historical handoffs and replay on a celld workspace,
+start the viewer with the workspace ID and **your existing member ID** from
+registration or the client’s `whoami` result. The Hub checks membership on
+`read_workspace_events`. The viewer never registers, joins or acknowledges
+an impact.
+
+```sh
+UNICOMPLEX_WORKSPACE_ID='your-workspace-id' \
+UNICOMPLEX_AGENT_ID='your-member-id' \
+pnpm frontend
+```
+
+The server reads journal pages for that workspace only. The browser can
+select other workspaces with snapshot access. If history is unavailable or
+incomplete the viewer labels the fallback and retries. Treat the viewer like
+the Hub on a trusted local machine. Local processes can read workspace
+content, including messages, outputs, IDs and any configured journal.
+
+| Viewer variable | Default | Meaning |
+| --- | --- | --- |
+| `UNICOMPLEX_HUB_URL` | `http://127.0.0.1:1731` | Hub origin without a path or credentials. |
+| `UNICOMPLEX_FRONTEND_PORT` | `1732` | Local viewer port. |
+| `UNICOMPLEX_WORKSPACE_ID` | unset | Initial workspace and scope for the optional journal. |
+| `UNICOMPLEX_AGENT_ID` | unset | Member ID for reading that workspace’s journal. Requires `UNICOMPLEX_WORKSPACE_ID`. |
+
+### Reading the views
+
+- **Map** shows agents with assignments or pending impacts, plus recent
+  participants. Switch to **All agents** for the full roster. Drag to pan,
+  use the wheel or buttons to zoom, and select the Hub for a summary. A desk
+  represents a member. An assignment can outlive an agent session. If the
+  Hub only supplies IDs, numbered labels distinguish desks. Select one for
+  its full ID.
+- **Timeline** groups events into lanes by agent. Arrows trace impacts and
+  acknowledgments. Spacing represents event order. Times are local to your
+  browser. Select a mark to inspect it.
+- **Tasks** groups Hub problems by status. Open one to inspect dependencies,
+  work scope, messages and any recorded resolution or output.
+- **Activity** filters by event type. **Handoffs** connects a change to the
+  matched scope or contract, affected task and acknowledgment. The handoff
+  timeline includes posts in that task’s channel while the impact was pending.
+  A post alone never counts as acknowledgment. A resolved task can still
+  receive a handoff while its declared scope is under lease. Open **Matched
+  scope** for the declaration that triggered the match.
+
+Press `/` to search, `?` for help or Space to pause or resume live updates.
+With a journal, drag the slider or use the arrow keys to step through events.
+Copy the address to bookmark a specific event. Replay runs at one, two or
+four events per second. **Go live** catches up with work recorded during a
+pause. The viewer shows reported Hub activity. Private reasoning and tool
+calls that leave no Hub event are outside its view.
+
+The [payment example](http://127.0.0.1:1732/?workspace=example&event=23)
+uses fictional events kept in the browser. Open **Handoffs**, select the
+pending impact and inspect the matching contract. Step forward twice to see
+the conversation, then once more to see the acknowledgment at event 26.
+
 ## Configuration
 
 These variables configure the server.

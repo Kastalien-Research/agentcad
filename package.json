@@ -9,6 +9,7 @@
   "packageManager": "pnpm@11.18.0",
   "scripts": {
     "dev": "tsx src/index.ts",
+    "frontend": "node frontend/server.mjs",
     "channel": "tsx src/channel/index.ts",
     "clean": "shx rm -rf dist",
     "build": "pnpm check:cycles && pnpm build:local",
@@ -20,7 +21,7 @@
     "watch": "tsc --watch",
     "test": "pnpm build:local && vitest run",
     "check:types": "tsc --noEmit",
-    "check:lint": "oxlint -c oxlint.json src/",
+    "check:lint": "oxlint -c oxlint.json src/ frontend/",
     "check:cycles": "./scripts/check-cycles.sh",
     "check:event-types": "tsx scripts/check-event-type-parity.ts",
     "test:celld:integration": "vitest run --config vitest.integration.config.ts"
