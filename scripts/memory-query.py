@@ -81,5 +81,16 @@ if __name__ == '__main__':
         restrict()
         data = json.loads(sys.stdin.buffer.read((4 << 20) + 1))
         print(query(data))
+    except sqlite3.Error as exc:
+        # Instruction exhaustion interrupts the statement. Keep all engine
+        # text and partially collected rows inside the worker.
+        if getattr(exc, 'sqlite_errorcode', None) in (
+                sqlite3.SQLITE_INTERRUPT, sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            sys.exit(75)
+        sys.exit(64)
+    except (ValueError, OverflowError):
+        sys.exit(64)
+    except MemoryError:
+        sys.exit(75)
     except Exception:
         sys.exit(1)

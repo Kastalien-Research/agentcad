@@ -172,6 +172,9 @@ uses a 64 MiB address-space limit on Linux, SQLite heap controls and an audit
 hook. **Use SQL only with trusted local test callers.** There is no certified
 OS sandbox, no macOS address-space guarantee and no cross-process worker
 pool. Under CPU contention a healthy query can exceed its deadline.
+The broker reports `BUSY` for time or execution budget exhaustion,
+`UNAVAILABLE` for a failed worker and `QUERY_REJECTED` for a disallowed
+statement. Failed attempts release no rows and never retry automatically.
 
 For grounding, a host proposal includes `action`, `fields.tool` and relative
 `fields.targets`. The enrolled wiki resolves overlaps at observation time.

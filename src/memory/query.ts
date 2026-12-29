@@ -77,6 +77,17 @@ export function queryWorker(request: string) {
   const result = spawnSync("python3", ["-ISB", fileURLToPath(new URL("../../scripts/memory-query.py", import.meta.url))],
     { cwd: "/", input: request, env: { PATH: process.env.PATH }, encoding: "utf8",
       maxBuffer: 17000, timeout: 500, killSignal: "SIGKILL", stdio: ["pipe", "pipe", "ignore"] });
-  requireThat(!result.error && result.status === 0, "QUERY_REJECTED");
-  return JSON.parse(result.stdout);
+  // Discard stdout on every abnormal exit, even if it looks like valid JSON.
+  // The worker reserves 64 for a rejected statement and 75 for exhaustion.
+  const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
+  requireThat(code !== "ETIMEDOUT" && result.signal !== "SIGPROF" && result.signal !== "SIGXCPU"
+    && result.status !== 75, "BUSY");
+  requireThat(!result.error && !result.signal, "UNAVAILABLE");
+  requireThat(result.status !== 64, "QUERY_REJECTED");
+  requireThat(result.status === 0, "UNAVAILABLE");
+  try {
+    const rows = JSON.parse(result.stdout);
+    requireThat(Array.isArray(rows), "UNAVAILABLE");
+    return rows;
+  } catch { requireThat(false, "UNAVAILABLE"); }
 }

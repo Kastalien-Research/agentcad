@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { copyFileSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Owner, type Session } from "../authority.js";
@@ -175,6 +175,42 @@ test("SQL preserves exact Unicode prefixes and an oversized grapheme cannot pois
     expect(open(reporter, events[i].ref!, { encoding: "text", hi: Buffer.byteLength(row.text) }).data).toBe(row.text);
     expect(open(reporter, events[i].ref!, { encoding: "text" }).data).toBe(inputs[i]);
   }
+});
+
+test("a worker timeout never releases staged output or retries, and exact reads remain available", () => {
+  const [event] = capture(executor, [data("independent exact read")]);
+  const count = () => send(reporter, "query", { sql: "SELECT count(*) AS n FROM events" }).items;
+  expect(count()).toEqual([{ n: 1 }]);
+  const path = process.env.PATH;
+  const worker = join(root, "python3");
+  try {
+    process.env.PATH = root;
+    expect(() => count()).toThrow(/^UNAVAILABLE$/);
+    writeFileSync(worker, `#!/bin/sh
+printf x >> "$0.calls"
+printf '[{"n":999}]'
+printf 'unreleased worker detail' >&2
+exec /bin/sleep 3
+`, { mode: 0o700 });
+    expect(() => count()).toThrow(/^BUSY$/);
+    expect(readFileSync(worker + ".calls", "utf8")).toBe("x");
+    expect(open(reporter, event.ref!, { encoding: "text" }).data).toBe("independent exact read");
+    writeFileSync(worker, "#!/bin/sh\nprintf 'incomplete worker output'\n");
+    expect(() => count()).toThrow(/^UNAVAILABLE$/);
+  } finally {
+    if (path === undefined) delete process.env.PATH;
+    else process.env.PATH = path;
+  }
+  expect(() => send(reporter, "query", { sql: "PRAGMA database_list" })).toThrow(/^QUERY_REJECTED$/);
+  expect(count()).toEqual([{ n: 1 }]);
+});
+
+test("instruction exhaustion reports BUSY instead of returning an incomplete aggregate", () => {
+  capture(executor, Array.from({ length: 64 }, () => data("admitted")));
+  expect(() => send(reporter, "query", {
+    sql: "SELECT count(*) AS n FROM events a JOIN events b JOIN events c",
+  })).toThrow(/^BUSY$/);
+  expect(send(reporter, "query", { sql: "SELECT count(*) AS n FROM events" }).items).toEqual([{ n: 64 }]);
 });
 
 test("the query worker sees only approved relations and never returns a partial aggregate or engine error", () => {
