@@ -154,7 +154,10 @@ The MCP SDK parses its own JSON framing. A new session needs to negotiate
   ordering and `count/min/max/length/coalesce`. Caller SQL never runs
   against SQLite. Limits include 2,000 input events, 4 MiB serialized input,
   5,000 joined rows, 50 output rows, 16 KiB output and a 500 ms deadline.
-  Narrow the selection on `LIMIT`. For example, the following query groups
+  A deadline returns `BUSY` and other worker failures return `UNAVAILABLE`.
+  Neither releases partial output or retries automatically. Disallowed
+  statements return `QUERY_REJECTED`. Narrow the selection on `LIMIT`.
+  For example, the following query groups
   known executor results separately from unknown outcomes.
 
 ```json

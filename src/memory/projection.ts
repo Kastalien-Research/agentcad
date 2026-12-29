@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { type Context, canonical, fingerprint, id, requireThat, rows } from "./authority.js";
+import { type Context, Fault, canonical, fingerprint, id, requireThat, rows } from "./authority.js";
 import { type Edge, type Event, type Declaration, issueKey } from "./events.js";
 import { type Vault, exact } from "./vault.js";
 
@@ -245,6 +245,16 @@ export function project(ctx: Context, v: Vault, list: Event[], claims: ClaimRow[
   return { events: projected, links, sessions, turns, coverage, claims, ...actionState(list) };
 }
 
+const workerReply = z.union([
+  z.object({ error: z.enum(["QUERY_REJECTED", "LIMIT"]) }).strict(),
+  z
+    .object({
+      items: z.array(z.record(z.union([z.string(), z.number().finite(), z.null()]))).max(50),
+      truncated: z.boolean(),
+    })
+    .strict(),
+]);
+
 export function query(tables: ReturnType<typeof project>, sql: string, bindings: (string | number)[]) {
   requireThat(tables.events.length <= 2000, "LIMIT");
   const input = canonical({ tables, schema, sql, bindings });
@@ -255,10 +265,20 @@ export function query(tables: ReturnType<typeof project>, sql: string, bindings:
     ["--permission", "--allow-fs-read=" + script, "--max-old-space-size=64", script],
     { input, encoding: "utf8", env: {}, cwd: "/", maxBuffer: 32768, timeout: 500, killSignal: "SIGKILL" },
   );
-  requireThat(result.status === 0 && !result.error, "QUERY_REJECTED");
-  const response = JSON.parse(result.stdout);
-  requireThat(!response.error, response.error ?? "QUERY_REJECTED");
-  return response as { items: unknown[]; truncated: boolean };
+  // A killed worker may already have written plausible rows. Never parse
+  // them or retry the query after a failed attempt.
+  if (result.error && "code" in result.error && result.error.code === "ETIMEDOUT") throw new Fault("BUSY");
+  requireThat(result.status === 0 && !result.signal && !result.error, "UNAVAILABLE");
+  let response: unknown;
+  try {
+    response = JSON.parse(result.stdout);
+  } catch {
+    throw new Fault("UNAVAILABLE");
+  }
+  const parsed = workerReply.safeParse(response);
+  requireThat(parsed.success, "UNAVAILABLE");
+  if ("error" in parsed.data) throw new Fault(parsed.data.error);
+  return parsed.data;
 }
 
 export const ranking = z

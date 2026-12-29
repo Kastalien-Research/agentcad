@@ -4,8 +4,9 @@
  * Only caller-approved ordinary rows arrive here. No imports beyond stdio.
  */
 import { readFileSync } from "node:fs";
+class QueryError extends Error {}
 function test(ok, code = "QUERY_REJECTED") {
-  if (!ok) throw Error(code);
+  if (!ok) throw new QueryError(code);
 }
 export function evaluate({ schema, tables, sql, bindings }) {
   test(
@@ -198,5 +199,6 @@ try {
   const request = JSON.parse(readFileSync(0, "utf8"));
   process.stdout.write(JSON.stringify(evaluate(request)));
 } catch (e) {
-  process.stdout.write(JSON.stringify({ error: e.message === "LIMIT" ? "LIMIT" : "QUERY_REJECTED" }));
+  if (e instanceof QueryError) process.stdout.write(JSON.stringify({ error: e.message }));
+  else process.exitCode = 1;
 }
