@@ -1,0 +1,20 @@
+{
+  "name": "decision-wiki",
+  "version": "0.2.0-uc.1",
+  "exports": { "./v1": "./src/v1.ts" },
+  "description": "Claude Code plugin: per-module decision context from an append-only ledger",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "decision-wiki": "bin/decision-wiki"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "lint": "node src/cli.ts lint --strict",
+    "generate": "node src/cli.ts generate"
+  },
+  "license": "MIT"
+}

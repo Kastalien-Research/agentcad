@@ -18,7 +18,7 @@ await build({
   outExtension: { ".js": ".cjs" },
   legalComments: "linked",
 });
-copyFileSync(join(root, "node_modules/decision-wiki/LICENSE"), join(outdir, "decision-wiki.LICENSE"));
+copyFileSync(join(root, "packages/decision-wiki/LICENSE"), join(outdir, "decision-wiki.LICENSE"));
 
 // Codex resolves relative MCP cwd against the plugin and does not interpolate
 // plugin variables in args. Preserve the session cwd, which identifies the

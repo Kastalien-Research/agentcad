@@ -21,7 +21,8 @@ the editing worktree. This lets linked worktrees use a project’s ignored
 wiki without creating duplicate ledgers. A tracked wiki follows its branch.
 Changes between independently tracked copies travel through Git.
 
-Setup bundles the pinned [Decision Wiki engine](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
+This build bundles the [local Decision Wiki package](../../packages/decision-wiki/README.md)
+based on the [pinned engine](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
 with the [local wiki tools and hooks](../../plugins/unicomplex-impact) for both clients.
 The project's own configuration selects its ledger and module pages. A Hub
 enrollment alone never creates or replaces a ledger. Run setup again if the Unicomplex checkout
@@ -86,6 +87,10 @@ The hooks cover native file edits, Codex patches and recognized shell changes
 such as literal `rm`, `unlink` and `git rm`. Arbitrary programs, external file
 writers and disabled hooks can bypass the gate. Use the supported tools for
 governed changes.
+
+In the [opt-in review pilot](project-memory.md#delivery-and-wiki-review),
+a new unanswered request about a module also requires another complete read
+before changing it. Only the recipient can acknowledge that request.
 
 ## Direct use
 

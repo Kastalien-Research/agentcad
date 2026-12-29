@@ -8,6 +8,10 @@
   },
   "packageManager": "pnpm@11.18.0",
   "scripts": {
+    "demo:memory": "node scripts/memory-example.mjs",
+    "demo:review": "node scripts/memory-conversation.mjs",
+    "memory": "node scripts/memory-sidecar.mjs",
+    "test:memory": "pnpm build:wiki && vitest run src/memory --maxWorkers=3",
     "dev": "tsx src/index.ts",
     "channel": "tsx src/channel/index.ts",
     "clean": "shx rm -rf dist",
