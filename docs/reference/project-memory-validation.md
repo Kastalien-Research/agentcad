@@ -28,7 +28,7 @@ node --test --test-concurrency=3 packages/decision-wiki/test/*.test.ts scripts/t
 ```
 
 The development runs passed 739 Vitest checks, nine existing plugin checks,
-30 broker tests, seven review and Hub checks, both successor demos, and
+34 broker tests, seven review and Hub checks, both successor demos, and
 93 standalone and packaged checks. The additional mixed-writer exercise
 ran three races for each of the three pairings. One replacement survived
 per predecessor in all nine. Node 22 reports an experimental SQLite warning.
@@ -47,6 +47,11 @@ The tests also run from [.github/workflows/ci.yml](../../.github/workflows/ci.ym
 | [Gateway](../research/project-memory/gateway.md) | Independent host packet and phase operations keep an unknown model-use status. | No gateway, provider traffic, model inclusion claim, autonomous processor or transcript import. |
 | [Wiki integration](../research/project-memory/wiki-integration.md) | [Review tests](../../scripts/test-review.mjs) exercise both callback paths, overlaps, globals, second supersession during delivery, sibling holds, reset, unavailable authority and writer races. [Tarball check](../../scripts/test-package-wiki.mjs) reads a new decision with the pinned CLI. | Standalone and bundled writers cooperate on a single local state path. The pinned writer lacks that protection. No install, release switch, duplicate-handler migration or change to live user projects. |
 | [Evaluation](../research/project-memory/evaluation.md) | The tests independently inspect stored records, outputs, receipts, scopes, actual bytes, channel messages and denied operations. The fixture distinguishes a proposal, unknown outcome, callback, trusted execution and Hub posting. | These are correctness checks. Seeded interruptions share one stream, and only four kills are real process exits. Neither constitutes a locked efficacy study or production qualification. |
+
+[Binary publication checks](../../src/memory/test_publication.py) round-trip
+exact, partial and redacted payloads across the 64 KiB boundary through manual
+and standing publication. They verify retry identity, withdrawal, opaque
+binary screening, owner and session isolation, and destination body policy.
 
 ### Native sessions and communication
 

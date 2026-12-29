@@ -229,6 +229,12 @@ Use `sources` by `module` or `resource`. `curate` records a different relation.
 - `publishEvidence` is an owner action for an allowed self-contained private
   event. A copy receives new identifiers. `withdraw` by exact reference
   removes the event, dependent evidence and local published copies.
+  Both manual and standing publication apply the destination's admission
+  rules again. Base64 payloads retain the admitted bytes as `binary` for
+  exact input or `partial_binary` for partial and redacted input. A redacted
+  binary representation carries `meta.redacted: true` on new admissions.
+  Older partial records may lack this marker. No original bytes, size or
+  digest are reconstructed from a redacted representation.
   `denySource` and `denyPosition` install replay fences for this stream.
   `purge` removes expired material. `rebuild` verifies bytes and recreates
   search. No physical sanitization guarantee follows from logical withdrawal.

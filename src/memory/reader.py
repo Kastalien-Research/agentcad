@@ -295,7 +295,11 @@ def summary(b, rows):
                 group["pending"].add(event["action"] or event["call"])
             if kind in {"test_result", "tool_error", "result", "denied", "effect"}:
                 group["pending"].discard(event["action"] or event["call"])
-            if kind in {"gap", "timeout", "aborted"} or event["fidelity"] in {"partial", "redacted"}:
+            if kind in {"gap", "timeout", "aborted"} or event["fidelity"] in {
+                "partial",
+                "redacted",
+                "partial_binary",
+            }:
                 group["status"] = "partial"
     for group in turns.values():
         if group.pop("pending"):

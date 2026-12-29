@@ -376,6 +376,9 @@ def append(
     if used + (len(data) if data is not None else 0) + 384 > b.vault["quota"]:
         require(used < b.vault["quota"] + PAGE, "LIMIT")
         data, fidelity, meta, links, kind = None, "metadata", {"reason": "quota"}, (), "gap"
+    if fidelity == "partial_binary" and payload["fidelity"] == "redacted":
+        # Keep the redaction marker only when this audience admitted the bytes.
+        meta = {**meta, "redacted": True}
     eid = uid()
     expires = b.now + min(duration or b.vault["retention"], b.vault["retention"])
     if links:

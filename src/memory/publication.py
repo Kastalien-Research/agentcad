@@ -42,11 +42,18 @@ def publish(b, address, destination):
     data = None if row["hash"] is None else body(b, row)
     payload = None
     if data is not None:
-        binary = "binary" in row["fidelity"]
+        # Convert stored media labels back to the wire vocabulary. Older
+        # partial_binary rows lack a redaction marker and must stay partial.
+        fidelity = row["fidelity"]
+        binary = fidelity in {"binary", "partial_binary"}
+        if fidelity == "binary":
+            fidelity = "exact"
+        elif fidelity == "partial_binary":
+            fidelity = "redacted" if meta.pop("redacted", False) else "partial"
         payload = {
             "encoding": "base64" if binary else "text",
             "value": b64encode(data).decode() if binary else data.decode(),
-            "fidelity": "exact" if row["fidelity"] == "binary" else row["fidelity"],
+            "fidelity": fidelity,
         }
     params = {
         key: row[key] for key in ("observed", "turn", "step", "call", "action") if row[key] is not None
