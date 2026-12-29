@@ -123,8 +123,11 @@ async () => {
   approved relations, equality parameters, inner joins, grouping, counting
   and ordering. It passes only projected rows to a separate in-memory SQLite
   process under Node permissions, an empty environment, 500 ms timeout, 4 MiB
-  input and 16 KiB reply limit. Unknown syntax fails closed. The worker has
-  no broker attachment. This is a restricted analytical dialect.
+  input and 16 KiB reply limit. Unsupported statements return `QUERY_REJECTED`
+  before launch. A timeout returns `BUSY`, an input or output overflow returns
+  `LIMIT` and other worker failures return `UNAVAILABLE`. Failed attempts
+  release no rows and never retry automatically. The worker has no broker
+  attachment. This is a restricted analytical dialect.
 - `ground` appends a declaration or a correction naming its predecessor.
   `sources` walks either way from an exact resource revision or qualified
   module returned by the first lookup. Only target-specific citations resolve
@@ -303,12 +306,13 @@ pnpm build
 node --test --test-concurrency=3 packages/decision-wiki/test/*.test.ts
 ```
 
-Local verification covered 771 Vitest checks including 35 memory cases,
+Local verification covered 774 Vitest checks including 38 memory cases,
 13 bundled wiki checks and 92 standalone tests. The memory suite includes
 independent processes, interrupted admission and lost replies, private
 controls, deletion, stale restores, callback races, grapheme cuts, SQL
-rejection, a real stdio MCP client, revocation, changed beliefs, reminder
-timing and the celld reducer. Scripted native client exercises use separate
+rejection and worker deadlines, a real stdio MCP client, revocation,
+changed beliefs, reminder timing and the celld reducer. Scripted native
+client exercises use separate
 temporary profiles and a loopback provider. They test host boundaries and
 saved artifacts. They cannot establish voluntary agent behavior.
 

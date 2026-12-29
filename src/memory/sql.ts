@@ -165,9 +165,18 @@ export function query(tables: Tables, statement: string, bindings: Scalar[], sta
       maxBuffer: 16 * 1024,
       killSignal: "SIGKILL",
     });
-    requireThat(r.status === 0 && !r.error && !r.signal);
-    return JSON.parse(r.stdout) as Row[];
-  } catch {
-    throw new Refusal("QUERY_REJECTED");
+    // A killed worker may already have written valid JSON. Check termination
+    // before releasing any rows, even if the output looks complete.
+    if (r.error) throw r.error;
+    requireThat(r.status === 0 && !r.signal, "UNAVAILABLE");
+    const rows = JSON.parse(r.stdout);
+    requireThat(Array.isArray(rows), "UNAVAILABLE");
+    return rows as Row[];
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (code === "ETIMEDOUT") throw new Refusal("BUSY");
+    if (code === "ENOBUFS") throw new Refusal("LIMIT");
+    throw new Refusal("UNAVAILABLE");
   }
 }
