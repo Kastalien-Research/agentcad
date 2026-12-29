@@ -263,19 +263,10 @@ export function report(v, ctx, op, params, requestId) {
   } else if (op === "ground") {
     const prior = v.get("SELECT * FROM @.events WHERE action=? AND kind='proposal'", p.action);
     check(prior && JSON.parse(prior.fields).actor === ctx.actor && prior.scope === scope(ctx), "UNAVAILABLE");
-    const current = v.get(
-      "SELECT ref FROM @.events WHERE action=? AND (kind='ground' OR kind='proposal'" +
-        " AND json_type(fields,'$.grounding') IS NOT NULL) ORDER BY seq DESC LIMIT 1",
-      p.action,
-    );
-    check(current?.ref === p.supersedes, "FENCED");
+    // The fingerprint binds the submitted predecessor, independent of later corrections.
     edges.push({ relation: "based_on", target: prior.ref });
-    if (current) edges.push({ relation: "supersedes", target: current.ref });
+    if (p.supersedes) edges.push({ relation: "supersedes", target: p.supersedes });
     fields.targets = JSON.parse(prior.fields).targets ?? [];
-    validateDeclaration(
-      p.grounding,
-      fields.targets.map((t) => t.path),
-    );
     fields.grounding = p.grounding;
   } else {
     fields.targets = sources(ctx, [p.target]);
@@ -380,11 +371,20 @@ export function append(v, ctx, event, requestId, sourceOverride) {
       session: prior.sid,
       ordinal: prior.pos,
       fidelity: prior.fidelity,
-      replayed: true,
+      ...(kind === "ground" ? {} : { replayed: true }),
     };
   }
   check(!stream.closed, "FENCED");
   check(!p.position || p.position === stream.next, "RESYNC");
+  if (kind === "ground") {
+    // Only a new mutation needs the head fence. Authorized retries return the saved receipt above.
+    const predecessor = edges.find((edge) => edge.relation === "supersedes")?.target;
+    check(v.currentDeclarations(event.action).get(event.action) === predecessor, "FENCED");
+    validateDeclaration(
+      event.fields.grounding,
+      event.fields.targets.map((t) => t.path),
+    );
+  }
   validateEdges(v, event, ctx);
   const pos = stream.next;
   const last = pos + (p.gap ?? 1) - 1;

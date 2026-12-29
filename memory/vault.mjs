@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { existsSync, lstatSync } from "node:fs";
 import { join } from "node:path";
-import { canonical, check, get, hash, rows, run, uuid } from "./primitives.mjs";
+import { canonical, check, get, hash, open, rows, run, uuid } from "./primitives.mjs";
 
 const ddl = [
   "TABLE @.meta(incarnation TEXT PRIMARY KEY, watermark INTEGER, stamp TEXT, retention INTEGER)",
@@ -121,6 +121,19 @@ export class Vault {
   denied(source) {
     return !!get(this.db, "SELECT 1 FROM blocks WHERE id=? AND source=?", this.id, source);
   }
+  currentDeclarations(action = null) {
+    // A withdrawn correction leaves its predecessor in history, never current again.
+    const declarations = this.rows(
+      "SELECT e.action,e.ref FROM @.events e WHERE (? IS NULL OR e.action=?)" +
+        " AND (e.kind='ground' OR e.kind='proposal'" +
+        " AND json_type(e.fields,'$.grounding') IS NOT NULL)" +
+        " AND NOT EXISTS (SELECT 1 FROM @.fences WHERE ref=e.ref AND status='superseded')" +
+        " ORDER BY e.seq",
+      action,
+      action,
+    );
+    return new Map(declarations.map((row) => [row.action, row.ref]));
+  }
   block(source) {
     run(this.db, "INSERT INTO blocks VALUES(?,?) ON CONFLICT DO NOTHING", this.id, source);
   }
@@ -227,7 +240,7 @@ export class Vault {
   }
   find(terms, limit, options = {}) {
     if (!terms.length) return [];
-    const literal = terms.map((t) => '"' + t.replaceAll('"', '""') + '"').join(" OR ");
+    const literal = matchExpression(terms);
     const where = [];
     const params = [literal];
     if (options.kinds?.length) {
@@ -251,7 +264,10 @@ export class Vault {
       params.push(...options.selected);
     }
     return this.rows(
-      "SELECT e.*,bm25(search) score FROM @.search JOIN @.events e ON e.seq=search.rowid" +
+      "SELECT e.*,bm25(search) score," +
+        matchOffset +
+        " hit" +
+        " FROM @.search JOIN @.events e ON e.seq=search.rowid" +
         " WHERE search MATCH ?" +
         (where.length ? " AND " + where.join(" AND ") : "") +
         " ORDER BY score,e.ref LIMIT ?",
@@ -303,6 +319,29 @@ export function readSpan(vault, params) {
   };
 }
 
+function matchExpression(terms) {
+  return terms.map((t) => '"' + t.replaceAll('"', '""') + '"').join(" OR ");
+}
+// Use the index's actual token match. BLOB instr counts UTF-8 bytes before
+// the first marker, even when case or accent folding changes text length.
+const matchOffset = "instr(CAST(highlight(search,0,char(1),'') AS BLOB),x'01')-1";
+
+function firstMatch(row, text, terms) {
+  if (!terms.length) return 0;
+  if (!text.includes("\0") && !text.includes("\u0001")) return row.hit;
+  // NUL truncates FTS5 highlights and SOH collides with our marker. Retokenize
+  // this document in memory with equivalent single-byte separators. The index
+  // on disk, ranks and the approved bytes stay unchanged.
+  const db = open(":memory:");
+  try {
+    db.exec("CREATE VIRTUAL TABLE search USING fts5(text,tokenize='unicode61')");
+    run(db, "INSERT INTO search(text) VALUES(?)", text.replaceAll("\0", " ").replaceAll("\u0001", " "));
+    return get(db, "SELECT " + matchOffset + " hit FROM search WHERE search MATCH ?", matchExpression(terms))?.hit;
+  } finally {
+    db.close();
+  }
+}
+
 export function card(vault, row, terms = []) {
   const result = {
     ref: row.ref,
@@ -319,16 +358,18 @@ export function card(vault, row, terms = []) {
   if (row.media !== "text/plain") return result;
   const body = vault.payload(row);
   const text = body.toString("utf8");
-  const first = terms.map((term) => text.toLowerCase().indexOf(term.toLowerCase())).filter((i) => i >= 0);
-  let lo = first.length ? Buffer.byteLength(text.slice(0, Math.min(...first))) : 0;
-  if (!boundary(text, body, lo)) lo = 0;
-  let hi = Math.min(body.length, lo + 256);
-  while (hi > lo && (body[hi] & 0xc0) === 0x80) hi--;
-  if (hi < body.length && !boundary(text, body, hi)) {
-    const start = body.subarray(0, hi).toString().length;
-    const segment = new Intl.Segmenter("und", { granularity: "grapheme" }).segment(text).containing(start);
-    hi = Buffer.byteLength(text.slice(0, segment.index));
+  const graphemes = new Intl.Segmenter("und", { granularity: "grapheme" }).segment(text);
+  function floor(offset) {
+    if (offset === 0 || offset === body.length) return offset;
+    while (offset > 0 && (body[offset] & 0xc0) === 0x80) offset--;
+    const index = body.subarray(0, offset).toString("utf8").length;
+    const start = graphemes.containing(index).index;
+    return start === index ? offset : Buffer.byteLength(text.slice(0, start));
   }
+  const hit = firstMatch(row, text, terms);
+  check(hit >= 0 && hit <= body.length, "UNAVAILABLE");
+  const lo = floor(hit);
+  const hi = floor(Math.min(body.length, lo + 256));
   return {
     ...result,
     snippet: body.subarray(lo, hi).toString("utf8"),

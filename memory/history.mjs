@@ -61,6 +61,7 @@ const permission = {
 function sessions(v) {
   const list = v.rows("SELECT * FROM @.streams ORDER BY opened,sid LIMIT 2001");
   check(list.length <= 2000, "LIMIT");
+  const declarations = v.currentDeclarations();
   return list.map((stream) => {
     const events = v.rows("SELECT kind,action,fields,fidelity FROM @.events WHERE sid=? ORDER BY pos", stream.sid);
     const proposals = new Set();
@@ -68,14 +69,10 @@ function sessions(v) {
     const missing = new Set();
     let gap = !!v.get("SELECT 1 FROM @.gaps WHERE sid=?", stream.sid);
     for (const event of events) {
-      const fields = JSON.parse(event.fields);
       if (event.kind === "proposal") {
         proposals.add(event.action);
-        if (!fields.grounding && !v.get("SELECT 1 FROM @.events WHERE kind='ground' AND action=?", event.action)) {
-          missing.add(event.action);
-        }
+        if (!declarations.has(event.action)) missing.add(event.action);
       }
-      if (event.kind === "ground") missing.delete(event.action);
       if (["result", "test_result", "returned", "denied", "tool_error", "verified"].includes(event.kind))
         returns.add(event.action);
       if (event.kind === "gap" || ["withheld", "quota", "oversize"].includes(event.fidelity)) gap = true;

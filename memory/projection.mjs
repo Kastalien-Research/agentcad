@@ -126,6 +126,7 @@ export function project(v, claims = [], filter = {}) {
     filter.scope ?? null,
   );
   check(events.length <= 2000, "LIMIT");
+  const declarations = v.currentDeclarations();
   const retained = new Set(events.map((row) => row.ref));
   const actions = new Map();
   const turns = new Map();
@@ -211,7 +212,7 @@ export function project(v, claims = [], filter = {}) {
       action.turn = turn;
       action.session = row.sid;
     }
-    if (fields.grounding) {
+    if (fields.grounding && declarations.get(row.action) === row.ref) {
       action.fields = fields;
       action.declaration_ref = row.ref;
       action.grounding_status = fields.grounding.status;
