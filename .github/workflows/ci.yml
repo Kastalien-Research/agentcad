@@ -25,14 +25,16 @@ jobs:
       - name: Test installed wiki tools and hooks
         run: pnpm test:wiki
 
+      - name: Recover approved history in a new worktree and MCP process
+        run: pnpm demo:memory
+
       - name: Typecheck
         run: pnpm check:types
 
       - name: Lint
         run: pnpm check:lint
 
-      # vitest runs against src/ directly; nothing in the suite reads dist/, so
-      # there is no build step here. `pnpm test` would rebuild via build:local.
+      # The wiki tests above build the plugin used for module resolution.
       - name: Test
         run: pnpm exec vitest run
 
@@ -41,3 +43,10 @@ jobs:
 
       - name: Event type parity
         run: pnpm check:event-types
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Test the standalone Decision Wiki package
+        run: node --test packages/decision-wiki/test/*.test.ts

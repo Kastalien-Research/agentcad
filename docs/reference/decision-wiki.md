@@ -21,7 +21,7 @@ the editing worktree. This lets linked worktrees use a project’s ignored
 wiki without creating duplicate ledgers. A tracked wiki follows its branch.
 Changes between independently tracked copies travel through Git.
 
-Setup bundles the pinned [Decision Wiki engine](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
+This checkout bundles the [local Decision Wiki engine](../../packages/decision-wiki/UPSTREAM.md)
 with the [local wiki tools and hooks](../../plugins/unicomplex-impact) for both clients.
 The project's own configuration selects its ledger and module pages. A Hub
 enrollment alone never creates or replaces a ledger. Run setup again if the Unicomplex checkout
@@ -66,6 +66,24 @@ actual code scopes. The Hub can now match a teammate working on another
 file. The recipient checks the impact, discusses it in the affected task’s
 channel and acknowledges it. Recording a decision alone sends no message.
 
+### Concurrent decision writers
+
+The CLI in this checkout and the bundled writer share a temporary lock
+beside the selected ledger. If two writers supersede the same ID, the
+first publishes a complete successor. The second sees that successor and
+fails without allocating another record. Independent appends receive
+distinct IDs. Readers open only completed files. The ledger remains the
+source of truth while the index or generated pages catch up.
+
+Use these writers on one local filesystem with atomic directory rename,
+hard links and one process ID namespace. A writer waits up to five seconds
+for a busy ledger. Only a confirmed process exit permits recovery of an
+abandoned lock. After an interrupted write, inspect the ledger before
+retrying and run `generate` to rebuild incomplete projections. Each file
+is published atomically. A crash can leave a staging file or interrupt the
+sequence between files. The older pinned CLI does not take this lock.
+Do not run it concurrently against the same ledger.
+
 ## Delivery
 
 An attempted change holds the tool call while the plugin delivers the
@@ -86,6 +104,22 @@ The hooks cover native file edits, Codex patches and recognized shell changes
 such as literal `rm`, `unlink` and `git rm`. Arbitrary programs, external file
 writers and disabled hooks can bypass the gate. Use the supported tools for
 governed changes.
+
+### Extra delivery for addressed requests
+
+In an isolated [project review](project-memory.md#addressed-requests) session,
+the launcher can set `UNICOMPLEX_REVIEW_CREDENTIAL` to the path of a service
+credential for that host, session, child and worktree. Use one grant per context.
+After first delivery the plugin checks for newer, unanswered requests on
+each affected edit or deletion. A group of new requests causes another
+complete read, including globals and overlaps. A request that arrives during
+delivery must also be covered before the edit. A failed check holds the edit.
+
+Request IDs, authors and reply routes follow the governing text separately.
+Read messages with `uc_inbox` or `uc_reviews` and reply with `uc_send`.
+A reread cannot mark a message seen. A reply cannot satisfy a required
+delivery, dispose of a Hub impact or approve an output. The review credential
+is optional and independent of history capture.
 
 ## Direct use
 
