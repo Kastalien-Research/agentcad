@@ -181,37 +181,72 @@ def stream_rows(v, p):
     return out
 
 
-def turn_rows(v, p):
+def turn_page(v, p, limit, continuation):
+    """Page whole turns in first-appearance order within an immutable receipt cut."""
     sid = ident(p["session"])
     start, end = integer(p.get("from", 1), 1), integer(p.get("to", 2**53 - 1), 1)
     require(start <= end and type(p.get("verbatim", False)) is bool)
-    rows = v.sql(
-        """SELECT e.* FROM #events e JOIN #receipts r USING(id)
-                  WHERE r.sid=? ORDER BY r.pos LIMIT 2001""",
+    if continuation is None:
+        cut = v.sql("SELECT max(pos) FROM #receipts WHERE sid=?", sid).fetchone()[0]
+    else:
+        start, cut = continuation
+
+    # Count the complete membership of each selected turn, including late
+    # members. One lookahead key establishes whether a continuation exists.
+    width = min(limit, end - start + 1)
+    groups = v.sql(
+        """SELECT e.turn,count(*) AS members FROM #receipts r JOIN #events e USING(id)
+           WHERE r.sid=? AND r.pos<=? GROUP BY e.turn ORDER BY min(r.pos) LIMIT ? OFFSET ?""",
         sid,
+        cut,
+        width + int(start + width <= end),
+        start - 1,
+    ).fetchall()
+    if not groups:
+        return [], None
+    page = groups[:width]
+    require(sum(group["members"] for group in page) <= 2000, "LIMIT")
+    following = (start + width, cut) if len(groups) > width else None
+
+    # Ordinals count admitted events, even across gaps. A call can finish in
+    # a different turn in this cut. Only hydrate members on the chosen page.
+    rows = v.sql(
+        """WITH ordered AS (
+               SELECT e.id,e.turn,row_number() OVER (ORDER BY r.pos) AS ordinal,
+                      max(e.kind IN ('result','test_result','error','denial'))
+                          OVER (PARTITION BY e.call) AS complete
+               FROM #receipts r JOIN #events e USING(id) WHERE r.sid=? AND r.pos<=?
+           )
+           SELECT o.ordinal,o.complete,e.id,e.turn,e.ref,e.step,e.action,e.call,e.kind,e.epoch,
+                  e.fidelity,e.provenance,e.size,e.checksum,json_extract(e.data,'$.witness') AS witness
+           FROM ordered o JOIN #events e USING(id)
+           WHERE o.turn IN (SELECT value FROM json_each(?)) ORDER BY o.ordinal""",
+        sid,
+        cut,
+        canonical([group["turn"] for group in page]),
     )
     turns = {}
-    calls = defaultdict(set)
     byte_budget = 256 << 10
-    for i, row in enumerate(rows, 1):
+    for row in rows:
         item = turns.setdefault(
             row["turn"],
             {
                 "turn_ref": row["turn"],
                 "session_ref": sid,
-                "first_ordinal": i,
-                "last_ordinal": i,
+                "first_ordinal": row["ordinal"],
                 "members": [],
+                "incompleteCalls": set(),
                 "status": "observed",
             },
         )
-        item["last_ordinal"] = i
+        item["last_ordinal"] = row["ordinal"]
         record = {
             k: row[k] for k in ("ref", "step", "action", "call", "kind", "epoch", "fidelity", "provenance")
         }
-        witness = json.loads(row["data"]).get("witness")
-        if witness:
-            record["witness"] = witness
+        if row["call"] and not row["complete"]:
+            item["incompleteCalls"].add(row["call"])
+        if row["witness"]:
+            record["witness"] = json.loads(row["witness"])
             item["status"] = "partial"
         if row["kind"] == "gap" or row["fidelity"] in {"quota", "oversize", "withheld", "truncated"}:
             item["status"] = "partial"
@@ -223,18 +258,9 @@ def turn_rows(v, p):
                 record["omitted"] = True
                 item["status"] = "partial"
         item["members"].append(record)
-        if row["call"]:
-            calls[row["call"]].add(row["kind"])
-    require(sum(len(t["members"]) for t in turns.values()) <= 2000, "LIMIT")
     for t in turns.values():
-        t["incompleteCalls"] = sorted(
-            {
-                member["call"]
-                for member in t["members"]
-                if member["call"] and not calls[member["call"]] & {"result", "test_result", "error", "denial"}
-            }
-        )
-    return list(turns.values())[start - 1 : end]
+        t["incompleteCalls"] = sorted(t["incompleteCalls"])
+    return list(turns.values()), following
 
 
 def action_tables(rows):

@@ -22,7 +22,7 @@ from .views import (
     sql_query,
     stream_rows,
     timeline,
-    turn_rows,
+    turn_page,
 )
 
 READ = {
@@ -407,7 +407,7 @@ class Broker:
         if cur:
             frozen = self.saved(v, cur)
             require(frozen.get("signature") == signature, "STALE_VIEW")
-            rows, result = frozen["rows"], dict(frozen["result"])
+            result = dict(frozen["result"])
         else:
             streams = stream_rows(v, {})
             result["coverage"]["state"] = (
@@ -419,6 +419,18 @@ class Broker:
                     else "closed for admitted streams"
                 )
             )
+        if op == "turns":
+            fields(args, "session", "from to verbatim limit")
+            # A turn cursor keeps a position and a receipt cut. Materializing
+            # future pages here would charge their events and bytes up front.
+            rows, following = turn_page(v, args, limit, frozen["turn"] if cur else None)
+            if following:
+                result["next"] = self.save(v, signature=signature, turn=following, result=dict(result))
+            result["items"] = rows
+            return result
+        if cur:
+            rows = frozen["rows"]
+        else:
             if op == "read":
                 rows = [exact(v, args)]
             elif op in {"sessions", "coverage"}:
@@ -431,9 +443,6 @@ class Broker:
                             r["grounding_status"] == "unreported" for r in action_tables(timeline(v))["actions"]
                         )
                         result["coverage"]["unreportedActions"] = missing
-            elif op == "turns":
-                fields(args, "session", "from to verbatim limit")
-                rows = turn_rows(v, args)
             elif op in {"search", "select", "investigate"}:
                 fields(args, "terms", "actor task run session scope after before kinds limit selection")
                 if "selection" in args:

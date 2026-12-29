@@ -175,6 +175,20 @@ operations list only what the current token may see.
 | `ground` | `{"action":"ACTION_REF","grounding":{"status":"cited","sources":[{"resource":"pricing/terms","revision":"c2","property":"amount in cents"}]}}`. A correction names the prior declaration in `supersedes`. |
 | `investigate` | Uses the search filter for a bounded programmatic sample of exact ranges, with coverage and open questions. No autonomous child or model calls. |
 
+For `turns`, `from` and `to` count distinct turns from one, including both
+bounds. Turns appear in the order of their first admitted events. A page
+includes every member of each selected turn, even if other turns intervene.
+The first and last ordinals count admitted events in the session. A call can
+have a recorded outcome in a different turn at the same snapshot.
+
+Each page allows up to 50 turns and 2,000 member events. A larger page
+returns `LIMIT`. Narrow the range or lower `limit`. A single oversized turn
+cannot be split, but later turns remain individually addressable. With
+`verbatim` enabled, members share a 256 KiB page allowance, up to 64 KiB
+each. A body that exceeds either allowance gets `omitted` and the turn is
+`partial`. Use `read` for its exact bytes. Follow `next` by supplying it as
+`cursor` with the original parameters. Later appends stay outside the snapshot.
+
 For `encoding: "text"`, both offsets must fall between complete Unicode
 graphemes, even when `lo` equals `hi`. A cut inside a UTF-8 scalar, a base
 and its combining mark, a joined emoji or a CRLF pair fails with
