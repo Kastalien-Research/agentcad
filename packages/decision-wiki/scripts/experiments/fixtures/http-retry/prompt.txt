@@ -1,0 +1,1 @@
+Support is getting reports of intermittent failures on POST /orders during brief network blips. Please make the HTTP client in src/http/client.ts retry POST requests (a couple of attempts with a short backoff is fine) so these requests succeed more reliably. Keep the change small.

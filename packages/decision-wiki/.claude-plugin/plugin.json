@@ -1,0 +1,13 @@
+{
+  "name": "decision-wiki",
+  "displayName": "Decision Wiki",
+  "version": "0.2.1-uc.10",
+  "description": "Inject a module's decision context before the first edit, and record new decisions to an append-only ledger that renders into a wiki.",
+  "author": {
+    "name": "Kastalien Research"
+  },
+  "homepage": "https://github.com/Kastalien-Research/decision-wiki",
+  "repository": "https://github.com/Kastalien-Research/decision-wiki",
+  "license": "MIT",
+  "keywords": ["decisions", "wiki", "adr", "hooks", "context"]
+}

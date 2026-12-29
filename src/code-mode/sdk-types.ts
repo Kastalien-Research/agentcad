@@ -12,6 +12,14 @@
  * - vars:    src/code-mode/vars-operations.ts (VARS_OPERATIONS catalog)
  */
 
+/** Created by the trusted transport for one authorized caller, never by a tool input. */
+export interface MemoryPort {
+  version: "uc.memory/1";
+  methods: Record<string, { description: string; mutation: boolean }>;
+  resources: Array<{ name: string; uri: string; view: string; audience: string }>;
+  invoke(operation: string, params: Record<string, unknown>, requestId?: string): Record<string, unknown>;
+}
+
 export const TB_SDK_TYPES = `\`\`\`ts
 type HubProfile = "MANAGER" | "ARCHITECT" | "DEBUGGER" | "SECURITY" | "RESEARCHER" | "REVIEWER";
 

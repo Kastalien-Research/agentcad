@@ -1,0 +1,3 @@
+#!/bin/sh
+# Shell shim: run the decision-wiki CLI with the Node runtime (TypeScript is run natively).
+exec node "$(dirname "$0")/../src/cli.ts" "$@"

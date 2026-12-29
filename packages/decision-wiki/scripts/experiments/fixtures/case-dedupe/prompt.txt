@@ -1,0 +1,1 @@
+Bug: dedupe() in src/ingest/normalize.ts is dropping records whose ids differ only by case. For example, given ['ABC123', 'abc123'] it returns one id but both should be kept since they are different strings. Please fix it.

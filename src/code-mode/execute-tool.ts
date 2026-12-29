@@ -9,7 +9,7 @@
 import * as vm from "node:vm";
 import { z } from "zod";
 import type { CodeModeResult } from "./types.js";
-import { TB_SDK_TYPES } from "./sdk-types.js";
+import { TB_SDK_TYPES, type MemoryPort } from "./sdk-types.js";
 import { HUB_SDK_METHODS } from "./hub-sdk-methods.js";
 import { isBareStatementSubmission } from "./submission-contract.js";
 
@@ -51,6 +51,7 @@ export interface HubDispatcher {
 }
 
 export interface ExecuteToolDeps {
+  memory?: MemoryPort;
   thoughtTool: ThoughtTool;
   sessionTool: SessionTool;
   /**
@@ -328,6 +329,28 @@ export class SessionVarsStore {
 function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: SessionVarsStore): Record<string, unknown> {
   const { thoughtTool, sessionTool, hubDispatcher } = deps;
 
+  let external = false;
+  let archiveMutation = false;
+  const guardExternal = () => {
+    if (archiveMutation) throw new Error("A memory mutation must be a separate invocation.");
+    external = true;
+  };
+  const port = deps.memory;
+  const memory = port && Object.fromEntries(Object.entries(port.methods).map(([method, entry]) => [
+    method,
+    async (params: Record<string, unknown> = {}) => {
+      if (entry.mutation) {
+        if (archiveMutation || external) throw new Error("A memory mutation must be a separate invocation.");
+        archiveMutation = true;
+      }
+      const { requestId, ...data } = JSON.parse(JSON.stringify(params));
+      const page = port.invoke(method, data, requestId);
+      // Do not let Code Mode truncate an exact evidence response.
+      if (Buffer.byteLength(JSON.stringify(page)) > 22_000) throw new Error("LIMIT");
+      return page;
+    },
+  ]));
+
   const requireHubDispatcher = (): HubDispatcher => {
     if (!hubDispatcher) {
       throw new Error(
@@ -342,6 +365,7 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   const hub: Record<string, (args?: Record<string, unknown>) => Promise<unknown>> = {};
   for (const [method, operation] of Object.entries(HUB_SDK_METHODS)) {
     hub[method] = async (hubArgs: Record<string, unknown> = {}) => {
+      guardExternal();
       const result = unwrapHubResult(await requireHubDispatcher().handle({ operation, ...hubArgs }));
       deps.onHubDispatch?.(method, hubArgs, result);
       return result;
@@ -349,7 +373,9 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
   }
 
   return {
+    ...(memory ? { memory } : {}),
     thought: async (input: ThoughtToolInput) => {
+      guardExternal();
       const result = unwrapToolResult(await thoughtTool.handle(input));
       const r = result as Record<string, unknown> | null;
       if (r?.sessionId && typeof r.sessionId === 'string') {
@@ -408,6 +434,14 @@ function buildTbObject(deps: ExecuteToolDeps, ctx: TbContext, varsStore: Session
     vars: {
       set: async (...args: unknown[]) => {
         const a = coerceCallArgs("tb.vars.set", ["name", "value"], ["name", "value"], args);
+        if (port) {
+          const handle = z.object({
+            ref: z.string().regex(/^ucmem:\/\/[a-f\d-]+\/[a-f\d-]+\/[a-f\d-]+\/[a-f\d-]+\/e\/[a-f\d-]+\/r1$/),
+            range: z.tuple([z.number().int().nonnegative(),z.number().int().nonnegative()]).optional(),
+          }).strict().safeParse(JSON.parse(JSON.stringify(a.value)));
+          if (!handle.success) throw new Error("Use an evidence handle in this session.");
+          return varsStore.set(a.name as string, handle.data);
+        }
         return varsStore.set(a.name as string, a.value);
       },
       get: async (...args: unknown[]) => {

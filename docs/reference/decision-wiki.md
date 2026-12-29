@@ -21,8 +21,12 @@ the editing worktree. This lets linked worktrees use a project’s ignored
 wiki without creating duplicate ledgers. A tracked wiki follows its branch.
 Changes between independently tracked copies travel through Git.
 
-Setup bundles the pinned [Decision Wiki engine](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
+In this candidate setup bundles the [internal engine](../../packages/decision-wiki)
 with the [local wiki tools and hooks](../../plugins/unicomplex-impact) for both clients.
+The [pinned source](https://github.com/Kastalien-Research/decision-wiki/tree/321c6691e0e70d4b9afb606de2e3f34401612055)
+remains available for comparison. The standalone and bundled candidate writers
+serialize on the same local wiki state directory. Older writers do not participate
+in this lock. Stop them before a trial.
 The project's own configuration selects its ledger and module pages. A Hub
 enrollment alone never creates or replaces a ledger. Run setup again if the Unicomplex checkout
 moves because the Codex MCP command uses the checkout’s absolute path.
@@ -86,6 +90,13 @@ The hooks cover native file edits, Codex patches and recognized shell changes
 such as literal `rm`, `unlink` and `git rm`. Arbitrary programs, external file
 writers and disabled hooks can bypass the gate. Use the supported tools for
 governed changes.
+
+An owner may separately [bind scoped requests](project-memory.md#scoped-requests).
+With this binding, a newer unanswered question on a matching module requires
+complete delivery again, including global and overlapping decisions. The agent
+sees the pending question separately. An acknowledgment stops future reminders.
+Delivery alone never acknowledges a message. A missing or revoked route blocks
+the affected change until the operator repairs the binding.
 
 ## Direct use
 
