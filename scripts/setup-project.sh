@@ -30,13 +30,19 @@ pnpm install --frozen-lockfile
 pnpm build:wiki
 health=http://127.0.0.1:1731/health
 running=$(docker compose ps --services --status running team-hub minio celld-a celld-b | sort -u | wc -l)
-if (( running < 4 )) || ! curl -fsS --max-time 3 "$health" >/dev/null 2>&1; then
+if (( running < 4 )) || ! curl -fsS --max-time 3 "$health/coordination" >/dev/null 2>&1; then
+  # The worker profile labels refresh old node containers after deployment.
+  # Keep the named volumes and route index in the selected Compose project.
   CELLD_IMAGE=$(./scripts/celld-image.sh) docker compose up -d --build
 else
   # Pick up Hub fixes from this checkout without rerunning the cell deployment.
   docker compose up -d --build --no-deps team-hub
 fi
 curl -fsS --max-time 3 --retry 20 --retry-all-errors --retry-delay 1 "$health" >/dev/null
+if ! curl -fsS --max-time 4 --retry 20 --retry-all-errors --retry-delay 1 "$health/coordination" >/dev/null; then
+  echo "The Hub needs the matching celld worker on both nodes. Check the Compose project and celld-deployer logs before installing clients." >&2
+  exit 1
+fi
 
 if [[ -n $codex_bin ]]; then
   "$codex_bin" plugin marketplace add "$repo"

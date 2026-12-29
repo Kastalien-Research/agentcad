@@ -36,6 +36,11 @@ const COMMAND_METADATA_SCHEMA = {
 };
 
 const CALLER_AGENT_SCHEMA = { type: "string", description: "Durable ID of the calling workspace member. Supply it on every modern Hub call." };
+const FRAGMENT = { type: "string", description: "Copy next.fragment to continue a single large record. Join fragment.json strings in order and parse once." };
+const CELLD_PAGE = {
+  after: { type: "string", description: "On celld, keep the same filters and copy next.after from the previous page to continue." },
+  fragment: FRAGMENT,
+};
 
 export interface OperationDefinition {
   name: string;
@@ -315,7 +320,7 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
         resolution: { type: "string", description: "Resolution summary (for resolved/closed)" },
         output: { type: "object", additionalProperties: true, description: "Structured problem output saved by the celld workspace." },
         agentId: CALLER_AGENT_SCHEMA,
-        intentGeneration: { type: "number", description: "Required when moving to resolved/closed on a celld-backed workspace where you hold a work intent on this problem: the current intent generation from declare_work_intent. A missing or stale value rejects with WORK_INTENT_GENERATION_STALE." },
+        intentGeneration: { type: "number", description: "Cite the current generation of the assigned owner's intent when resolving or closing a celld problem. Unassigned work uses the caller's intent. Outstanding blocking impacts on the problem must first be acknowledged." },
         command: COMMAND_METADATA_SCHEMA,
       },
       required: ["workspaceId", "problemId", "status"],
@@ -342,6 +347,9 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
         workspaceId: { type: "string", description: "Workspace ID" },
         status: { type: "string", enum: ["open", "in-progress", "resolved", "closed"], description: "Filter by problem status" },
         assignedTo: { type: "string", description: "Filter by assigned agent ID" },
+        includeIntents: { type: "boolean", description: "On celld, include each durable declaration on the task. Check status, leaseUntil and generation before naming a recipient." },
+        problemId: { type: "string", description: "On celld, return only the identified problem" },
+        ...CELLD_PAGE,
         agentId: CALLER_AGENT_SCHEMA,
       },
       required: ["workspaceId"],
@@ -620,6 +628,9 @@ const CHANNEL_OPERATIONS: OperationDefinition[] = [
         problemId: { type: "string", description: "Problem whose channel to post in" },
         content: { type: "string", description: "Message content" },
         agentId: CALLER_AGENT_SCHEMA,
+        impactId: { type: "string", description: "On celld, link the message to this impact. Only the producer and recipient can address one another in the affected task." },
+        replyTo: { type: "string", description: "Answer a specific open question addressed to you on this impact. Does not acknowledge the impact." },
+        requestReply: { type: "boolean", description: "Ask the other participant for a reply. Remains outstanding until answered by ID." },
         ref: {
           type: "object",
           description: "Thought reference for traceability",
@@ -654,6 +665,10 @@ const CHANNEL_OPERATIONS: OperationDefinition[] = [
         problemId: { type: "string", description: "Problem whose channel to read" },
         agentId: CALLER_AGENT_SCHEMA,
         since: { type: "string", description: "ISO 8601 timestamp — only return messages after this time" },
+        messageId: { type: "string", description: "On celld, read one exact message in this channel" },
+        impactId: { type: "string", description: "On celld, return the conversation linked to this impact" },
+        limit: { type: "integer", minimum: 1, description: "On celld, select the most recent N messages" },
+        ...CELLD_PAGE,
       },
       required: ["workspaceId", "problemId"],
     },
@@ -986,7 +1001,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
   {
     name: "record_work_change",
     title: "Record Work Change",
-    description: "Requires a celld-backed workspace (RFC 0001, canary). Records a change (a file edit, an interface change, a decision) and matches it against every other agent's active, unexpired work intents on this workspace, excluding the change's own author. A match on scope (exact, ancestor, or descendant at segment boundaries), contractRefs, or assumptionIds produces an impact — 'blocking' or 'advisory' per severity — delivered to the matched agent via list_impacts / read_workspace_events. Rejected with OPERATION_REQUIRES_CELLD_BACKEND on a filesystem workspace.",
+    description: "On celld, match active teammates by path overlap, shared contracts, assumptions or named dependencies. Receive contacts with matching reasons and target problem IDs. Supply an opening question to start a conversation in every affected channel immediately. Read the result before retrying or contacting anyone again.",
     category: "coordination",
     stage: 2,
     inputSchema: {
@@ -995,6 +1010,19 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         kind: { type: "string", description: "Free-form category of change, e.g. 'interface-rename', 'contract-change'" },
         summary: { type: "string", description: "What changed, for the impacted agent to read" },
+        agentId: CALLER_AGENT_SCHEMA,
+        openingQuestion: { type: "string", minLength: 1, maxLength: 2000, description: "Your question to post atomically in each affected task. The original impact is the only initial wake." },
+        alsoNotify: {
+          type: "array",
+          description: "A dependency outside automatic matches. Use an actual unexpired intent from listProblems with includeIntents. A stale address rejects this command.",
+          items: {
+            type: "object", required: ["problemId", "agentId", "intentGeneration", "reason"],
+            properties: {
+              problemId: { type: "string" }, agentId: { type: "string" },
+              intentGeneration: { type: "integer", minimum: 1 }, reason: { type: "string", minLength: 1 },
+            },
+          },
+        },
         scopes: { type: "array", items: { type: "string" }, description: "Slash-separated paths this change touches" },
         contractRefs: { type: "array", items: { type: "string" }, description: "Contract identifiers this change affects" },
         assumptionIds: { type: "array", items: { type: "string" }, description: "Decision-ledger assumption ids this change bears on" },
@@ -1022,6 +1050,13 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         targetAgentId: { type: "string", description: "Filter to impacts targeting this agent" },
+        targetProblemId: { type: "string", description: "Filter to impacts affecting this exact task" },
+        needsAttention: { type: "boolean", description: "Only the caller's pending impacts or unanswered questions addressed to the caller, including after acknowledgment" },
+        headersOnly: { type: "boolean", description: "Return just identity, route, generation, status and the first open question ID addressed to the caller" },
+        sourceAgentId: { type: "string", description: "Filter to impacts caused by this producer" },
+        impactId: { type: "string", description: "Fetch the exact ID from a notice" },
+        changeId: { type: "string", description: "Find the recipients of this change" },
+        ...CELLD_PAGE,
         agentId: { type: "string", description: "Durable ID of the calling workspace member" },
         status: { type: "string", enum: ["pending", "acknowledged"], description: "Filter by acknowledgement status" },
       },
@@ -1070,6 +1105,9 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         after: { type: "number", description: "Journal sequence to read after (exclusive). Default 0 — read from the start." },
+        changeId: { type: "string", description: "Fetch only the work_change_recorded row for this exact changeId" },
+        headersOnly: { type: "boolean", description: "Return only sequence, eventId and type, excluding bodies and actors" },
+        fragment: FRAGMENT,
         agentId: { type: "string", description: "Durable ID of the calling workspace member" },
         limit: { type: "number", description: "Maximum events to return. Default 100." },
       },

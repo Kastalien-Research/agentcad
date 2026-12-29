@@ -16,6 +16,7 @@
 
 import type { JsonValue } from '../canonical-json.js';
 import { rejection, type CelldRejection } from '../errors.js';
+import { addressMessage, appendMessage, explicitContacts } from './handoff.js';
 import {
   impactId as impactIdFor,
   intentKey,
@@ -132,7 +133,7 @@ export function reduce(
     };
   }
 
-  if (state.members[command.actorId] === undefined) {
+  if (!Object.hasOwn(state.members, command.actorId)) {
     if (operation === 'join_workspace') return joinWorkspace(state, command);
     return {
       ok: false,
@@ -370,9 +371,11 @@ function updateProblem(state: CellWorkspaceState, command: ReducerCommand): Redu
     return { ok: false, rejection: rejection('VALIDATION_FAILED', `'output' must be an object`) };
   }
 
-  // Completion gates (RFC 0001): only when moving to a terminal status.
+  // A member can finish work on behalf of another member. Hold them to the
+  // assignee's generation and the same outstanding obligations, even if the
+  // caller has no intent. Redeclaration must not erase a previous blocker.
   if (status !== undefined && TERMINAL_STATUSES.includes(status)) {
-    const intent = state.intents[intentKey(command.actorId, problemId)];
+    const intent = state.intents[intentKey(problem.assignedTo ?? command.actorId, problemId)];
     if (intent !== undefined) {
       const cited = command.payload.intentGeneration;
       if (typeof cited !== 'number' || cited !== intent.generation) {
@@ -385,26 +388,21 @@ function updateProblem(state: CellWorkspaceState, command: ReducerCommand): Redu
           ),
         };
       }
-      const pendingBlocking = Object.values(state.impacts)
-        .filter(
-          impact =>
-            impact.targetAgentId === command.actorId &&
-            impact.targetProblemId === problemId &&
-            impact.severity === 'blocking' &&
-            impact.status === 'pending',
-        )
-        .map(impact => impact.impactId)
-        .sort();
-      if (pendingBlocking.length > 0) {
-        return {
-          ok: false,
-          rejection: rejection(
-            'BLOCKING_IMPACT_UNACKNOWLEDGED',
-            `Completion blocked by ${pendingBlocking.length} unacknowledged blocking impact(s)`,
-            { impactIds: pendingBlocking },
-          ),
-        };
-      }
+    }
+    const pendingBlocking = Object.values(state.impacts)
+      .filter(impact => impact.targetProblemId === problemId &&
+        impact.severity === 'blocking' && impact.status === 'pending')
+      .map(impact => impact.impactId)
+      .sort();
+    if (pendingBlocking.length > 0) {
+      return {
+        ok: false,
+        rejection: rejection(
+          'BLOCKING_IMPACT_UNACKNOWLEDGED',
+          `Completion blocked by ${pendingBlocking.length} unacknowledged blocking impact(s)`,
+          { impactIds: pendingBlocking },
+        ),
+      };
     }
   }
 
@@ -441,8 +439,23 @@ function postMessage(state: CellWorkspaceState, command: ReducerCommand): Reduce
     content,
     timestamp: command.issuedAt,
   };
+  const ref = command.payload.ref;
+  if (ref !== undefined) {
+    if (!ref || typeof ref !== 'object' || Array.isArray(ref) ||
+        (ref.sessionId !== undefined && typeof ref.sessionId !== 'string') ||
+        (ref.branchId !== undefined && typeof ref.branchId !== 'string') ||
+        (ref.thoughtNumber !== undefined && typeof ref.thoughtNumber !== 'number')) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Invalid message reference') };
+    }
+    message.ref = {};
+    if (ref.sessionId !== undefined) message.ref.sessionId = ref.sessionId;
+    if (ref.thoughtNumber !== undefined) message.ref.thoughtNumber = ref.thoughtNumber;
+    if (ref.branchId !== undefined) message.ref.branchId = ref.branchId;
+  }
+  const invalid = addressMessage(state, problemId, message, command.payload);
+  if (invalid) return { ok: false, rejection: invalid };
   const next = structuredClone(state);
-  (next.channels[problemId] ??= []).push(message);
+  appendMessage(next, problemId, message);
   return {
     ok: true,
     state: next,
@@ -570,14 +583,24 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
   // (agent, problem), so keys are unique within a change and the completion
   // gate (which filters by targetProblemId) sees every impacted problem.
   const issuedAtMs = Date.parse(command.issuedAt);
+  const openingQuestion = optStr(command.payload, 'openingQuestion');
+  if (isRejection(openingQuestion)) return { ok: false, rejection: openingQuestion };
+  if (openingQuestion !== undefined && (!openingQuestion.trim() || openingQuestion.length > 2000)) {
+    return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Use a nonempty opening question of at most 2000 characters') };
+  }
+  const explicit = explicitContacts(state, command.actorId, issuedAtMs, command.payload.alsoNotify);
+  if (isRejection(explicit)) return { ok: false, rejection: explicit };
   const impacts: ImpactV1[] = [];
   const intentIds = Object.keys(state.intents).sort();
   for (const id of intentIds) {
     const intent = state.intents[id] as WorkIntentV1;
     if (intent.agentId === command.actorId) continue;
+    if (TERMINAL_STATUSES.includes(state.problems[intent.problemId]!.status)) continue;
     if (Date.parse(intent.leaseUntil) <= issuedAtMs) continue;
 
     const reasons: ImpactMatchingReason[] = [];
+    const reason = explicit.get(id);
+    if (reason !== undefined) reasons.push({ kind: 'explicit', source: reason, target: intent.problemId });
     for (const ref of contractRefs) {
       if (intent.contractRefs.includes(ref)) reasons.push({ kind: 'contractRef', source: ref, target: ref });
     }
@@ -614,7 +637,7 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
   const next = structuredClone(state);
   next.changes[changeId] = change;
   const sortedImpacts = [...impacts].sort((a, b) => a.impactId.localeCompare(b.impactId));
-  for (const impact of sortedImpacts) next.impacts[impact.impactId] = impact;
+  for (const impact of sortedImpacts) next.impacts[impact.impactId] = structuredClone(impact);
 
   const events: CellEventDraft[] = [
     { type: 'work_change_recorded', data: { change: change as unknown as JsonValue } as Record<string, JsonValue> },
@@ -623,6 +646,18 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
       data: { impact: impact as unknown as JsonValue } as Record<string, JsonValue>,
     })),
   ];
+  const contacts = sortedImpacts.map(impact => {
+    const { impactId, targetAgentId, targetProblemId, targetIntentGeneration, matchingReasons } = impact;
+    const contact = { impactId, targetAgentId, targetProblemId, targetIntentGeneration, matchingReasons };
+    if (openingQuestion === undefined) return contact;
+    const message: CellChannelMessage = {
+      id: 'opening:' + impactId, agentId: command.actorId, timestamp: command.issuedAt,
+      recipientAgentId: targetAgentId, impactId, content: openingQuestion, requestReply: true, opening: true,
+    };
+    appendMessage(next, targetProblemId, message);
+    events.push({ type: 'message_posted', data: { problemId: targetProblemId, message: message as unknown as JsonValue } });
+    return { ...contact, openingMessageId: message.id };
+  });
   return {
     ok: true,
     state: next,
@@ -631,6 +666,7 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
       change: change as unknown as JsonValue,
       impactIds: sortedImpacts.map(impact => impact.impactId),
       impactCount: sortedImpacts.length,
+      contacts: contacts as unknown as JsonValue,
     },
   };
 }
@@ -754,7 +790,7 @@ export function apply(state: CellWorkspaceState | null, event: AppliedCellEvent)
     }
     case 'message_posted': {
       const message = event.data.message as unknown as CellChannelMessage;
-      (next.channels[event.data.problemId as string] ??= []).push(structuredClone(message));
+      appendMessage(next, event.data.problemId as string, structuredClone(message));
       return next;
     }
     case 'work_intent_declared': {

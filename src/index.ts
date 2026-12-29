@@ -10,6 +10,7 @@ import * as os from "node:os";
 import type { Request, Response } from "express";
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { createMcpServer } from "./server-factory.js";
 import { LOCAL_WORKSPACE_ID } from "./constants.js";
 import {
@@ -25,9 +26,10 @@ import {
   type ThoughtStoreAdapter,
 } from "./hub/thought-store-adapter.js";
 import { createHubApiSurface, shouldWarnOnExposedLocalMode } from "./http/hub-http.js";
-import { createCelldClient } from "./celld/client.js";
+import { coordinationHealth, createCelldClient } from "./celld/client.js";
 import { createBackendRegistry } from "./celld/backend-registry.js";
 import { createRoutedHubHandler } from "./celld/routed-handler.js";
+import { forCodeMode } from "./celld/result-page.js";
 import { createHubReadModel } from "./celld/read-model.js";
 import { createEventStreamSurface } from "./http/event-stream.js";
 import { createModernMcp } from "./http/modern-mcp.js";
@@ -223,11 +225,12 @@ async function startHttpServer() {
     console.error(`[celld] Workspace routing enabled via ${celldEndpoints.join(", ")}`);
   }
 
+  const codeModeHubHandler = forCodeMode(sharedHubHandler);
   const toolArgs = () => ({
     storage: factory.getStorage(),
     hubStorage,
     hubThoughtStore: localHubThoughtStore,
-    hubHandler: sharedHubHandler,
+    hubHandler: codeModeHubHandler,
     dataDir,
     workspaceId: LOCAL_WORKSPACE_ID,
     onHubEvent: broadcastHubEvent,
@@ -254,29 +257,34 @@ async function startHttpServer() {
         return;
       }
 
-      const sessionId = mcpSessionId || crypto.randomUUID();
+      // A restart invalidates the in-memory transport, while the durable Hub
+      // agent and command receipts survive. A 404 tells the client to perform
+      // a new handshake. Never create a transport under a supplied ID.
+      const id = typeof req.body?.id === "string" || typeof req.body?.id === "number" ? req.body.id : null;
+      if (mcpSessionId !== undefined) {
+        res.status(404).json({ jsonrpc: "2.0", id, error: { code: -32001, message: "Session not found" } });
+        return;
+      }
+      if (req.method !== "POST" || !isInitializeRequest(req.body)) {
+        res.status(400).json({ jsonrpc: "2.0", id, error: { code: -32000, message: "Initialize a session first" } });
+        return;
+      }
+      const sessionId = crypto.randomUUID();
 
       const server = await createMcpServer({ sessionId, ...toolArgs() });
 
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => sessionId,
         enableJsonResponse: true,
+        onsessioninitialized: () => {
+          sessions.set(sessionId, { transport, server, workspaceId: LOCAL_WORKSPACE_ID });
+        },
       });
-
-      sessions.set(sessionId, {
-        transport,
-        server,
-        workspaceId: LOCAL_WORKSPACE_ID,
-      });
-      transport.onclose = () => sessions.delete(transport.sessionId || sessionId);
+      transport.onclose = () => sessions.delete(sessionId);
 
       await server.connect(transport);
       await transport.handleRequest(req, res, req.body);
 
-      if (req.method === "DELETE") {
-        sessions.delete(sessionId);
-        transport.close();
-      }
     } catch (error) {
       console.error("MCP ERROR:", error);
       if (!res.headersSent) {
@@ -298,6 +306,11 @@ async function startHttpServer() {
     })
   );
 
+  app.get("/health/coordination", async (_: Request, res: Response) => {
+    const result = await coordinationHealth({ endpoints: celldEndpoints, timeoutMs: 2000 });
+    res.status(result.status === "ready" ? 200 : 503).json(result);
+  });
+
   app.get("/info", (_: Request, res: Response) =>
     res.json({
       status: "ok",
@@ -305,7 +318,7 @@ async function startHttpServer() {
       workspaceId: LOCAL_WORKSPACE_ID,
       dataDir,
       tools: ["thoughtbox_search", "thoughtbox_execute"],
-      endpoints: ["/mcp", "/mcp/modern", "/hub/api", "/events", "/dashboard", "/health", "/info"],
+      endpoints: ["/mcp", "/mcp/modern", "/hub/api", "/events", "/dashboard", "/health", "/health/coordination", "/info"],
     })
   );
 

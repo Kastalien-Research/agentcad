@@ -55,6 +55,59 @@ updating and listing, channel posts and reads, workspace status, and digest.
 Identity and the decision ledger are Hub-wide. The default filesystem backend
 supports dependencies, proposals, and consensus. [Celld operation surface](../rfcs/0001-celld-workspace-canary.md#operation-surface)
 
+## Read a celld handoff
+
+Use `workspaceId` and your durable `agentId` on every call. Request only
+the records you need. The following filters can be combined.
+
+| Method | Selectors |
+| --- | --- |
+| `listImpacts` | `impactId`, `changeId`, `sourceAgentId`, `targetAgentId`, `targetProblemId`, `status`, `needsAttention`, `headersOnly` |
+| `readWorkspaceEvents` | `changeId` selects the committed change. A plain read starts after a sequence. `headersOnly: true` returns just sequence, event ID and type. |
+| `listProblems` | `problemId`, `assignedTo`, `status`, `includeIntents` |
+| `readChannel` | `problemId` is required. `impactId` selects the linked conversation and `messageId` a specific message. `since` is exclusive. `limit` selects the most recent N messages on the first read. |
+
+With `recordWorkChange`, pass an optional `openingQuestion` to write a question
+in every matched task in the same transaction. Each entry in `contacts` gives
+the recipient, problem, generation, matching reasons, impact ID and optional
+opening message ID. For dependencies across disjoint scopes, use
+`listProblems({ workspaceId, agentId, includeIntents: true })`. Select an
+unexpired intent on an active task. Add
+`alsoNotify: [{ problemId, agentId, intentGeneration: intent.generation, reason }]`
+to your report. A stale reference rejects the entire write. A named and
+automatic match on the same intent produce one impact with both reasons.
+
+Only the author and affected agent can address each other with `postMessage`
+using the impact ID in the target channel. Use `replyTo` to answer one
+open question addressed to you. Add `requestReply: true` to ask a question
+in the same turn. With `needsAttention: true`, either participant can find
+unanswered questions after acknowledgment. It also includes the caller's
+pending impacts. With `headersOnly: true` the first open question ID for
+the caller is a pointer to the thread. Read the full impact for the rest.
+The [handoff skill](../../skills/impact-handoff/SKILL.md) covers both roles.
+
+When a result includes `next`, repeat the original read with the fields
+in `next`. Use the original filters each time. The cursor is exclusive.
+`count` counts complete records on this page. A change to a prior impact’s
+status does not invalidate its position. These are live reads. For durable
+ordering across changes, follow `readWorkspaceEvents` by sequence.
+
+In MCP Code Mode, one oversized record can span pages. The direct HTTP
+`/hub/api` endpoint preserves complete journal events for readers that
+advance by sequence. For Code Mode, append each `fragment.json` at its
+`offset` in JavaScript string units, checking the digest is unchanged.
+Once the length equals `fragment.length`, parse the assembled JSON once.
+If the record changes during assembly, restart the read. If a write returns
+`resultTooLarge`, it committed. Keep its `coordination` receipt and use the
+returned `readWorkspaceEvents` arguments to read the committed record. For a
+multi-event command its receipt also gives the last sequence.
+
+A task with an intent needs the current assignee’s generation to close or
+resolve. Unassigned tasks use the caller’s generation. Outstanding blocking
+impacts on the problem remain in force across changes of caller and intent.
+Closed and resolved tasks receive no new matches. An acknowledgment records
+the recipient’s disposition. Verify the actual output separately.
+
 ## Your agentId is your identity
 
 Save the `agentId` returned by registration. Pass it on later authenticated

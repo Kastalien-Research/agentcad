@@ -33,6 +33,7 @@ interface EventRecord {
   aggregateRevision: number;
   type: string;
   eventId: string;
+  commandId: string;
 }
 
 // Module-level scenario state, threaded through the ordered steps.
@@ -198,6 +199,10 @@ describe('celld canary gauntlet', () => {
     const cfg = config();
     await compose(cfg, image(), ['stop', 'celld-b']);
     // celld-a is already SIGKILLed; both nodes are now down.
+    expect(await httpOk(hubUrl() + '/health')).toBe(true);
+    const unavailable = await fetch(hubUrl() + '/health/coordination');
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toMatchObject({ status: 'unavailable', configured: 2, ready: 0 });
 
     const markerTitle = `marker-problem-${RUN}`;
     await expect(
@@ -221,7 +226,7 @@ describe('celld canary gauntlet', () => {
     expect(problems.problems.some(p => p.title === markerTitle)).toBe(false);
     // ...absent from the event journal...
     const events = await readEvents(alpha, alphaId);
-    expect(events.some(e => e.eventId.includes('marker'))).toBe(false);
+    expect(events.some(e => e.commandId === cmd('marker').id)).toBe(false);
     // ...and the hub NEVER wrote this workspace to filesystem storage. A
     // missing workspaces dir is the strongest form of absence — no fs
     // workspace was ever created in this stack.
@@ -236,5 +241,66 @@ describe('celld canary gauntlet', () => {
     expect(stdout.includes(workspaceId)).toBe(false);
 
     await compose(cfg, image(), ['start', 'celld-b']);
+    await pollUntil('both workers back', 30_000, 500, () => httpOk(hubUrl() + '/health/coordination'));
+  });
+
+  it('expires old transport sessions after Hub restart and preserves agent identity and command receipts', async () => {
+    const before = await readEvents(winnerSession, winnerAgentId);
+    const sessionId = winnerSession.transportSessionId;
+    expect(sessionId).toBeTruthy();
+    await compose(config(), image(), ['restart', 'team-hub']);
+    await pollUntil('Hub restarted', 30_000, 500, () => httpOk(hubUrl() + '/health/coordination'));
+    const headers = { 'mcp-session-id': sessionId!, 'content-type': 'application/json',
+      accept: 'application/json, text/event-stream' };
+    // A 404 is the signal to reinitialize the transport. A client-supplied
+    // session ID cannot allocate a replacement or execute the old command.
+    const expired = await fetch(hubUrl() + '/mcp', {
+      method: 'POST', headers, signal: AbortSignal.timeout(4000),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 42, method: 'tools/list', params: {} }),
+    });
+    expect(expired.status).toBe(404);
+    expect(expired.headers.has('mcp-session-id')).toBe(false);
+    expect(await expired.json()).toMatchObject({ id: 42, error: { code: -32001 } });
+    const fresh = new McpSession(hubUrl());
+    await fresh.initialize('gauntlet-reconnected');
+    expect(fresh.transportSessionId).toBeTruthy();
+    expect(fresh.transportSessionId).not.toBe(sessionId);
+    const retry = await fresh.hub('claimProblem', winnerClaimArgs);
+    expect(retry).toMatchObject({ coordination: { replayed: true } });
+    expect(await readEvents(fresh, winnerAgentId)).toEqual(before);
+  });
+
+  it('gives the HTTP viewer a whole journal event while MCP can reassemble that same large event', async () => {
+    const actor = { agentId: winnerAgentId, workspaceId };
+    const post = async (operation: string, args: object) => {
+      const response = await fetch(hubUrl() + '/hub/api', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ operation, ...actor, ...args }), signal: AbortSignal.timeout(10_000),
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const content = 'q'.repeat(31_000);
+    const sent = await post('post_message', { problemId, content, command: cmd('oversized') });
+    const after = sent.coordination.firstEventSequence - 1;
+    const direct = await post('read_workspace_events', { after, limit: 100 });
+    expect(direct.events).toHaveLength(1);
+    expect(direct.events[0].sequence).toBe(after + 1);
+    expect(direct.events[0].data.message.content).toBe(content);
+    const session = new McpSession(hubUrl());
+    await session.initialize('journal-reader');
+    let next: { fragment?: string } | undefined;
+    let text = '';
+    do {
+      const page = await session.hub('readWorkspaceEvents', { ...actor, after, limit: 100, ...next }) as {
+        fragment: { offset: number; json: string }; next?: { fragment?: string };
+      };
+      expect(page.fragment.offset).toBe(text.length);
+      expect(page.fragment.json.length).toBeGreaterThan(0);
+      text += page.fragment.json;
+      expect(text.length).toBeLessThan(40_000);
+      next = page.next;
+    } while (next?.fragment);
+    expect(JSON.parse(text)).toEqual(direct.events[0]);
   });
 });

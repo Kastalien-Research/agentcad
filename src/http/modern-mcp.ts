@@ -5,7 +5,7 @@ import type { Request, Response } from "express";
 import { z } from "zod/v4";
 import { EXECUTE_TOOL, SEARCH_TOOL } from "../code-mode/index.js";
 import { createCodeModeRuntime, SERVER_VERSION, UNICOMPLEX_INSTRUCTIONS, type CreateMcpServerArgs } from "../server-factory.js";
-import { EVENTS_EXTENSION, impactDescriptor, pollImpacts, pollSchema, type EventBackend } from "./impact-events.js";
+import { EVENTS_EXTENSION, handoffDescriptor, impactDescriptor, pollImpacts, pollSchema, type EventBackend } from "./impact-events.js";
 import { impactHandoff, impactResource, SKILLS_EXTENSION, skillList, skillResult } from "../resources/impact-handoff.js";
 
 // The existing tools use Zod 3. Supply its validator and the same JSON Schema
@@ -53,7 +53,7 @@ export function createModernMcp(createArgs: () => CreateMcpServerArgs, backend?:
       }, (input, ctx) => call(key, input.code, ctx));
     }
     server.server.setRequestHandler("events/list", { params: z.object({}) }, async () => ({
-      events: [impactDescriptor],
+      events: [impactDescriptor, handoffDescriptor],
     }));
     server.server.setRequestHandler("events/poll", { params: pollSchema }, async params => {
       try {

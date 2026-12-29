@@ -29,7 +29,7 @@ export async function listActiveCells(registry: BackendRegistry, transport: Cell
   const cells = await Promise.all(
     routes.map(async (route): Promise<ActiveCell | undefined> => {
       try {
-        const snapshot = await transport.snapshot(route.workspaceId);
+        const snapshot = await transport.snapshot(route.workspaceId, { omitChannels: true });
         if (snapshot.state === null) return undefined;
         const state = asWorkspaceState(snapshot.state);
         if (state === undefined) return { route, state: null, unreachable: true };

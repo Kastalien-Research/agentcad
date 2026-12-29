@@ -2,8 +2,9 @@
 
 Unicomplex lets Codex and Claude Code coordinate work on the same project. When
 one agent reports a change that overlaps a teammate’s active work, the Hub
-gives the writer the impact IDs and the plugin wakes the affected session.
-Both agents can discuss the change in the affected task’s channel.
+shows the writer who is affected and why. The writer can ask a question
+in each affected task with the same call. The plugin wakes the recipient
+and routes their reply back to the writer.
 
 **Before each agent’s first edit or deletion in a module each session, it must
 receive every governing decision for that module, the full rationale for each,
@@ -34,19 +35,26 @@ and starts listening for changes. Git worktrees of the same repository share
 a workspace. Renaming or moving a checkout keeps its enrollment.
 
 Each agent declares which files or contracts its task depends on.
-When one reports an overlapping change, it gets the impact ID back immediately.
-The affected agent wakes up and can reply in its task’s channel. A change in
-either direction works the same way. You can follow their work in the
+When the files differ, agents can still declare a shared contract or name
+a specific dependency on a teammate's active task. The
+[handoff guide](docs/reference/hub.md#read-a-celld-handoff) explains how
+to follow a discussion after a disconnect. You can follow their work in the
 [dashboard](http://127.0.0.1:1731/dashboard).
-
-For an example with two assignments and a return handoff, see the
-[payment contract walkthrough](examples/payment-handoff/README.md).
 
 To try [project memory and change reviews](docs/reference/project-memory.md)
 on disposable data, run `pnpm demo:memory` after installing dependencies.
 It exercises a fresh reader in another worktree, two failed checks, the fix,
 withdrawal and two-way contact. Project setup leaves capture, sharing,
 review routing and feedback disabled.
+
+To investigate an integration failure before merging, [test two commits
+together](docs/reference/combined-checks.md) with one trusted local check.
+It also runs the same check on the common base and each commit separately.
+See the [reproduction and results](docs/research/collaboration-handoffs.md)
+for an incompatibility between the Hub and the live workspace viewer.
+
+For an example with two assignments and a return handoff, see the
+[payment contract walkthrough](examples/payment-handoff/README.md).
 
 ## Run the Hub separately
 
@@ -103,6 +111,7 @@ pnpm check:lint
 pnpm check:cycles
 pnpm check:event-types
 pnpm test:celld:integration  # requires Docker
+node --import tsx scripts/check-native-handoff.mjs  # separate Docker and Codex client check
 ```
 
 The [impact plugin](plugins/unicomplex-impact) contains the session hooks and watcher.

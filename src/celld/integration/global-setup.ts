@@ -35,30 +35,40 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const celldImage = await resolveCelldImage(repoRoot);
 
   console.error(`[celld-it] project ${config.projectName} (image ${celldImage})`);
-  await compose(config, celldImage, ['up', '-d', '--build'], 600_000);
-
-  await pollUntil('celld-a /health', 60_000, 1_000, () => httpOk(`http://localhost:${config.celldAPort}/health`));
-  await pollUntil('celld-b /health', 60_000, 1_000, () => httpOk(`http://localhost:${config.celldBPort}/health`));
-  await pollUntil('team-hub /health', 60_000, 1_000, () => httpOk(`http://localhost:${config.hubPort}/health`));
-  await pollUntil('MCP initialize', 60_000, 2_000, async () => {
-    const session = new McpSession(`http://localhost:${config.hubPort}`);
-    await session.initialize('celld-it-healthcheck');
-    return true;
-  });
-
-  process.env.CELLD_IT_PROJECT = config.projectName;
-  process.env.CELLD_IT_HUB_URL = `http://localhost:${config.hubPort}`;
-  process.env.CELLD_IT_A_PORT = String(config.celldAPort);
-  process.env.CELLD_IT_B_PORT = String(config.celldBPort);
-  process.env.CELLD_IT_EVIDENCE_DIR = config.evidenceDir;
-  process.env.CELLD_IT_IMAGE = celldImage;
-
-  return async () => {
+  const teardown = async () => {
     await dumpLogs(config, celldImage, 'teardown');
     if (process.env.KEEP_CELLD_STACK === '1') {
       console.error(`[celld-it] KEEP_CELLD_STACK=1 — stack left up. Teardown: docker compose -f docker-compose.celld.yml -p ${config.projectName} down -v`);
       return;
     }
-    await compose(config, celldImage, ['down', '-v']);
+    // Build tags include a random run ID. Remove only the local images
+    // produced for this project, preserving the pinned upstream images.
+    await compose(config, celldImage, ['down', '-v', '--rmi', 'local']);
   };
+
+  try {
+    await compose(config, celldImage, ['up', '-d', '--build'], 600_000);
+
+    await pollUntil('celld-a /health', 60_000, 1_000, () => httpOk(`http://localhost:${config.celldAPort}/health`));
+    await pollUntil('celld-b /health', 60_000, 1_000, () => httpOk(`http://localhost:${config.celldBPort}/health`));
+    await pollUntil('team-hub /health', 60_000, 1_000, () => httpOk(`http://localhost:${config.hubPort}/health`));
+    await pollUntil('deployed coordination workers', 30_000, 1_000,
+      () => httpOk(`http://localhost:${config.hubPort}/health/coordination`));
+    await pollUntil('MCP initialize', 60_000, 2_000, async () => {
+      const session = new McpSession(`http://localhost:${config.hubPort}`);
+      await session.initialize('celld-it-healthcheck');
+      return true;
+    });
+
+    process.env.CELLD_IT_PROJECT = config.projectName;
+    process.env.CELLD_IT_HUB_URL = `http://localhost:${config.hubPort}`;
+    process.env.CELLD_IT_A_PORT = String(config.celldAPort);
+    process.env.CELLD_IT_B_PORT = String(config.celldBPort);
+    process.env.CELLD_IT_EVIDENCE_DIR = config.evidenceDir;
+    process.env.CELLD_IT_IMAGE = celldImage;
+    return teardown;
+  } catch (error) {
+    await teardown();
+    throw error;
+  }
 }

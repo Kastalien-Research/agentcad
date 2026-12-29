@@ -25,6 +25,21 @@ const impacts = z.object({ impacts: z.array(z.object({
   impactId: z.string().max(512), changeId: id, targetAgentId: id, targetProblemId: id,
 })) });
 
+async function readChangeImpacts(call: Hub, changeId: string) {
+  const page = impacts.extend({ next: z.object({ after: z.string() }).optional() });
+  const matches: z.infer<typeof impacts>["impacts"] = [];
+  const seen = new Set<string>();
+  let after: string | undefined;
+  for (;;) {
+    const result = page.parse(await call("listImpacts", { changeId, headersOnly: true, ...(after ? { after } : {}) }));
+    matches.push(...result.impacts);
+    if (!result.next) return matches;
+    after = result.next.after;
+    check(result.impacts.at(-1)?.impactId === after && !seen.has(after), "RESYNC");
+    seen.add(after);
+  }
+}
+
 export async function reconcile(profile: Profile, cwd: string, hub: Hub) {
   const auth = <T>(fn: (s: Session) => T) => transact(profile, cwd, s => {
     requirePermission(s, "route");
@@ -50,7 +65,7 @@ export async function reconcile(profile: Profile, cwd: string, hub: Hub) {
         contractRefs: [change.family], assumptionIds: change.assumptions, scopes: change.scopes ?? [],
         kind: change.kind, severity: "advisory", summary: change.summary });
       const hubId = z.object({ change: z.object({ changeId: id }) }).parse(response).change.changeId;
-      const list = impacts.parse(await call("listImpacts", {}));
+      const list = await readChangeImpacts(call, hubId);
       auth(s => {
         const r = readRegistry(s);
         const c = r.changes.find(item => item.id === change.id)!;
@@ -58,7 +73,7 @@ export async function reconcile(profile: Profile, cwd: string, hub: Hub) {
         c.routed = true;
         for (const review of r.reviews.filter(x => x.change === change.id)) {
           const w = r.works.find(x => x.work === review.work)!;
-          const impact = list.impacts.find(x => x.changeId === hubId && x.targetAgentId === w.owner &&
+          const impact = list.find(x => x.changeId === hubId && x.targetAgentId === w.owner &&
             x.targetProblemId === w.channel);
           review.hubChange = hubId;
           review.impactId = impact?.impactId;
@@ -85,7 +100,7 @@ export async function reconcile(profile: Profile, cwd: string, hub: Hub) {
         request: m.request, id: m.id, replyTo: m.replyTo, recipient: m.recipient,
         generation: m.generation, author: actor, body: m.body });
       const find = async () => {
-        const result = channel.parse(await call("readChannel", { problemId }));
+        const result = channel.parse(await call("readChannel", { problemId, messageId: expected }));
         check(result.problemId === problemId, "UNAVAILABLE");
         return result.messages.find(x => x.id === expected && x.agentId === agentId && x.content === content);
       };
@@ -144,7 +159,7 @@ export async function importPage(profile: Profile, cwd: string, hub: Hub,
     return { workspaceId: s.project.workspace, agentId: s.binding.actor };
   };
   const route = transact(profile, cwd, validate);
-  const result = await hub("readWorkspaceEvents", { ...route, after: cursor.after, limit: 100 });
+  const result = await hub("readWorkspaceEvents", { ...route, after: cursor.after, limit: 100, headersOnly: true });
   const { events } = journal.parse(result);
   return transact(profile, cwd, s => {
     validate(s);
