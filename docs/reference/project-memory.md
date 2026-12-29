@@ -180,6 +180,10 @@ ordering, count, min, max, coalesce and length. The query compiler emits a
 fresh statement over typed projections in a short-lived, permission-limited
 Node process. No user SQL reaches the archive. The ceiling is 2,000 events,
 4 MiB scratch input, 50 rows, 16 KiB output and 500 ms worker wall time.
+The worker runs once. A deadline returns `BUSY`, a disallowed statement
+returns `QUERY_REJECTED` and oversized results return `LIMIT`. An interrupted
+or failed worker returns `UNAVAILABLE`. These failures release no rows.
+Narrow the selection before submitting a new query after a timeout.
 Node versions with SQLite authorizer support add a second preparation check.
 
 ```json

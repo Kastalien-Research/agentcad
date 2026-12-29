@@ -135,7 +135,14 @@ db.exec("PRAGMA query_only=ON");
 if (db.setAuthorizer) db.setAuthorizer((op,a,b)=>
  (op === c.SQLITE_SELECT || (op === c.SQLITE_READ && Object.hasOwn(schema,a)) ||
  (op === c.SQLITE_FUNCTION && ["count","min","max","length","coalesce"].includes(b))) ? c.SQLITE_OK : c.SQLITE_DENY);
-const prepared=db.prepare(sql);
+let prepared;
+try {
+ prepared=db.prepare(sql);
+} catch (error) {
+ // Reserve a distinct outcome for SQLite statement errors and authorizer denials.
+ if (error.errcode===1 || error.errcode===23) process.exit(2);
+ process.exit(1);
+}
 const rows=prepared.all(...bindings);
 const encoded=JSON.stringify(rows);
 if (Buffer.byteLength(encoded)>16384) process.exit(3);
@@ -153,7 +160,19 @@ export function runQuery(tables: Tables, input: unknown) {
     ["--permission", "--no-warnings", "--max-old-space-size=48", "--input-type=commonjs", "-e", worker],
     { env: {}, input: body, encoding: "utf8", cwd: tmpdir(), timeout: 500, maxBuffer: 32768, killSignal: "SIGKILL" }
   );
+  // A deadline can race with exit or leave buffered output. Discard it before
+  // interpreting worker outcomes, and never retry against a different cut.
+  if (result.error && "code" in result.error && result.error.code === "ETIMEDOUT") throw new Fault("BUSY");
+  check(!result.error && !result.signal, "UNAVAILABLE");
+  if (result.status === 2) throw new Fault("QUERY_REJECTED");
   if (result.status === 3) throw new Fault("LIMIT");
-  check(result.status === 0 && !result.error, "QUERY_REJECTED");
-  return JSON.parse(result.stdout);
+  check(result.status === 0, "UNAVAILABLE");
+  let rows: unknown;
+  try {
+    rows = JSON.parse(result.stdout);
+  } catch {
+    throw new Fault("UNAVAILABLE");
+  }
+  check(Array.isArray(rows), "UNAVAILABLE");
+  return rows;
 }
