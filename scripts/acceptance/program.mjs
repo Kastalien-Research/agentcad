@@ -90,7 +90,13 @@ export function programInput(dir, tree, check, role, policy) {
   const files = new Map(original.map(file => [file.name, file]));
   for (const { path: name, text } of role ? check.examples[role] : []) {
     if (text === null) files.delete(name);
-    else files.set(name, { name, mode: files.get(name)?.mode ?? 0o600, data: Buffer.from(text).toString("base64") });
+    else {
+      // A direct invocation needs an executable example. This loop never
+      // runs on a candidate. Its mode comes exclusively from the Git tree.
+      const direct = check.argv[0] === "./" + name;
+      const mode = direct ? 0o700 : files.get(name)?.mode ?? 0o600;
+      files.set(name, { name, mode, data: Buffer.from(text).toString("base64") });
+    }
   }
   for (const name of check.absent) files.delete(name);
   for (const { path: name, text } of check.inputs ?? []) {

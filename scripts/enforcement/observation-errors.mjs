@@ -12,6 +12,7 @@ const messages = {
   BUILD_CANDIDATE: "The build failed on this candidate. Check the edited source using the configured build command.",
   BUILD_TIMEOUT: "The configured application build timed out.",
   BUILD_MISSING: "Application entry point is missing. Check the approved program path or configure a build in the private verifier policy.",
+  ENTRY_MODE: "The direct command is missing execute permission. Check its Git mode or use an approved interpreter.",
   BUILD_OUTPUT: "The configured build did not produce a safe, readable application entry point.",
 };
 

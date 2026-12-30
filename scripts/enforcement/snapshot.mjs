@@ -196,7 +196,11 @@ export function publishedReviews(policy) {
 // candidate on the signing account.
 export function exportTree(dir, tree) {
   const files = git(dir, ["ls-tree", "-rlz", oid.parse(tree)]).toString().split("\0").filter(Boolean);
-  if (!files.length || files.length > 1024) throw new Error("Application tree outside export limits.");
+  // A real initial commit may have no files. Let the controls add their
+  // own examples. Missing Git objects still fail ls-tree and a missing
+  // candidate program cannot supply any execution evidence.
+  if (!files.length) return [];
+  if (files.length > 1024) throw new Error("Application tree outside export limits.");
   let size = 0;
   const entries = files.map(line => {
     const match = /^(100644|100755) blob ([0-9a-f]{40}) +([0-9]+)\t(.+)$/.exec(line);

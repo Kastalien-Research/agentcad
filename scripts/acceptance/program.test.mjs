@@ -237,3 +237,47 @@ test("actual exit code and stderr distinguish an intended error from a crash, si
   assert.throws(() => output(run('process.kill(process.pid, "SIGTERM")')), /signal/i);
   assert.throws(() => output(run('setTimeout(() => {}, 4000)')), { code: "ETIMEDOUT" });
 });
+
+test("an empty project admits example files without inventing candidate files or packages", t => {
+  const { cwd, git } = setup(t);
+  git("rm", "-q", path, "config.json");
+  git("-c", "user.name=Diagnostic", "-c", "user.email=local@example.invalid", "commit", "-qm", "Empty project");
+  const base = git("rev-parse", "HEAD");
+  const policy = { repository: cwd, base };
+  const manifest = resolveProposal(cwd, requestAt(cwd, source, base), [check]);
+  const [rule] = manifest.checks;
+  for (const [role, text] of [["good", reference], ["bad", wrong]]) {
+    const { files } = programInput(cwd, base, rule, role, policy);
+    assert.deepEqual(files, [{ name: path, mode: 0o600, data: Buffer.from(text).toString("base64") }]);
+  }
+  assert.deepEqual(programInput(cwd, base, rule, null, policy).files, []);
+  assert.throws(() => programInput(cwd, "f".repeat(40), rule, null));
+});
+
+test("a new direct command receives execute permission only in its two controlled examples", t => {
+  const { cwd, state, base, git } = setup(t);
+  const name = "greet.mjs";
+  const greeting = "Running ./greet.mjs prints hello";
+  const yes = '#!/usr/bin/env node\nconsole.log("hello");\n';
+  const no = yes.replace("hello", "jello");
+  const example = text => [{ path: name, text }];
+  const command = { ...check, argv: ["./" + name], scope: [name], absent: [], expected: "hello\n",
+    nearMissOutput: "jello\n", positive: example(yes), nearMiss: example(no) };
+  const [rule] = resolveProposal(cwd, requestAt(cwd, greeting, base), [command]).checks;
+  for (const [role, text, output] of [["good", yes, "hello\n"], ["bad", no, "jello\n"]]) {
+    const file = programInput(cwd, base, rule, role).files.find(f => f.name === name);
+    assert.equal(file.mode, 0o700);
+    assert.equal(Buffer.from(file.data, "base64").toString(), text);
+    const dir = join(state, role);
+    mkdirSync(dir);
+    writeFileSync(join(dir, name), text, { mode: file.mode, flag: "wx" });
+    assert.equal(execFileSync("./" + name, [], { cwd: dir, timeout: 3000,
+      env: { PATH: process.env.PATH }, encoding: "utf8" }), output);
+  }
+  writeFileSync(join(cwd, name), yes, { mode: 0o600 });
+  git("add", "--chmod=-x", name);
+  const entryMode = () => programInput(cwd, git("write-tree"), rule, null).files.find(f => f.name === name).mode;
+  assert.equal(entryMode(), 0o600);
+  git("add", "--chmod=+x", name);
+  assert.equal(entryMode(), 0o700);
+});
