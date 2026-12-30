@@ -1,5 +1,7 @@
 // Bundled by the host. Runs as SandVault's user, including the native
 // clients, their hooks, the stdio MCP adapter and every Git worktree action.
+import * as fs from "node:fs";
+import { linkPackages } from "./package-link.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { createConnection, createServer } from "node:net";
 import { once } from "node:events";
@@ -198,7 +200,7 @@ async function run(cwd, clientCommand, codexSession) {
   const dir = mkdtempSync("/tmp/uc-worker-");
   const socket = join(dir, "rpc");
   const waiting = new Map();
-  let child, ended = false;
+  let child, packages, ended = false;
   const cancel = () => {
     ended = true;
     if (child?.pid && child.exitCode === null) {
@@ -238,6 +240,7 @@ async function run(cwd, clientCommand, codexSession) {
       waiting.delete(reply.id);
     });
     const { client, session, resume, prompt, readOnly } = config;
+    packages = linkPackages(fs, cwd, config.modules, true);
     const { bin, args, config: codex } = await clientCommand({ client, session, resume, readOnly, cwd, script: process.argv[1], socket });
     if (ended) throw new Error("Worker stopped.");
     child = spawn(bin, args, { cwd, detached: true, env: { ...process.env, PWD: cwd, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } });
@@ -266,6 +269,7 @@ async function run(cwd, clientCommand, codexSession) {
     lines.close();
     process.stdin.destroy();
     rmSync(dir, { recursive: true, force: true });
+    packages?.(true);
   }
 }
 

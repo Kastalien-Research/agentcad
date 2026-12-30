@@ -4,6 +4,7 @@ import { chmodSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { createInterface } from "node:readline/promises";
 import { clearAbandoned } from "./clear-abandoned.mjs";
+import { observationReason } from "./observation-errors.mjs";
 import { openAuthority } from "./authority.mjs";
 import { decisions } from "./decide.mjs";
 import { reviewIdentity } from "./review-session.mjs";
@@ -40,7 +41,7 @@ const server = createServer({ requestTimeout: 15000, headersTimeout: 5000 }, asy
   } catch (error) {
     // Never echo subprocess stderr, packets or private paths to the caller.
     console.error("Inspection refused.", error.name, error.code ?? "");
-    reply(422, { error: "Independent verifier refused the request. Check the assignment, base and verifier policy." });
+    reply(422, { error: observationReason(error) ?? "Independent verifier refused the request. Check the assignment, base and verifier policy." });
   } finally { busy = false; }
 });
 server.maxConnections = 4;

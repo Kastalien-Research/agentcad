@@ -267,6 +267,50 @@ Both reviewer criteria must be strong and cite the packet. The cell checks
 the signed update independently. A worker resolution is separate from a
 product acceptance.
 
+## Packages and a build
+
+An approved application may need installed packages or a generated entry
+point. Keep those settings in the operator's private `policy.json`. For a
+TypeScript command that writes `dist/index.js`, the relevant fields are
+
+```json
+{
+  "applications": [["node", "dist/index.js"]],
+  "build": ["node", "node_modules/typescript/bin/tsc", "-p", "tsconfig.json"]
+}
+```
+
+Omit `build` for source programs. It is one fixed argument list. It can
+also name a script such as `["npm", "run", "build"]` or
+`["pnpm", "run", "build:local"]`. Each observation starts in a fresh
+export in the default vault. The build runs there first with a 90-second
+limit, followed by the approved program with a 30-second limit. A failed
+build, missing output or missing package holds the observation. A worker's
+earlier build cannot supply the reviewed output.
+
+For a single Node root, the host takes the dependency declarations and
+`pnpm-lock.yaml` or `package-lock.json` from the private mirror at the
+operator's approved base. It installs from that frozen lock with lifecycle
+scripts disabled. The installer receives a minimal manifest, a disposable
+home and no project config, credentials or candidate files. An existing
+verified pnpm store can supply package copies. A cold install requires
+access to the approved public packages. Local dependencies, workspaces
+with multiple importers, private registries and packages that require
+install scripts are outside this path.
+
+The cache lives under a random host-owned directory in `/private/tmp`.
+Only the host and the default worker group can traverse it. The worker
+gets a temporary read-only `node_modules` link. The host checks permissions,
+file contents and link destinations before and after use. The private
+state records the approved digest. If the system removes a cache, a fresh
+install must reproduce that digest. A modified tree stays held.
+Changed locks or dependency declarations require an operator-approved
+base. Preserve the existing base and receipts when preparing that change.
+
+`node scripts/enforcement/check-packages.mjs` runs the host installer and
+a small TypeScript application in a disposable directory. This diagnostic
+does not establish guest permissions, client execution or approval.
+
 ## Blocking handoffs
 
 A channel post in an active problem addresses its assignee by default.
@@ -382,11 +426,11 @@ deployments persist their operator identity. The Git snapshot currently covers r
 files, at most 256 changes and 10 MiB of base64 content. The application
 export allows at most 1,024 files and 8 MiB. Larger trees, links, merge
 commits and unsupported observations remain unverified. The ordinary runner
-exports tracked bytes into a fresh default guest. It supports self-contained
-programs and preinstalled runtimes. It does not install dependencies, build
-the target or monitor a long-running server. The same limits apply to the
-managed application runner. Managed exact-file checks also measure the
-stored bytes. Other application types need a dedicated runner.
+exports tracked bytes into a fresh default guest. Both runners support
+preinstalled runtimes and the [Node package and build path](#packages-and-a-build).
+They observe a command through exit. Long-running services and other
+package ecosystems need a dedicated runner. Managed exact-file checks
+also measure the stored bytes.
 
 The installed operators, deployment control, running processes, native
 binaries, authenticated accounts and application environment must be

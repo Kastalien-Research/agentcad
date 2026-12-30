@@ -21,11 +21,14 @@ const application = z.array(z.string().regex(/^[a-zA-Z0-9_./:=+-]+$/)).min(1).ma
     return !!script && !script.startsWith("-") &&
       script.split("/").every(p => p && ![".", "..", ".git"].includes(p));
   });
+// A build is an operator choice, never a worker or proposal argument.
+const build = z.union([application, z.tuple([z.enum(["npm", "pnpm"]), z.literal("run"),
+  z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/)])]);
 const config = z.strictObject({
   clientUid: uid, guestUid: uid, repository: id.optional(), base: oid.optional(),
   trustedMain: z.string().regex(/^https:\/\/[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/).optional(),
   workspaceId: id.optional(), teamRunId: id.optional(), hub: z.string().regex(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/modern$/).optional(),
-  applications: z.array(application).max(4).default([]),
+  applications: z.array(application).max(4).default([]), build: build.optional(),
   // A family binding must be independently provisioned. Without one the
   // service obtains both reviews, serially, regardless of the client's label.
   families: z.record(id, z.enum(["claude", "codex"])).default({}),
@@ -78,6 +81,10 @@ export function managedPolicy(state, project) {
 
 // The supervisor cannot add arguments or supply its own observations.
 export function applicationPolicy(state, project, source) {
+  return applicationBinding(state, project, source).applications;
+}
+
+export function applicationBinding(state, project, source) {
   const policy = managedPolicy(state, project);
   if (policy.managedRequest) {
     if (policy.managedSource) throw new Error("Use a single operator source.");
@@ -91,7 +98,7 @@ export function applicationPolicy(state, project, source) {
     throw Object.assign(new Error("No approved application for this project. Configure applications in the private verifier policy."),
       { code: "NO_APPROVED_APPLICATION" });
   }
-  return policy.applications;
+  return policy;
 }
 
 // Only explicit managed setup binds the freshly joined host supervisor

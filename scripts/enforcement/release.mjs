@@ -10,11 +10,18 @@ import { ask, candidate, commitBytes } from "../../plugins/unicomplex-impact/ver
 import { managedService } from "./service.mjs";
 import { managedPolicy } from "./authority.mjs";
 import { authority } from "./key.mjs";
+import { withWorkerPackages } from "./dependencies.mjs";
 
 const unverified = () => { throw new Error("UNVERIFIED. Re-run the live assignment and obtain independent review for this exact output."); };
 
 export function releaseHook(project, gate, journal) {
   const service = managedService(project);
+  function withPackages(w, run) {
+    if (!w.writeScopes.length || !project.managed || !project.sourceArgs || !project.authorize?.()) return run();
+    const policy = managedPolicy(dirname(authority(project.cwd).socket), project);
+    if (!policy.applications.length && !policy.build) return run();
+    return withWorkerPackages(policy, project.cwd, w.base, run);
+  }
   const verified = new Map();
   journal.exec("CREATE TABLE IF NOT EXISTS output_reviews(id TEXT PRIMARY KEY, record TEXT NOT NULL)");
   journal.exec("CREATE TABLE IF NOT EXISTS report_history(id TEXT PRIMARY KEY, observation TEXT NOT NULL)");
@@ -103,5 +110,5 @@ export function releaseHook(project, gate, journal) {
         out.answer !== (w.answer ?? "")) unverified();
     return { ...update, completion: envelope };
   }
-  return { inspect, seal, publication, requireCurrent, close: service.close, invalidate: id => verified.delete(id) };
+  return { inspect, seal, publication, withPackages, requireCurrent, close: service.close, invalidate: id => verified.delete(id) };
 }

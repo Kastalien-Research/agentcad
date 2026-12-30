@@ -4,7 +4,9 @@ import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { isDeepStrictEqual as equal } from "node:util";
 import { digest, fileRequest, original, readTree, revision } from "../acceptance/files.mjs";
-import { applicationPolicy } from "./authority.mjs";
+import { applicationBinding } from "./authority.mjs";
+import { applicationEnvironment } from "./dependencies.mjs";
+import { observationReason } from "./observation-errors.mjs";
 import { authority } from "./key.mjs";
 
 export function directFiles(project) {
@@ -13,6 +15,7 @@ export function directFiles(project) {
   const [, file, sourceId] = project.sourceArgs ?? [];
   const noVerifier = "No managed verifier available for this project. Check managed setup and the verifier pin.";
   const noRequest = "Missing or changed private request. Restart with the original --request file.";
+  let pinned;
   function current() {
     let source;
     try { if (file) source = original(file, project.cwd); } catch { return { reason: noRequest }; }
@@ -25,10 +28,15 @@ export function directFiles(project) {
     } catch { return { reason: noVerifier }; }
     if (!deployment?.managed) return { reason: noVerifier };
     try {
-      request.applications = applicationPolicy(dirname(deployment.socket), project, source);
+      const policy = applicationBinding(dirname(deployment.socket), project, source);
+      request.applications = policy.applications;
+      request.configuration = digest(policy);
+      if (!pinned) pinned = { configuration: request.configuration, environment: applicationEnvironment(policy) };
+      if (request.configuration !== pinned.configuration) return { reason: "Verifier configuration changed. Restart the supervisor." };
+      request.environment = pinned.environment;
       return { request };
     } catch (error) {
-      return { reason: error.code === "NO_APPROVED_APPLICATION" ? error.message :
+      return { reason: error.code === "NO_APPROVED_APPLICATION" ? error.message : observationReason(error) ??
         "Managed verifier policy unavailable or mismatched. Check enrollment and the original request." };
     }
   }
@@ -55,7 +63,8 @@ export function directFiles(project) {
       actual: readTree(dir, review.head, path),
     }));
     if (!observed.every(row => equal(row.actual, row.expected))) return;
-    if (applications) observed.push({ revision: review.head, source, requiresIndependentRun: applications });
+    if (applications) observed.push({ revision: review.head, source, requiresIndependentRun: applications,
+      ...(initial.environment && { environment: initial.environment }) });
     w.attempt = randomUUID();
     recorded.set(w.id, { attempt: w.attempt, observed });
   }

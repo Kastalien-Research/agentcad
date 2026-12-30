@@ -117,7 +117,7 @@ export function guestProgram(entry) {
     } finally { rmSync(dir, { force: true, recursive: true }); }
   }
 
-  async function run(w, prompt, bridge, signal) {
+  async function run(w, prompt, bridge, signal, modules) {
     signal.throwIfAborted();
     const proc = spawn(sv, command("run", w), options);
     const closed = once(proc, "close");
@@ -133,7 +133,7 @@ export function guestProgram(entry) {
     };
     signal.addEventListener("abort", cancel, { once: true });
     try {
-      write({ prompt, client: w.client, readOnly: w.writeScopes?.length === 0, resume: !!w.session, session: w.session ?? w.id });
+      write({ prompt, modules, client: w.client, readOnly: w.writeScopes?.length === 0, resume: !!w.session, session: w.session ?? w.id });
       for await (const line of lines) {
         if (signal.aborted) continue;
         if (line.length > 2_100_000) throw new Error("Oversized worker message.");
