@@ -120,11 +120,19 @@ export function managedEnrollment(project) {
   if (raw === undefined) return;
   const saved = JSON.parse(raw);
   if (!saved.supervisor || !saved.workspaceId || saved.teamRunId !== project.id) throw new Error("Invalid managed enrollment.");
+  const paused = readOptional(join(project.state, project.id, "managed-paused.json"));
+  if (paused !== undefined) {
+    const row = JSON.parse(paused);
+    if (row.teamRunId !== project.id || row.workspaceId !== saved.workspaceId ||
+        row.supervisor !== saved.supervisor) throw new Error("Invalid recovery record.");
+    return { ...saved, paused: true };
+  }
   return saved;
 }
 
 export function managedHost(project, host, input) {
   const enrolled = managedEnrollment(project);
+  if (enrolled?.paused) return "paused";
   if (!enrolled && process.env.UNICOMPLEX_MANAGED !== "1") return;
   if (enrolled && !input.agent_type && !input.agent_id && input.session_id &&
       host === process.env.UNICOMPLEX_SUPERVISOR_CLIENT && process.env.UNICOMPLEX_SUPERVISOR === project.id &&
@@ -304,6 +312,11 @@ export function supervisorActivity(cwd, event, input) {
 export async function sessionStart(host, input) {
   if (explicitBinding(host) || input.agent_id || input.agent_type) return;
   const managed = managedHost(projectLocation(input.cwd), host, input);
+  if (managed === "paused") {
+    console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart",
+      additionalContext: "The owner paused managed supervision. No agent work or verification is available. The owner can resume locally." } }));
+    return;
+  }
   if (managed === "outside") {
     console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart",
       additionalContext: "Managed Unicomplex project. This host session cannot use tools here. Launch the supervisor and delegate work to SandVault." } }));
@@ -427,7 +440,7 @@ export async function notifySession(target, notices) {
 
 export async function watchSession(host, input) {
   if (input.agent_id || input.agent_type) return;
-  if (managedHost(projectLocation(input.cwd), host, input) === "outside") return;
+  if (["outside", "paused"].includes(managedHost(projectLocation(input.cwd), host, input))) return;
   const db = openProject(input.cwd);
   if (!db) return;
   try {

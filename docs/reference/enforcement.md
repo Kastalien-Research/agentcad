@@ -105,13 +105,54 @@ recovery. An unfinished inspection must run again after restart.
 
 The verifier keeps reconstructed Git objects in the private mirror. A new
 base must match the original pin, an earlier signed resolution read back
-from this workspace and the local review journal, or the actual tip of
-`refs/heads/main` fetched from the operator's optional `trustedMain` HTTPS
-repository URL. Fast-forward history is required after the first fetch.
+from this workspace and the local review journal, a base admitted by the
+owner, or a commit reachable from `refs/heads/main` fetched from the
+operator's optional `trustedMain` HTTPS repository URL. A branch cut from
+main stays usable when another change lands. An unrelated commit in the
+same mirror is insufficient. Fast-forward history is required after the first fetch.
 Configure branch protection and any required authentication on that trusted
 upstream independently. The verifier never uses the applicant's remote.
 A manual commit is allowed locally. To use it as a new base, bring it
-through the trusted main branch or establish a new operator-approved base.
+through the trusted main branch or admit that single commit locally.
+
+### Local commits, merges and recovery
+
+Run the following from the trusted installation at your own macOS login
+shell. Use the same `UNICOMPLEX_STATE_DIR` as setup if you customized it.
+After reviewing your own commit or merge, select the checkout with that
+commit at HEAD. Copy the full commit ID from `git rev-parse HEAD`.
+
+```sh
+node --disable-sigusr1 scripts/enforcement/operator.mjs base /absolute/project FULL_COMMIT_ID
+```
+
+The command displays the project, commit, parents and change summary. It
+requires the exact ID and device-owner authentication. It imports Git
+objects into the private mirror and reads back one project-bound owner
+record. An imported object alone is insufficient. No author identity,
+task result, acceptance or permission to publish follows from this action.
+It works for a manual merge that shares history with the initial pin.
+Launch a new worker on the admitted commit. Its own reviewed change must
+have just that parent. A worker cannot include a merge in its submission.
+For a large local history beyond the import limit, use protected main.
+
+If the supervisor breaks, close its sessions and pause that project's
+managed service from your terminal. The pause and resume commands require
+device-owner authentication. They work with the Hub, supervisor and
+review profile offline. The setting covers all linked worktrees.
+
+```sh
+node --disable-sigusr1 scripts/enforcement/operator.mjs pause /absolute/project
+node --disable-sigusr1 scripts/enforcement/operator.mjs resume /absolute/project
+```
+
+While paused, work directly in your own editor or terminal. Native agent
+tools stay restricted. The project cannot start a new supervisor or issue
+a new verification through that enrollment. Pause does not stop an
+already running shell, delete the enrollment or revoke a receipt already
+issued to the Hub. Keep existing hooks and records. After repair, resume
+and start a fresh supervisor. The device-owner path still needs a real
+operator trial.
 
 ### Ordinary compatibility installations
 
@@ -196,7 +237,15 @@ or an agent statement cannot supply an approval.
 ## Managed sessions
 
 The supervisor takes `--request /private/path` after the project directory.
-Each exact file requirement occupies one line such as
+For ordinary language, configure trusted `applications` in the private
+policy, for example `"applications": [["node", "checkout.cjs", "declined"]]`.
+The worker cannot choose an executable. The verifier exports the reviewed
+tree, runs the approved program in the default vault and sends the original
+request, assignment, diff, actual entry point and stdout for review.
+No output or missing coverage leaves the result unverified. A worker's
+own report cannot supply this observation. Where the acceptance gates are
+installed, mandatory preflight still applies before implementation.
+Each additional exact file requirement occupies one line such as
 `Write notes/label.txt exactly "Delivered\\n"`. Keep the request file outside
 the checkout, owned by the operator with mode 0600. The verifier repeats the
 measurements against the reconstructed tree before requesting review.
@@ -252,8 +301,9 @@ export allows at most 1,024 files and 8 MiB. Larger trees, links, merge
 commits and unsupported observations remain unverified. The ordinary runner
 exports tracked bytes into a fresh default guest. It supports self-contained
 programs and preinstalled runtimes. It does not install dependencies, build
-the target or monitor a long-running server. The managed exact-file runner
-measures the stored bytes. Other application types need a dedicated runner.
+the target or monitor a long-running server. The same limits apply to the
+managed application runner. Managed exact-file checks also measure the
+stored bytes. Other application types need a dedicated runner.
 
 The installed operators, deployment control, running processes, native
 binaries, authenticated accounts and application environment must be

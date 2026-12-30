@@ -75,7 +75,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   };
   let closing = false;
   function held(w) {
-    if (!project.sourceArgs || !w.writeScopes.length || gate.ready(w)) return false;
+    if ((!project.managed && !project.sourceArgs) || !w.writeScopes.length || gate.ready(w)) return false;
     w.status = "held";
     w.error = "Implementation held. Check the host source, scope and evaluator controls.";
     w.blocked = w.writeScopes;

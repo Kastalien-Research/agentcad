@@ -57,6 +57,7 @@ export async function protectedHub(url, token) {
 }
 
 export async function setup(cwd) {
+  if (managedEnrollment(projectLocation(cwd))?.paused) throw new Error("Owner paused managed supervision.");
   execFileSync("git", ["rev-parse", "--verify", "HEAD^{commit}"], { cwd });
   if (realpathSync(cwd) !== projectLocation(cwd).worktree) throw new Error("Select a Git project root.");
   const { publicFile, managed } = authority(cwd, true);
@@ -87,6 +88,7 @@ export async function setup(cwd) {
 }
 
 export async function connectProject(cwd) {
+  if (managedEnrollment(projectLocation(cwd))?.paused) throw new Error("Owner paused managed supervision.");
   const url = projectEndpoint(cwd);
   const { token } = hostKey(cwd);
   await protectedHub(url, token);
@@ -116,6 +118,9 @@ export async function connectProject(cwd) {
   // Authority for a local supervisor observation only. The supervisor
   // credential and enrollment are both subject to revocation at use.
   function authorize() {
+    const current = managedEnrollment(project);
+    if (current?.paused || (enrollment && (current?.supervisor !== actor.agentId ||
+        current?.workspaceId !== actor.workspaceId))) return false;
     if (process.env.UNICOMPLEX_REVIEW_CREDENTIAL || hostKey(cwd).token !== token ||
         projectLocation(cwd).file !== project.file || projectEndpoint(cwd) !== url) return false;
     const db = new DatabaseSync(project.file, { readOnly: true });
@@ -126,5 +131,8 @@ export async function connectProject(cwd) {
     } finally { db.close(); }
   }
   return { ...actor, managed: !!enrollment, cwd: project.worktree, hub, authorize, state: join(project.state, project.id, "workers"),
-    verify: () => protectedHub(url, token) };
+    async verify() {
+      if (!authorize()) throw new Error("The owner paused or changed the supervisor enrollment.");
+      return protectedHub(url, token);
+    } };
 }

@@ -279,7 +279,7 @@ async function permit(project, input, actor, host, action, tree, head, authority
 // Require a direct chain through the system's terminal and login shell.
 // A nested agent, interpreter, background job or unavailable ancestry fails
 // this test. The manual path has no credential and cannot complete a task.
-function manualTerminal() {
+export function manualTerminal(direct = false) {
   if (process.platform !== "darwin" ||
       Object.keys(process.env).some(name => /^(?:CODEX_(?:THREAD_ID|SANDBOX|INTERNAL_ORIGINATOR)|CLAUDECODE|CLAUDE_CODE_SESSION_ID|UNICOMPLEX_SUPERVISOR)$/.test(name))) return false;
   try {
@@ -289,8 +289,8 @@ function manualTerminal() {
       const [, ppid, tty, file] = row.match(/^(\d+)\s+(\S+)\s+(.+)$/);
       return { ppid: Number(ppid), tty, file };
     };
-    const git = parent(process.ppid);
-    if (!/(?:^|\/)git$/.test(git.file) || !/^ttys\d+$/.test(git.tty)) return false;
+    const git = parent(direct ? process.pid : process.ppid);
+    if ((!direct && !/(?:^|\/)git$/.test(git.file)) || !/^ttys\d+$/.test(git.tty)) return false;
     const shell = parent(git.ppid);
     if (shell.tty !== git.tty || !/^(?:-|\/bin\/|\/(?:opt\/homebrew|usr\/local)\/bin\/)(?:zsh|bash|sh|fish)$/.test(shell.file)) return false;
     let app = parent(shell.ppid);
