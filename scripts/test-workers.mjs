@@ -17,6 +17,7 @@ import { activity, hostCommand, launchHost } from "./supervisor.mjs";
 import { bind, createBridge, notices, pending } from "./workers/bridge.mjs";
 import { observeClaude } from "./workers/clients.mjs";
 import { checkHooks, codexArgs, codexSession } from "./workers/codex.mjs";
+import { snapshot } from "./workers/guest.mjs";
 import { hostKey, protectedHub } from "./workers/host.mjs";
 import { manager, savedWorkers } from "./workers/manager.mjs";
 import { assignment, path } from "./workers/protocol.mjs";
@@ -425,6 +426,46 @@ test("only an in-scope, held and released Git diff returns to a private review r
   assert.throws(() => inspectBundle({ ...w, edits: [] }, bundle(), head), /authorized/);
   assert.throws(() => inspectBundle(w, bundle(), base), /guest HEAD/);
   assert.throws(() => inspectBundle({ ...w, writeScopes: ["src/other"] }, bundle(), head), /authorized/);
+});
+
+test("corrected private worker snapshots retain every version and the original base", t => {
+  environment(t, "GIT_CONFIG_NOSYSTEM", "1");
+  environment(t, "GIT_CONFIG_GLOBAL", "/dev/null");
+  const cwd = temp(t);
+  const base = checkout(cwd), id = randomUUID(), file = "src/api/value";
+  const w = { cwd, base, id, edits: [file], writeScopes: ["src/api"] };
+  const collect = () => snapshot(cwd, id, base, w);
+  const update = value => writeFileSync(join(cwd, file), value + "\n");
+  const head = () => git(cwd, "rev-parse", "HEAD");
+  const ref = commit => "refs/unicomplex/attempts/" + id + "/" + commit;
+  assert.throws(collect, /assigned private/);
+  git(cwd, "switch", "-qc", "unicomplex/" + id);
+  update("legacy");
+  git(cwd, "commit", "-qam", "Previous checkpoint");
+  assert.throws(collect, /outside the supervisor/);
+  w.lastSnapshot = head();
+  const revisions = new Map([[w.lastSnapshot, "legacy"]]);
+  for (const value of ["one", "two", "three"]) {
+    update(value);
+    collect();
+    const revision = head(), dir = temp(t);
+    git(cwd, "bundle", "create", join(dir, "worker.bundle"), base + "..HEAD");
+    assert.deepEqual(inspectBundle(w, dir, revision).files, [file]);
+    revisions.set(revision, value);
+    collect();
+    assert.equal(head(), revision);
+  }
+  assert.equal(revisions.size, 4);
+  for (const [commit, value] of revisions) {
+    assert.equal(git(cwd, "rev-parse", commit + "^"), base);
+    assert.equal(git(cwd, "show", ref(commit) + ":" + file), value);
+  }
+  update("unrelated");
+  git(cwd, "commit", "-qam", "Separate change");
+  const manual = head();
+  assert.throws(collect, /outside the supervisor/);
+  assert.equal(head(), manual);
+  assert.equal(git(cwd, "rev-parse", "fixture"), base);
 });
 
 test("a failed guest check cannot create an actor or fall back to a host client", async t => {

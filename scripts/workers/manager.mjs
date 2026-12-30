@@ -130,6 +130,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     if (closing || active.has(w.id) || ["finished", "finishing", "reviewing"].includes(w.status)) {
       throw new Error("Worker is busy or already finished.");
     }
+    if (w.reviewed) w.lastSnapshot = w.reviewed;
     delete w.reviewed;
     release.invalidate(w.id);
     delete w.verification;

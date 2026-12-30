@@ -60,7 +60,7 @@ test("direct hook diagnostic checks managed targets even from another Git projec
     ]) {
       const response = JSON.parse(run(tool, args)).hookSpecificOutput;
       assert.equal(response.permissionDecision, "deny");
-      assert.match(response.permissionDecisionReason, /managed Unicomplex project|private verification/);
+      assert.match(response.permissionDecisionReason, /managed Unicomplex project|protects the private verification/);
     }
     assert.equal(run("Write", { file_path: "local" }), "");
     assert.equal(run("Bash", { command: "echo changed > local" }), "");

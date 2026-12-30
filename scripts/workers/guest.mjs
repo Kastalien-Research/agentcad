@@ -113,9 +113,28 @@ export function checkout({ root }, project, id, base, action) {
   return { cwd: tree, head, dirty };
 }
 
-function snapshot(cwd) {
-  const { edits, writeScopes } = JSON.parse(readFileSync(0, "utf8"));
+// Every attempt returned by this private guest branch must be independently
+// reviewable against the original assignment. Pin each snapshot permanently
+// before replacing the tip. Never rewrite an unrelated or shared branch.
+export function snapshot(cwd, id, base, { edits, writeScopes, lastSnapshot }) {
   const git = (...args) => execFileSync("/usr/bin/git", ["--literal-pathspecs", ...args], { cwd, encoding: "utf8" });
+  if (!/^[a-f0-9-]{36}$/.test(id) || !/^[a-f0-9]{40}$/.test(base) ||
+      git("symbolic-ref", "HEAD").trim() !== "refs/heads/unicomplex/" + id) {
+    throw new Error("Expected the assigned private worker branch.");
+  }
+  const head = git("rev-parse", "--verify", "HEAD").trim();
+  const ref = hash => "refs/unicomplex/attempts/" + id + "/" + hash;
+  const retry = head !== base;
+  if (retry) {
+    const pinned = git("for-each-ref", "--format=%(objectname)", ref(head)).trim();
+    // An older supervisor recorded the returned HEAD but did not create
+    // an attempt ref. Adopt exactly that one from its private journal.
+    if (git("show", "-s", "--format=%P", head).trim() !== base ||
+        (pinned !== head && (pinned || lastSnapshot !== head))) {
+      throw new Error("The private branch contains a commit outside the supervisor's attempts.");
+    }
+    if (!pinned) git("update-ref", ref(head), head, "");
+  }
   const files = [...git("diff", "--no-renames", "--name-only", "-z", "HEAD").split("\0"),
     ...git("ls-files", "--others", "--exclude-standard", "-z").split("\0")].filter(Boolean);
   for (const file of files) {
@@ -125,8 +144,13 @@ function snapshot(cwd) {
   }
   if (files.length) {
     git("add", "-A", "--", ...files);
+    if (git("rev-parse", "--verify", "HEAD").trim() !== head) throw new Error("Worker branch changed during review.");
     git("-c", "user.name=Unicomplex worker", "-c", "user.email=worker@unicomplex.invalid",
-      "commit", "-qm", "Return SandVault worker changes for review");
+      "commit", ...(retry ? ["--amend", "--allow-empty"] : []), "-qm", "Return SandVault worker changes for review");
+    const next = git("rev-parse", "--verify", "HEAD").trim();
+    if (git("show", "-s", "--format=%P", next).trim() !== base) throw new Error("Unexpected snapshot parent.");
+    git("update-ref", ref(next), next);
+    if (git("rev-parse", "--verify", ref(next)).trim() !== next) throw new Error("Incomplete worker snapshot.");
   }
 }
 
@@ -216,7 +240,7 @@ export async function guestMain(clientCommand, codexSession) {
   if (mode === "probe") return send({ ...who, client: second, version: checkAuth(second) });
   const work = checkout(who, second, third, fourth, mode);
   if (mode === "snapshot") {
-    snapshot(work.cwd);
+    snapshot(work.cwd, third, fourth, JSON.parse(readFileSync(0, "utf8")));
     return send({ ...who, ...checkout(who, second, third, fourth, false) });
   }
   if (mode === "run") return run(work.cwd, clientCommand, codexSession);
