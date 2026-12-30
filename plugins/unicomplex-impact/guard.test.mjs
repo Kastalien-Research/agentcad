@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
@@ -11,6 +11,58 @@ import { actionFor, publication, hold, pendingHold, requiresCompletion, protects
 import { enableProject, legacyHost, markManaged, projectLocation } from "./project.mjs";
 import { findHostCodex, notificationCodex } from "./host-codex.mjs";
 import { subscription } from "./delivery.mjs";
+import { installGitChecks } from "../../scripts/enforcement/install-git.mjs";
+import { installWorkerHistory, protectWorkerHistory } from "../../scripts/workers/history.mjs";
+
+test("direct Git checks hold an unreviewed script commit even when Git skips pre-commit", t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-check-git-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const project = join(root, "project"), bare = join(root, "repo.git"), worker = join(root, "worker");
+  const env = { PATH: process.env.PATH, HOME: root, UNICOMPLEX_STATE_DIR: join(root, "state"),
+    GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: "pipe" }).trim();
+  mkdirSync(project);
+  git(project, "init", "--template=", "-q", "-b", "trial");
+  writeFileSync(join(project, "status"), "base\n");
+  git(project, "add", "--", "status");
+  git(project, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Initial");
+  const initial = git(project, "rev-parse", "HEAD");
+  git(root, "clone", "--no-local", "--bare", "--quiet", project, bare);
+  git(bare, "worktree", "add", "-q", "-b", "unicomplex/" + randomUUID(), worker, initial);
+  installGitChecks(project);
+  installWorkerHistory(worker, bare);
+  const script = join(root, "publish.sh");
+  const command = "git -c user.name=Test -c user.email=test@example.invalid commit --no-verify -qm unreviewed";
+  writeFileSync(script, command + "\n");
+  for (const [cwd, refusal] of [[project, /Git hook held publication/], [worker, /supervisor collects/]]) {
+    writeFileSync(join(cwd, "status"), "pending\n");
+    git(cwd, "add", "status");
+    const index = git(cwd, "write-tree");
+    assert.throws(() => execFileSync("/bin/sh", [script], { cwd, env, stdio: "pipe" }),
+      e => e.status !== 0 && refusal.test(String(e.stderr)));
+    assert.equal(git(cwd, "rev-parse", "HEAD"), initial);
+    assert.equal(git(cwd, "write-tree"), index);
+    assert.equal(readFileSync(join(cwd, "status"), "utf8"), "pending\n");
+  }
+  for (const cmd of [command, "git -C . commit --no-verify", "gh pr create"]) {
+    assert.throws(() => protectWorkerHistory({ tool_name: "Bash", tool_input: { command: cmd } }), /supervisor collects/);
+  }
+});
+
+test("direct script guard allows the actual worker, wiki and ordinary live drivers", () => {
+  const cwd = realpathSync(join(import.meta.dirname, "../.."));
+  const names = ["test-wiki", "test-workers", "test-review-wiki", "live-workers", "live-wiki",
+    "enforcement/live-impact", "enforcement/live-continuity", "enforcement/live-upgrade", "enforcement/live-ordinary",
+    "enforcement/live-ordinary-codex", "enforcement/live-interactive"];
+  for (const extra of ["live", "live-ballot", "live-http", "live-workload"]) {
+    if (existsSync(join(cwd, "scripts/acceptance/" + extra + ".mjs"))) names.push("acceptance/" + extra);
+  }
+  for (const name of names) {
+    const file = "scripts/" + name + ".mjs";
+    assert.ok(existsSync(join(cwd, file)), file);
+    assert.equal(protectsHooks({ cwd, tool_name: "Bash", tool_input: { command: "node " + file } }), false, file);
+  }
+});
 
 test("direct hook diagnostic checks managed targets even from another Git project", t => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-targets-")));
@@ -217,4 +269,32 @@ test("failed handoff preserves the saved position and releases ownership for ret
   await retry.step(notice => assert.deepEqual(notice, { impactId: "imp-1" }));
   assert.equal(current().pending, "[]");
   assert.equal(current().generation, 1);
+});
+
+test("SQLite retries an inbox predating the cursor with no later event or failure receipt", async t => {
+  // Offline cursor diagnostic. A fixed page models a quiet journal. The
+  // file destination is missing across two attempts and a watcher restart.
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-notice-")));
+  const file = join(root, "watch.db"), sink = join(root, "sink");
+  let db = new DatabaseSync(file);
+  t.after(() => { db.close(); rmSync(root, { recursive: true, force: true }); });
+  const scope = { workspaceId: "ws", agentId: "agent" };
+  const notice = { problemId: "prob:one", messageId: "msg:one" };
+  const quiet = {
+    poll: (_, cursor) => ({ cursor, notices: [], wait: 1000 }),
+    inbox: () => ({ impacts: [], messages: [notice] }),
+  };
+  const open = () => subscription(db, quiet, scope, "session", "current");
+  const save = item => writeFileSync(join(sink, "notice"), JSON.stringify(item), { flag: "wx" });
+  let queue = await open();
+  for (let attempt = 0; attempt < 2; attempt++) await assert.rejects(queue.step(save), { code: "ENOENT" });
+  assert.equal(db.prepare("SELECT generation FROM handoff_watch").get().generation, 0);
+  db.close();
+  db = new DatabaseSync(file);
+  queue = await open();
+  await assert.rejects(queue.step(save), { code: "ENOENT" });
+  mkdirSync(sink);
+  await queue.step(save);
+  assert.deepEqual(JSON.parse(readFileSync(join(sink, "notice"))), notice);
+  assert.equal(db.prepare("SELECT generation FROM handoff_watch").get().generation, 1);
 });

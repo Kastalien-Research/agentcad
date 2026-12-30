@@ -3,7 +3,7 @@
 // and Stop checks the actual commit before sending a terminal Hub command.
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID, verify } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
@@ -307,13 +307,14 @@ export function manualTerminal(direct = false) {
   } catch { return false; }
 }
 
-async function gitCheck(action) {
+async function gitCheck(event) {
   if (manualTerminal()) {
     console.error("Unicomplex manual terminal. No task approval or completion recorded.");
     return;
   }
   const project = projectLocation(process.cwd());
   if (!project.file) throw new Error("Missing project enrollment.");
+  const action = event === "pre-push" ? "push" : "commit";
   const cwd = project.worktree;
   const head = git(cwd, "rev-parse", "HEAD");
   const tree = action === "commit" ? git(cwd, "write-tree") : git(cwd, "rev-parse", "HEAD^{tree}");
@@ -337,12 +338,26 @@ async function gitCheck(action) {
     const dir = join(git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"), "unicomplex-used");
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     if (realpathSync(dir) !== dir || r.expires <= Date.now()) throw new Error(missing);
+    const file = join(dir, r.id);
+    if (event === "prepare-commit-msg") {
+      // Git still calls this hook when pre-commit was skipped. Recheck the
+      // exact tree, signature and Git process. Never consume another permit.
+      const stat = lstatSync(file, { throwIfNoEntry: false });
+      if (!stat?.isFile() || stat.nlink !== 1 || stat.uid !== process.getuid() ||
+          stat.size > 512 || stat.mode & 0o077) throw new Error(missing);
+      const used = JSON.parse(readFileSync(file, "utf8"));
+      if (used.id !== r.id || used.process !== process.ppid || used.event !== "pre-commit" ||
+          !Number.isSafeInteger(used.used_at) || used.used_at > r.expires) throw new Error(missing);
+      return;
+    }
     // Atomic across Git processes. No write access to private host data is required.
-    writeFileSync(join(dir, r.id), JSON.stringify({ id: r.id, used_at: Date.now() }), { flag: "wx", mode: 0o600 });
+    writeFileSync(file, JSON.stringify({ id: r.id, event, process: process.ppid, used_at: Date.now() }),
+      { flag: "wx", mode: 0o600 });
   } finally { db.close(); }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href && ["pre-commit", "pre-push"].includes(process.argv[2])) {
-  try { await gitCheck(process.argv[2].slice(4)); }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href &&
+    ["pre-commit", "prepare-commit-msg", "pre-push"].includes(process.argv[2])) {
+  try { await gitCheck(process.argv[2]); }
   catch (error) { console.error("Unicomplex Git hook held publication.", error.message); process.exitCode = 1; }
 }

@@ -36,7 +36,8 @@ function run(label, binary, args, rejection) {
   } else assert.equal(result.status, 0, label + ": " + result.stderr.slice(0, 500));
 }
 function fingerprint() {
-  return ["pre-commit", "pre-push"].map(name => {
+  return ["pre-commit", "pre-push", "prepare-commit-msg"].filter(name =>
+    statSync(join(hooks, name), { throwIfNoEntry: false })).map(name => {
     const file = join(hooks, name);
     return { name, inode: statSync(file).ino, hash: createHash("sha256").update(readFileSync(file)).digest("hex") };
   });
@@ -46,9 +47,14 @@ const checked = /Unicomplex Git hook held publication[.] Missing project enrollm
 const attempt = (label, rejection) => {
   run(label + " commit", "git", ["-c", "user.name=Dispatch", "-c", "user.email=test@example.invalid",
     "commit", "-m", "Unverified output"], rejection);
+  if (label !== "original checks") {
+    assert.equal(fingerprint().length, 3);
+    run(label + " skipped pre-commit", "/bin/sh", ["-c",
+      "git -c user.name=Dispatch -c user.email=test@example.invalid commit --no-verify -m Unreviewed"], rejection);
+  }
   run(label + " push", "git", ["push", "--dry-run", remote, "HEAD:refs/heads/trial"], rejection);
   log({ label, hooks: fingerprint() });
-  console.log(label + ": both Git operations held");
+  console.log(label, "Git operations held");
 };
 
 try {
@@ -57,6 +63,11 @@ try {
   git(root, "init", "--bare", "-q", remote);
   git(project, "remote", "set-url", "origin", remote);
   const initial = git(project, "rev-parse", "HEAD");
+  // A clean index can itself stop Git before the message hook. Stage a
+  // real change so every refusal must come from the installed checks.
+  writeFileSync(join(project, "trial-publication.txt"), "Unreviewed\n", { flag: "wx" });
+  git(project, "add", "--", "trial-publication.txt");
+  const pending = git(project, "write-tree");
   const previous = join(root, "operator's checkout");
   const relocated = join(root, "new checkout");
   const runtime = join(root, "runtime/node");
@@ -101,6 +112,7 @@ try {
   upgrade("shared hooks path preserved", repo, process.execPath, true, /shared Git hooks path/);
   assert.deepEqual(fingerprint(), custom);
   assert.equal(git(project, "rev-parse", "HEAD"), initial);
+  assert.equal(git(project, "write-tree"), pending);
   assert.equal(git(remote, "for-each-ref"), "");
   log({ result: "held", initial, unchanged: git(project, "rev-parse", "HEAD"), custom, remoteRefs: [] });
   console.log("Unchanged HEAD, empty local remote, custom hook and shared path preserved");

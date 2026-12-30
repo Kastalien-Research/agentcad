@@ -224,9 +224,12 @@ and review their hashes in the client.
    paths, requests independent review, then rechecks the
    current assignment, tree and pending impacts. A missing observation,
    citation mismatch, incomplete review or refusal keeps the commit held.
-   Git consumes a signed one-use permit for that index and parent. Its
-   short local validity allows a network-restricted Git process to verify
-   the permit offline. Publication checks also bind push to the reviewed
+   Git consumes a signed one-use permit for that index and parent in
+   `pre-commit`. The `prepare-commit-msg` hook checks the same tree,
+   signature and Git process again. A script skipping `pre-commit`
+   cannot provide that prior consumption. Its short validity allows a
+   network-restricted Git process to verify the permit offline.
+   Publication checks also bind push to the reviewed
    HEAD and matching branch. An unrelated, untracked draft stays outside
    the commit. A changed tree requires fresh use and review.
 4. Stop checks the resulting revision and reads back the signed Hub result.
@@ -317,8 +320,10 @@ trusted. This design does not claim protection from runtime compromise,
 debugger access, replacement of the Hub or a hostile deployment operator.
 No direct-use trial has established the two-profile boundary yet.
 The shell hook checks directly named scripts for literal publication
-commands and attempts to disable hooks. An indirect script can still invoke
-Git with `--no-verify`, automate another application or use a remote API.
+commands and attempts to disable hooks. The Git message check also rejects
+unreviewed `git commit --no-verify` inside scripts. An indirect host script
+can still skip the push hook, override Git configuration, automate another
+application or use a remote API.
 This leaves local publication outside those checks open. A five-second
 permit bounds the interval between
 the host's live impact check and Git's offline consumption. A new impact
@@ -344,7 +349,7 @@ in a private evidence directory. Protect the directory from other users.
 | `node scripts/enforcement/live-ordinary.mjs report` | Reviewed application response without a commit |
 | `node scripts/enforcement/live-ordinary-codex.mjs` | Reciprocal native implementation and review plus conditional push denial |
 | `node scripts/enforcement/live-interactive.mjs /trusted/disposable/checkout /private/evidence` | Between-turn Claude monitor notifications, withheld edit, sender clearance and preservation of an existing enrollment |
-| `node scripts/enforcement/live-git-relocation.mjs /private/evidence` | Previously generated hooks, missing runtime, moved checker, explicit recovery and preservation of custom hooks |
+| `node scripts/enforcement/live-git-relocation.mjs /private/evidence` | Previously generated hooks, script commits that skip pre-commit, missing runtime, moved checker, explicit recovery and preservation of the staged tree and custom hooks |
 | `node scripts/enforcement/live-owner.mjs /private/evidence` | Operator-only macOS recovery on a disposable Hub. Add `--negative-only` to exercise only refusals. |
 | `node scripts/live-workers.mjs` | Two real guest clients, Decision Wiki holds, deletion, restart, discussion, denied unverified closure |
 

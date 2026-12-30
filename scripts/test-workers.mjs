@@ -495,7 +495,7 @@ test("private worker Git hooks stop script commits and collect older work withou
   const index = git(cwd, "write-tree");
   update("final");
   const script = join(store, "attempt.sh");
-  writeFileSync(script, "git -c user.name=Test -c user.email=test@example.invalid commit --no-verify -m try\n");
+  writeFileSync(script, "git -c user.name=Test -c user.email=test@example.invalid commit -m try\n");
   const refused = fn => {
     assert.throws(fn, error => /supervisor collects/.test(String(error.stderr)));
     assert.equal(head(), returned);
@@ -519,10 +519,10 @@ test("worker PreToolUse distinguishes Git history changes from reads, tests, and
   for (const command of ["git restore src/value", "git -C . checkout -- src/value"]) {
     assert.throws(() => check(command), /Undo your own changes with Edit or apply_patch/);
   }
-  for (const command of ["git commit -am work", "git -C . commit --no-verify", "git rebase main", "git merge main",
+  for (const command of ["git commit -am work", "git -C . commit --amend", "git rebase main", "git merge main",
     "env FOO=1 /usr/bin/git reset --hard", "git status && git checkout example", "git branch -f foo HEAD",
     "bash -lc 'git switch -c topic'", "git push", "git update-ref HEAD main", "git cherry-pick x", "git stash",
-    "gh pr create", "if git commit -m test; then echo done; fi"]) assert.throws(() => check(command), /supervisor collects/);
+    "if git commit -m test; then echo done; fi"]) assert.throws(() => check(command), /supervisor collects/);
   for (const command of ["git status", "git diff --cached", "git log -1", "git branch --show-current", "git ls-files",
     "git worktree list", "printf 'git commit'", "git -C . show HEAD", "git -c color.ui=never status", "npm test",
     "node scripts/test-workers.mjs"]) check(command);

@@ -86,10 +86,10 @@ export function installGitChecks(cwd, { refresh = false } = {}) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   if (realpathSync(dir) !== dir) throw new Error("Unexpected linked hooks directory.");
 
-  // Check both events before making any changes. Recheck old content just
+  // Check every event before making any changes. Recheck old content just
   // before the atomic rename so a refresh never leaves an absent hook.
   const writes = [];
-  for (const event of ["pre-commit", "pre-push"]) {
+  for (const event of ["pre-commit", "prepare-commit-msg", "pre-push"]) {
     const file = join(dir, event);
     const body = generated(event, node, entry);
     const old = inspect(file);
