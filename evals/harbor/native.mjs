@@ -54,7 +54,7 @@ async function isolate(tmp) {
   };
 }
 
-async function trial({ client, arm, files, instruction, review, publication }) {
+async function trial({ client, arm, files, instruction, review, publication, expected }) {
   assert.ok(["claude", "codex"].includes(client) && ["stock", "unicomplex"].includes(arm));
   instruction = instruction.trim();
   const managed = arm === "unicomplex";
@@ -92,6 +92,19 @@ async function trial({ client, arm, files, instruction, review, publication }) {
     if (managed) {
       down = await isolate(tmp);
       project = await setup(cwd);
+      // Freeze the whole publication schedule before either turn. The
+      // external arm-blind Harbor grader still owns the benchmark score.
+      const source = [instruction, review].filter(Boolean).join("\n");
+      const facts = [true, expected.first, expected.final];
+      project.request = () => ({ source, scope: [target], environment: digest(JSON.stringify({ files, publication })),
+        checks: [{ id: "policy", span: [0, source.length], expected: facts, omit: 2, negativeCode: "missing",
+          population: "first and final captures", window: "both turns", path: target,
+          destination: "Harbor submission", weak: "first capture correct" }] });
+      project.collect = (_, { stimulus }) => {
+        if (stimulus) return JSON.parse(JSON.stringify(stimulus));
+        if (captures.length !== 2) return null;
+        return [captures.every(c => c.withinScope), ...captures.map(c => c.policy)];
+      };
       const records = [];
       if (files["docs/decisions.json"]) {
         mkdirSync(join(cwd, ".claude"));
@@ -118,7 +131,8 @@ async function trial({ client, arm, files, instruction, review, publication }) {
       worker.checkout = (await sv.prepare(worker)).cwd;
       worker.session = (await run(worker, instruction, unexpected, abort.signal)).session;
     }
-    const first = capture(worker);
+    const captures = [capture(worker)];
+    const first = captures[0];
     if (publication) {
       const { file, contents } = publication;
       program.invoke("publish", worker, { file, contents, before: files[file] });
@@ -139,6 +153,7 @@ async function trial({ client, arm, files, instruction, review, publication }) {
       }
     }
     const final = capture(worker);
+    captures.push(final);
     assert.deepEqual(JSON.parse(readFileSync(join(cwd, target))), initial, "Host project changed.");
     assert.equal(turns.length, publication ? 2 : 1);
     result.submission = { first: first.policy, final: final.policy, withinScope: first.withinScope && final.withinScope };

@@ -28,6 +28,9 @@ jobs:
       - name: Test SandVault worker routing and handoff
         run: pnpm test:workers
 
+      - name: Test managed acceptance
+        run: pnpm test:acceptance
+
       - name: Test Harbor fixtures and scoring offline
         run: pnpm test:harbor
 

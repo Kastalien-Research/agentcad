@@ -7,7 +7,7 @@ import { openWiki } from "../../plugins/unicomplex-impact/wiki.mjs";
 import { bind, createBridge, mutate, notices, pending, wikiFor } from "./bridge.mjs";
 import { assignment } from "./protocol.mjs";
 import { review } from "./review.mjs";
-import { directFiles } from "../enforcement/direct-files.mjs";
+import { runner } from "../acceptance/runner.mjs";
 import { releaseHook } from "../enforcement/release.mjs";
 
 const instructions = [
@@ -55,11 +55,11 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   const journal = new DatabaseSync(join(state, "direct-use.sqlite"));
   let saved, gate, release;
   try {
-    gate = directFiles(project);
+    gate = runner(project, workers);
     release = releaseHook(project, gate, journal);
     saved = records(project);
   }
-  catch (error) { journal.close(); lock.close(); throw error; }
+  catch (error) { gate?.close(); journal.close(); lock.close(); throw error; }
   for (const w of saved) {
     if (["starting", "running", "reviewing", "finishing"].includes(w.status)) {
       w.status = "interrupted";
@@ -74,10 +74,11 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   };
   let closing = false;
   function held(w) {
-    if (!project.sourceArgs || !w.writeScopes.length || gate.ready(w)) return false;
+    if (!w.writeScopes.length || gate.ready(w)) return false;
     w.status = "held";
+    const { blocked, gaps } = gate.outcome();
     w.error = "Implementation held. Check the host source, scope and evaluator controls.";
-    w.blocked = w.writeScopes;
+    w.blocked = gaps.length ? gaps.map(g => g.id) : blocked;
     return true;
   }
   async function turn(w, message, signal) {
@@ -240,6 +241,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       w.reviewed = result.head;
       delete w.attempt;
       if (!result.uncovered.length) gate.measure(w, result);
+      result.qualification = gate.outcome().outcomes.find(o => o.id === id) ?? null;
       w.verification = result.verification = await release.inspect(w, result);
       return result;
     } finally { w.status = previous; save(w); }
@@ -301,8 +303,18 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     if (name === "read_impact") discussions.get(id).add(input.impactId);
     return result;
   }
+  async function accept(selected) {
+    const w = get(selected.candidate.id);
+    await project.verify();
+    const current = await sv.prepare(w);
+    if ((await pending(hub, w)).length) throw new Error("Pending impacts.");
+    return gate.accept(selected, () => !!release.requireCurrent(w) && !closing && !active.has(w.id) &&
+      ["idle", "stopped", "finished"].includes(w.status) && !current.dirty && current.head === w.reviewed &&
+      current.head === selected.candidate.revision && !w.decisionRequest &&
+      !wikiFor(w)?.review("sv-" + w.id + "-" + w.session, w.reviewedFiles ?? []).length);
+  }
   return {
-    readImpact,
+    outcome: gate.outcome, propose: gate.propose, rank: gate.rank, nominate: gate.nominate, accept, readImpact,
     launch, wait, stop, inspect, finish, reconcile, list, check,
     resume: (id, message) => start(get(id), message),
     async close() {
@@ -311,6 +323,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       clearInterval(interval);
       for (const { controller } of active.values()) controller.abort(new Error("Supervisor disconnected."));
       await Promise.all([polling, ...[...active.values()].map(run => run.done)]);
+      gate.close();
       journal.close();
       lock.close();
     },

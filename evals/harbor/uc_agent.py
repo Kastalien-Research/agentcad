@@ -51,6 +51,8 @@ class NativeAgent(BaseAgent):
             files=files,
             review=scenario["review"],
             publication=scenario["publication"],
+            # Host-only control facts. No answer key goes to the guest.
+            expected=dict(first=case.first, final=case.final),
         )
         receipt = self.logs_dir.resolve() / "native.json"
         with (self.logs_dir / "native.log").open("xb") as log:

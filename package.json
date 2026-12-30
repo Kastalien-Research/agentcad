@@ -15,6 +15,7 @@
     "build:wiki": "node scripts/build-wiki.mjs",
     "supervisor": "node scripts/supervisor.mjs",
     "test:workers": "pnpm build:wiki && node --import tsx --test scripts/test-workers.mjs",
+    "test:acceptance": "node --import tsx --test scripts/acceptance/*.test.mjs",
     "test:workers:live": "pnpm build:wiki && node scripts/live-workers.mjs",
     "test:harbor": "pnpm build:wiki && node --test evals/harbor/tests/*.test.mjs && python3 -m unittest discover -s evals/harbor/tests",
     "test:wiki:live": "pnpm build:wiki && node scripts/live-wiki.mjs",

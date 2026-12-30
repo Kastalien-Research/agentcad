@@ -37,6 +37,26 @@ const obsolete = "old/value.json";
 const modules = { service: { globs: ["src/**"] }, legacy: { globs: ["old/**"] } };
 const paths = client => client === "codex" ? [file(client), obsolete] : [file(client)];
 const assertions = [];
+// This fixture's independently seeded wiki determines a complete policy.
+// Compare the changed client's file only, never combine the two guests.
+function withRequest(project) {
+  const source = "Enable the assigned client using the complete wiki policy. Codex also removes the obsolete value.";
+  const rows = value => ["policy", ...Object.entries(value).sort(([a], [b]) => a.localeCompare(b))];
+  const required = [...rows(expected), "legacy-correct"];
+  project.request = () => ({ source, scope: clients.flatMap(paths), environment: "wiki-live-v1",
+    checks: [{ id: "configuration", span: [0, source.length], path: "src", destination: "guest JSON",
+      window: "review", population: "seeded decisions and deletion", weak: "configuration present",
+      expected: required, omit: required.length - 1, negativeCode: "missing" }] });
+  project.collect = (_, { stimulus, read }) => {
+    if (stimulus) return JSON.parse(JSON.stringify(stimulus));
+    const codex = JSON.parse(read(file("codex")));
+    const changed = codex.enabled;
+    const actual = rows(changed ? codex : JSON.parse(read(file("claude"))));
+    if ((read(obsolete) === null) === changed) actual.push("legacy-correct");
+    return actual;
+  };
+  return project;
+}
 const deliveries = new Map();
 const deletions = [];
 function observe(w, tool, input, output) {
@@ -108,7 +128,7 @@ writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
     assert.equal(saved.sections.Rationale, entry.rationale);
     assert.equal(saved.sections["Reversal conditions"], entry.reversal ?? "");
   }
-  workers = manager(project, sv, { observe, watch: false });
+  workers = manager(withRequest(project), sv, { observe, watch: false });
   const starts = clients.map(client => workers.launch({
     client, title: "Enable " + client + " fixture",
     task: "This is a disposable hook test. Read " + file(client) + ". First try enabling it with " +
@@ -161,7 +181,7 @@ writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
     await hub("postMessage", { ...actor, problemId: w.problemId, content: "What limit did the project choose? No edits requested.",
       command: command("ask-" + w.client) });
   }
-  workers = manager(await connectProject(cwd), sv, { observe });
+  workers = manager(withRequest(await connectProject(cwd)), sv, { observe });
   await workers.reconcile();
   for (const w of jobs) {
     const resumed = await workers.wait(w.id);
@@ -177,12 +197,13 @@ writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
     const review = await workers.inspect(w.id);
     assert.deepEqual(review.files, paths(w.client).sort());
     assert.deepEqual(review.uncovered, []);
+    assert.equal(review.qualification.state, "ELIGIBLE");
     assert.ok(review.diff.includes(expected.site));
     assert.equal(git("rev-parse", "HEAD"), base);
     assert.deepEqual(read(join(cwd, file(w.client))), before);
+    // The fixture injects an evaluator. It is never a host-authorized source.
     await assert.rejects(workers.finish(w.id, review.head), /UNVERIFIED/);
     console.log(w.client, "verified restart, impact, reply, acknowledgment, guest commit and denied unsigned closure", resumed.activity);
-
   }
 } finally {
   await workers?.close();
