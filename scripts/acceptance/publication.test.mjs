@@ -2,13 +2,13 @@
 // GitHub write, accepted assignment or substitute service is created.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { destination } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { installGitChecks } from "../enforcement/install-git.mjs";
-import { cleanBranch, githubRepository, readRemote } from "../enforcement/publication.mjs";
+import { cleanBranch, fastForward, githubRepository, readRemote } from "../enforcement/publication.mjs";
 
 test("publication binds the real remote and refuses unapproved pushes, dirty trees and default branches", t => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-remote-")));
@@ -43,8 +43,10 @@ test("publication binds the real remote and refuses unapproved pushes, dirty tre
   assert.notEqual(target.targetId, initial.targetId);
   assert.deepEqual(readRemote(cwd, target), { base: "main", revision: undefined });
   writeFileSync(join(cwd, "dirty"), "untracked");
+  assert.deepEqual(cleanBranch(cwd), target);
+  writeFileSync(join(cwd, "value.txt"), "tracked edit");
   assert.throws(() => cleanBranch(cwd), /pending changes/);
-  rmSync(join(cwd, "dirty"));
+  writeFileSync(join(cwd, "value.txt"), "after");
   git("remote", "set-url", "--push", "origin", join(root, "other.git"));
   assert.throws(() => destination(cwd), /one matching/);
   git("remote", "set-url", "--push", "origin", remote);
@@ -59,10 +61,52 @@ test("publication binds the real remote and refuses unapproved pushes, dirty tre
   installGitChecks(cwd, { verifyOnly: true });
   assert.throws(() => push(denied), e => e.stderr.includes("Unicomplex Git hook held publication"));
   assert.equal(readRemote(cwd, cleanBranch(cwd)).revision, head);
+  assert.equal(readFileSync(join(cwd, "dirty"), "utf8"), "untracked");
   for (const url of ["git@github.com:example/target.git", "https://github.com/example/target"]) {
     assert.equal(githubRepository(url), "example/target");
   }
   for (const url of [remote, "https://github.com.example.org/owner/repo", "https://github.com/owner/repo?ref=main"]) {
     assert.throws(() => githubRepository(url));
   }
+});
+
+test("applying a child preserves ignored and untracked paths and leaves unrelated work alone", t => {
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "uc-apply-")));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("/usr/bin/git", args, {
+    cwd, encoding: "utf8", timeout: 10000, stdio: ["ignore", "pipe", "pipe"],
+    env: { PATH: "/usr/bin:/bin", HOME: cwd, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+  }).trim();
+  const commit = message => {
+    git("-c", "user.name=Trial", "-c", "user.email=trial@example.invalid", "commit", "-qm", message);
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "-q", "-b", "trial", "--template=");
+  git("remote", "add", "origin", join(cwd, "separate.git"));
+  writeFileSync(join(cwd, ".gitignore"), ".env\n.cache/\n");
+  git("add", ".gitignore");
+  const base = commit("base");
+  git("switch", "-qc", "candidate");
+  for (const file of [".env", ".cache", "notes.txt"]) writeFileSync(join(cwd, file), "accepted\n");
+  git("add", "-f", "--", ".env", ".cache", "notes.txt");
+  const head = commit("candidate");
+  git("switch", "-q", "trial");
+  const unrelated = join(cwd, "draft.md");
+  writeFileSync(unrelated, "keep me\n");
+  for (const [target, pattern] of [[".env", /\.env/], [".cache", /\.cache/], ["notes.txt", /notes\.txt/]]) {
+    const path = join(cwd, target);
+    const file = target === ".cache" ? join(path, "owner.txt") : path;
+    if (path !== file) mkdirSync(path);
+    writeFileSync(file, "private content\n");
+    assert.equal(cleanBranch(cwd).head, base);
+    assert.throws(() => fastForward(cwd, head), pattern);
+    assert.equal(readFileSync(file, "utf8"), "private content\n");
+    assert.equal(readFileSync(unrelated, "utf8"), "keep me\n");
+    assert.equal(git("rev-parse", "HEAD"), base);
+    rmSync(path, { recursive: true });
+  }
+  fastForward(cwd, head);
+  assert.equal(cleanBranch(cwd).head, head);
+  assert.equal(readFileSync(unrelated, "utf8"), "keep me\n");
+  assert.equal(readFileSync(join(cwd, ".env"), "utf8"), "accepted\n");
 });

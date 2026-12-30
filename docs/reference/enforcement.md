@@ -268,12 +268,12 @@ product acceptance.
 
 ### Managed publication
 
-Use a clean feature branch with one matching fetch and push URL for
+Use a feature branch without pending tracked edits and one matching fetch and push URL for
 `origin`. At acceptance the host records a digest of the checkout path,
 branch and URL. A local acceptance without a destination cannot authorize
 a later push to a newly configured remote.
 
-The host orchestrator calls `apply_accepted` to fast-forward the clean
+The host orchestrator calls `apply_accepted` to fast-forward the feature
 branch to the reviewed child, and `publish_accepted` with a PR title and
 body. Workers have neither tool. Neither tool accepts a revision, remote,
 branch, command or merge option. A changed request, missing review, pending
@@ -281,6 +281,10 @@ blocking report, changed checks, ambiguous receipt or missing hook holds
 delivery. A fresh supervisor can check the accepted revision after a
 restart without accepting it again. The original signed assignment and
 the later measured attempt have separate identities.
+
+Git checks for conflicts during the fast-forward with
+`--no-overwrite-ignore`. It refuses a file or directory collision even
+when the path is ignored. Unrelated untracked files can stay in place.
 
 Publication reads the default branch from origin. It pushes the precise
 commit through the installed pre-push check. It uses GitHub CLI to find or

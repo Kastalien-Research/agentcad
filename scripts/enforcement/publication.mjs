@@ -18,14 +18,22 @@ function git(cwd, ...args) {
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_NO_LAZY_FETCH: "1",
         UNICOMPLEX_SUPERVISOR: process.env.UNICOMPLEX_SUPERVISOR || "managed-publication" },
     }).trimEnd();
-  } catch { hold("Git refused " + args[0] + ". Check the project, installed hooks and remote."); }
+  } catch (error) {
+    if (args[0] === "merge") {
+      // Only the local path list. Never pass through Git's network errors.
+      const paths = String(error.stderr ?? "").split("\n").filter(line => line.startsWith("\t"))
+        .map(line => JSON.stringify(line.trim().slice(0, 512))).slice(0, 12);
+      if (paths.length) hold("Local paths would be overwritten. Preserved " + paths.join(", "));
+    }
+    hold("Git refused " + args[0] + ". Check the project, installed hooks and remote.");
+  }
 }
 export function cleanBranch(cwd) {
   if (Object.keys(process.env).some(k => /^GIT_(?:DIR|WORK_TREE|INDEX_FILE|CONFIG_|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|REPLACE_REF_BASE)/.test(k))) {
     hold("Use the enrolled checkout without Git path or configuration overrides.");
   }
   const target = destination(cwd);
-  if (git(cwd, "status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=none")) {
+  if (git(cwd, "status", "--porcelain=v1", "--untracked-files=no", "--ignore-submodules=untracked")) {
     hold("The checkout has pending changes.");
   }
   const head = git(cwd, "rev-parse", "--verify", "HEAD^{commit}");
@@ -93,6 +101,13 @@ async function confirmed(project, target, applying = false) {
   return { inspection, policy, approval: receipt.approval };
 }
 
+// Let Git check path collisions at the write, including ignored files and
+// directories. An unrelated notebook, local secret or build can stay put.
+export function fastForward(cwd, revision) {
+  if (!/^[a-f0-9]{40}$/.test(revision)) hold("Expected a full commit ID.");
+  git(cwd, "merge", "--ff-only", "--no-overwrite-ignore", "--no-edit", "--quiet", revision);
+}
+
 // No merge commit. Apply only the accepted child of the current clean HEAD.
 export async function applyAccepted(project) {
   const { cwd } = project;
@@ -109,7 +124,7 @@ export async function applyAccepted(project) {
     if (git(cwd, "show", "-s", "--format=%P", a.revision) !== target.head ||
         git(cwd, "rev-parse", a.revision + "^{tree}") !== a.tree) hold("Expected the directly reviewed child.");
     await confirmed(project, target, true);
-    git(cwd, "merge", "--ff-only", "--no-edit", "--quiet", a.revision);
+    fastForward(cwd, a.revision);
   }
   const saved = cleanBranch(cwd);
   if (saved.targetId !== target.targetId || saved.head !== a.revision || saved.tree !== a.tree) {

@@ -47,7 +47,10 @@ original signed approval binding.
 The Git diagnostic `node --test scripts/acceptance/publication.test.mjs`
 used two temporary repositories. It checked a default branch, a detached
 HEAD, a dirty tree, a changed URL, tag exclusion, a matching remote and a
-refused push with the installed hook. The read-only PR lookup found both
+refused push with the installed hook. The fast-forward check preserved an
+ignored file, a file inside an ignored directory and a conflicting untracked
+file. An unrelated untracked draft survived a successful fast-forward.
+The read-only PR lookup found both
 open drafts using the installed GitHub CLI. The two-commit continuity
 driver now restarts after finish, acceptance and application, checks the
 local bare origin, and repeats the push request. That signed run and the
