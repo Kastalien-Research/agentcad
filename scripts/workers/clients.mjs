@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { codexArgs, inspectCodex } from "./codex.mjs";
 import { workerTools } from "./protocol.mjs";
 
-const binaries = { claude: join(homedir(), ".local/bin/claude"), codex: "/opt/homebrew/bin/codex" };
+export const binaries = { claude: join(homedir(), ".local/bin/claude"), codex: "/opt/homebrew/bin/codex" };
 const callbacks = {
   SessionStart: "session-start", PreToolUse: "pre-tool-use", PostToolBatch: "post-tool-batch",
   PreModelRequest: "pre-model-request", PostCompact: "post-compact", Stop: "stop",
@@ -49,25 +49,39 @@ export async function clientCommand({ client, session, resume, cwd, script, sock
     const reviewed = await inspectCodex(bin, cwd, config);
     return { bin, args: codexArgs(config, reviewed), config };
   }
-  const tools = "Read,Glob,Grep,Edit,Write,Bash";
   const allowed = Object.keys(workerTools).map(name => "mcp__unicomplex_worker__" + name);
+  return claudeCommand(session, resume, config.hooks, { unicomplex_worker: config.mcp }, allowed);
+}
+
+export function claudeCommand(session, resume, hooks, mcpServers, allowed) {
+  const bin = binaries.claude;
+  const tools = "Read,Glob,Grep,Edit,Write,Bash";
   return { bin, args: ["-p", resume ? "--resume" : "--session-id", session,
     "--output-format", "stream-json", "--verbose", "--setting-sources", "",
-    "--settings", JSON.stringify({ hooks: config.hooks }), "--strict-mcp-config",
-    "--mcp-config", JSON.stringify({ mcpServers: { unicomplex_worker: config.mcp } }),
+    "--settings", JSON.stringify({ hooks }), "--strict-mcp-config",
+    "--mcp-config", JSON.stringify({ mcpServers }),
     "--permission-mode", "dontAsk", "--tools", tools, "--allowedTools", tools, ...allowed, "--disallowedTools", "Agent"] };
 }
 
 // Only forward lifecycle information, counts and the final answer. No
 // transcript, intermediate reasoning, raw tool results or token material.
 export function observeClaude(event, result) {
-  if (event.type === "system" && event.subtype === "init") result.session = event.session_id;
+  if (event.type === "system" && event.subtype === "init") {
+    result.session = event.session_id;
+    if (typeof event.model === "string") result.model = event.model;
+  }
   if (event.type === "assistant") {
     if (event.message.id !== result.message) result.modelTurns++;
     result.message = event.message.id;
     result.tools += event.message.content.filter(b => b.type === "tool_use").length;
   }
   if (event.type === "result") {
+    const { input_tokens: input, output_tokens: output, cache_read_input_tokens: cached = 0,
+      cache_creation_input_tokens: created = 0 } = event.usage ?? {};
+    if ([input, output, cached, created].every(n => Number.isSafeInteger(n) && n >= 0) &&
+        Number.isSafeInteger(input + created + cached)) {
+      result.usage = { input: input + created + cached, cached, output };
+    }
     result.complete = !event.is_error;
     result.answer = (event.result ?? "").slice(-12000);
   }

@@ -7,9 +7,11 @@ import { createInterface } from "node:readline";
 
 const sandboxPolicy = { type: "externalSandbox", networkAccess: "restricted" };
 
+export const clientSettings = ["agents.enabled=false", "features.multi_agent_v2=false",
+  "memories.use_memories=false", "memories.generate_memories=false", 'web_search="disabled"'];
+
 export function codexArgs({ hooks, mcp }, reviewed) {
-  const config = ["agents.enabled=false", "features.multi_agent_v2=false",
-    "memories.use_memories=false", "memories.generate_memories=false", 'web_search="disabled"',
+  const config = [...clientSettings,
     "mcp_servers.unicomplex_worker.command=" + JSON.stringify(mcp.command),
     "mcp_servers.unicomplex_worker.args=" + JSON.stringify(mcp.args),
     "mcp_servers.unicomplex_worker.required=true"];
@@ -56,6 +58,11 @@ export async function inspectCodex(bin, cwd, config) {
 // A preflight never starts a thread. The actual server must independently
 // confirm the same effective tool set and trusted hashes before seeing work.
 export async function codexSession(child, cwd, config, job) {
+  return appServerSession(child, cwd, job, effective => checkConfig(config, effective),
+    listed => checkHooks(config, listed, !!job));
+}
+
+export async function appServerSession(child, cwd, job, verifyConfig, verifyHooks) {
   const lines = createInterface({ input: child.stdout });
   const send = (id, method, params) => child.stdin.write(JSON.stringify({ id, method, params }) + "\n");
   const result = { complete: false, tools: 0, modelTurns: 0 };
@@ -70,10 +77,10 @@ export async function codexSession(child, cwd, config, job) {
         send(undefined, "initialized");
         send(2, "config/read", { cwd });
       } else if (id === 2) {
-        checkConfig(config, reply.config);
+        verifyConfig(reply.config);
         send(3, "hooks/list", { cwds: [cwd] });
       } else if (id === 3) {
-        hooks = checkHooks(config, reply.data[0], !!job);
+        hooks = verifyHooks(reply.data[0]);
         if (!job) {
           send(4, "command/exec", { command: ["/usr/bin/id", "-un"], cwd, sandboxPolicy, timeoutMs: 5000 });
           continue;
@@ -89,11 +96,18 @@ export async function codexSession(child, cwd, config, job) {
         return hooks;
       } else if (id === 5) {
         result.session = reply.thread.id;
+        if (typeof reply.model === "string") result.model = reply.model;
         if (reply.cwd !== cwd || (job.resume && result.session !== job.session)) throw new Error("Codex worker binding changed.");
         send(6, "turn/start", { threadId: result.session, sandboxPolicy, input: [{ type: "text", text: job.prompt }] });
       } else if (id === 6) {
         turnId = reply.turn.id;
       } else if (turnId && params?.threadId === result.session) {
+        if (method === "thread/tokenUsage/updated" && params.turnId === turnId && params.tokenUsage?.total) {
+          const { inputTokens, cachedInputTokens, outputTokens } = params.tokenUsage.total;
+          if ([inputTokens, cachedInputTokens, outputTokens].every(n => Number.isSafeInteger(n) && n >= 0)) {
+            result.usage = { input: inputTokens, cached: cachedInputTokens, output: outputTokens };
+          }
+        }
         if (method === "item/completed" && params.turnId === turnId) {
           const { item } = params;
           if (item.type === "agentMessage") result.answer = item.text.slice(-12000);

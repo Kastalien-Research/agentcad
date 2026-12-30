@@ -10,8 +10,7 @@ import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import { changePaths } from "../../packages/decision-wiki/src/core/targets.ts";
 import { inScope, path, serve, workerTools } from "./protocol.mjs";
-import { checkAuth, clientCommand, observeClaude } from "./clients.mjs";
-import { codexSession } from "./codex.mjs";
+import { checkAuth, observeClaude } from "./clients.mjs";
 
 const [mode, first, second, third, fourth, fifth] = process.argv.slice(2);
 const send = value => process.stdout.write(JSON.stringify(value) + "\n");
@@ -58,7 +57,7 @@ async function hook(root, event) {
   }
 }
 
-function identity(host) {
+export function identity(host) {
   const root = "/Users/Shared/sv-" + host;
   const user = userInfo().username;
   if (process.env.SV_NO_SANDBOX || process.env.UNICOMPLEX_HUB_TOKEN || process.env.UNICOMPLEX_HUB_TOKEN_FILE ||
@@ -76,7 +75,7 @@ function identity(host) {
   return { user, profile: "default", root, sandboxed: true };
 }
 
-function checkout({ root }, project, id, base, action) {
+export function checkout({ root }, project, id, base, action) {
   const dir = join(root, "unicomplex", project);
   const bare = join(dir, "repo.git");
   const tree = join(dir, "trees", id);
@@ -133,7 +132,7 @@ function snapshot(cwd) {
 
 // This socket exists inside the guest for one turn. Only the supervisor's
 // stdin/stdout pipe crosses accounts. EOF tears down the whole client group.
-async function run(cwd) {
+async function run(cwd, clientCommand, codexSession) {
   const lines = createInterface({ input: process.stdin });
   const dir = mkdtempSync("/tmp/uc-worker-");
   const socket = join(dir, "rpc");
@@ -197,7 +196,8 @@ async function run(cwd) {
     if (code !== 0 || !result.complete || ended) {
       throw new Error(ended ? "Worker stopped." : client + " did not finish. " + (result.failure || diagnostics || result.answer || code));
     }
-    send({ type: "result", session: result.session, answer: result.answer, tools: result.tools, modelTurns: result.modelTurns });
+    send({ type: "result", session: result.session, model: result.model, usage: result.usage, answer: result.answer,
+      tools: result.tools, modelTurns: result.modelTurns });
   } finally {
     cancel();
     for (const client of waiting.values()) client.destroy();
@@ -208,7 +208,7 @@ async function run(cwd) {
   }
 }
 
-async function main() {
+export async function guestMain(clientCommand, codexSession) {
   if (mode === "hook") return hook(second, third);
   if (mode === "mcp") return serve("unicomplex_worker", workerTools, request);
   const who = identity(first);
@@ -218,7 +218,7 @@ async function main() {
     snapshot(work.cwd);
     return send({ ...who, ...checkout(who, second, third, fourth, false) });
   }
-  if (mode === "run") return run(work.cwd);
+  if (mode === "run") return run(work.cwd, clientCommand, codexSession);
   if (mode === "export") {
     if (work.dirty || work.head === fourth || work.head !== fifth) throw new Error("Expected committed, unchanged worker HEAD.");
     execFileSync("/usr/bin/git", ["bundle", "create", "-", fourth + "..HEAD"], { cwd: work.cwd, stdio: ["ignore", 1, "pipe"] });
@@ -226,5 +226,3 @@ async function main() {
   }
   send({ ...who, ...work });
 }
-
-main().catch(error => { console.error(error.message); process.exitCode = 1; });

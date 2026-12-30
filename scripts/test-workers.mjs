@@ -15,6 +15,7 @@ import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 import { findHostCodex } from "./host-codex.mjs";
 import { activity, hostCommand, launchHost } from "./supervisor.mjs";
 import { bind, createBridge, notices, pending } from "./workers/bridge.mjs";
+import { observeClaude } from "./workers/clients.mjs";
 import { checkHooks, codexArgs, codexSession } from "./workers/codex.mjs";
 import { hostKey, protectedHub } from "./workers/host.mjs";
 import { manager, savedWorkers } from "./workers/manager.mjs";
@@ -213,6 +214,23 @@ test("Codex accepts only the exact verified hooks and launches a stdio server wi
   assert.ok(!cmd.some(arg => arg.includes("danger") || arg.includes("bypass")));
 });
 
+test("Claude reports model and full input usage without fabricating missing counters", () => {
+  const result = {};
+  observeClaude({ type: "system", subtype: "init", model: "example", session_id: "id" }, result);
+  assert.equal(result.model, "example");
+  observeClaude({ type: "result", is_error: false, result: "ok" }, result);
+  assert.equal(result.complete, true);
+  assert.equal(result.usage, undefined);
+  observeClaude({ type: "result", is_error: false, result: "ok", usage: {
+    input_tokens: 10, output_tokens: 4, cache_read_input_tokens: "20",
+  } }, result);
+  assert.equal(result.usage, undefined);
+  observeClaude({ type: "result", is_error: false, result: "ok", usage: {
+    input_tokens: 10, cache_creation_input_tokens: 5, cache_read_input_tokens: 20, output_tokens: 7,
+  } }, result);
+  assert.deepEqual(result.usage, { input: 35, cached: 20, output: 7 });
+});
+
 test("Codex verifies bindings on fresh turns and resumes, keeps the external sandbox and rejects extra requests", async () => {
   const session = randomUUID();
   const cwd = "/fixture";
@@ -224,7 +242,7 @@ test("Codex verifies bindings on fresh turns and resumes, keeps the external san
     const messages = [result(1, {}), result(2, { config: { agents: { enabled: false },
       mcp_servers: { unicomplex_worker: { enabled: true, ...config.mcp } } } }),
       result(3, { data: [{ hooks: [], errors: [], warnings: [] }] }),
-      result(5, { cwd, thread: { id: binding } }), result(6, { turn: { id: "turn" } }), ...extra,
+      result(5, { cwd, model: "example", thread: { id: binding } }), result(6, { turn: { id: "turn" } }), ...extra,
       { method: "item/completed", params: { threadId: session, turnId: "turn", item: { type: "commandExecution" } } },
       { method: "item/completed", params: { threadId: session, turnId: "turn", item: { type: "agentMessage", text: "done" } } },
       { method: "turn/completed", params: { threadId: session, turn: { id: "turn", status: "completed" } } }];
@@ -234,12 +252,22 @@ test("Codex verifies bindings on fresh turns and resumes, keeps the external san
     const result = await codexSession(application(), cwd, config, { ...job, resume });
     assert.equal(result.complete, true);
     assert.equal(result.answer, "done");
+    assert.equal(result.model, "example");
+    assert.equal(result.usage, undefined);
     assert.equal(result.tools, 1);
     assert.equal(inputs.at(-2).method, resume ? "thread/resume" : "thread/start");
     assert.equal(inputs.at(-2).params.threadId, resume ? session : undefined);
     assert.equal(inputs.at(-1).params.threadId, session);
     assert.equal(inputs.at(-1).params.sandboxPolicy.type, "externalSandbox");
   }
+  const usage = (threadId, turnId, inputTokens) => ({ method: "thread/tokenUsage/updated", params: {
+    threadId, turnId, tokenUsage: { total: { inputTokens, cachedInputTokens: 15, outputTokens: 3 } },
+  } });
+  const observed = await codexSession(application(session, [
+    usage(session, "turn", 20), usage(session, "turn", 25), usage(session, "previous", 50),
+    usage("different", "turn", 55), usage(session, "turn", -1),
+  ]), cwd, config, job);
+  assert.deepEqual(observed.usage, { input: 25, cached: 15, output: 3 });
   await assert.rejects(codexSession(application("another"), cwd, config, { ...job, resume: true }), /binding/);
   await assert.rejects(codexSession(application(session, [{ id: 15, method: "item/commandExecution/requestApproval" }]),
     cwd, config, job), /Unexpected/);

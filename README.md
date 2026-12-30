@@ -114,6 +114,7 @@ join using its ID. [Hub tools and workspace operations](docs/reference/hub.md)
 
 ## Reference
 
+- [Compare stock and managed agents with Harbor](docs/reference/harbor.md) on decision delivery and contract corrections.
 - Read, update and deliver the [project Decision Wiki](docs/reference/decision-wiki.md).
 - Look up MCP tools, operations by backend, agent identity, and the decision ledger. [Hub reference](docs/reference/hub.md)
 - Configure storage, observe the event stream, or use the optional Claude SSE channel. [Server reference](docs/reference/server.md)

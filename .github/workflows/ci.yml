@@ -28,6 +28,9 @@ jobs:
       - name: Test SandVault worker routing and handoff
         run: pnpm test:workers
 
+      - name: Test Harbor fixtures and scoring offline
+        run: pnpm test:harbor
+
       - name: Recover approved history in a new worktree and MCP process
         run: pnpm demo:memory
 
