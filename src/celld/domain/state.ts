@@ -54,6 +54,7 @@ export interface CellChannelMessage {
   recipientAgentId?: string;
   delivery?: NoticeDelivery;
   failureOf?: string;
+  finishedOverlapOf?: string;
   content: string;
   timestamp: string;
   ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string };
@@ -120,6 +121,13 @@ export interface WorkChangeV1 {
   assumptionIds: string[];
   severity: ImpactSeverity;
   recordedAt: string;
+  finishedOverlaps?: Array<{
+    problemId: string;
+    status: CellProblemStatus;
+    assignedTo: string | null;
+    supervisor?: string;
+    messageId?: string;
+  }>;
 }
 
 export interface CellWorkspaceState {

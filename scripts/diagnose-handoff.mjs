@@ -4,13 +4,14 @@
 // model, SandVault, macOS authentication or completion evidence is involved.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createBackendRegistry } from "../src/celld/backend-registry.ts";
 import { createCelldClient } from "../src/celld/client.ts";
-import { apply } from "../src/celld/domain/reducer.ts";
+import { query } from "../src/celld/domain/queries.ts";
+import { apply, reduce } from "../src/celld/domain/reducer.ts";
 import { createRoutedHubHandler } from "../src/celld/routed-handler.ts";
 import { WorkspaceCell } from "../src/celld/worker/workspace-cell.ts";
 import { bind, createBridge, mutate, outstanding, wakeKeys, workerInbox } from "./workers/bridge.mjs";
@@ -191,4 +192,61 @@ try {
 } finally {
   db?.close();
   rmSync(dir, { recursive: true, force: true });
+}
+
+// Optional archived journals come from earlier real runs. Never modify
+// them or present a replay as a new completed task. Add the new report
+// only to an in-memory copy and compare the saved results byte-for-byte.
+for (const file of process.argv.slice(2)) {
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+  const events = raw.events ?? raw;
+  const initial = events.reduce(apply, null);
+  const completed = Object.values(initial.intents).find(i =>
+    ["resolved", "closed"].includes(initial.problems[i.problemId]?.status) &&
+    (i.readScopes.length || i.writeScopes.length));
+  assert.ok(completed, "Supply a journal with a finished task and file scope.");
+  const actorId = randomUUID();
+  let state = initial;
+  function issue(operation, payload, agent = actorId) {
+    const outcome = reduce(state, { actorId: agent, operation, payload, commandId: randomUUID(),
+      workspaceId: state.workspace.id, issuedAt: new Date().toISOString(),
+      context: { teamRunId: completed.teamRunId } }, events.length);
+    assert.ok(outcome.ok);
+    state = outcome.events.reduce(apply, state);
+    assert.deepEqual(state, outcome.state);
+    return outcome.result;
+  }
+  issue("join_workspace", {});
+  const scopes = [completed.writeScopes[0] ?? completed.readScopes[0]];
+  const report = severity => issue("record_work_change", {
+    scopes, severity, summary: "Late report for review before publication.", kind: "review",
+  });
+  const overlaps = result => result.finishedOverlaps.filter(item => item.problemId === completed.problemId);
+  const [advisory] = overlaps(report("advisory"));
+  assert.equal(advisory.messageId, undefined);
+  const result = report("blocking");
+  assert.match(result.notice, /No one was held for the finished tasks/);
+  const rows = overlaps(result);
+  assert.equal(rows.length, 1);
+  const [{ supervisor, messageId, problemId, assignedTo, status }] = rows;
+  assert.equal(assignedTo, initial.problems[problemId].assignedTo ?? null);
+  assert.equal(status, initial.problems[problemId].status);
+  assert.ok(!result.impactIds.some(id => state.impacts[id].targetProblemId === problemId));
+  const saved = state.channels[problemId].find(m => m.id === messageId);
+  assert.equal(saved.finishedOverlapOf, result.change.changeId);
+  assert.equal(saved.recipientAgentId, supervisor);
+  assert.equal(state.channels[problemId].length, initial.channels[problemId].length + 1);
+  for (const channelNotices of ["hook", "queue"]) {
+    let found = false;
+    for (let page = 0; page < state.channels[problemId].length; page += 8) {
+      const notices = query(state, "list_impacts", supervisor, { channelNotices, problemId }).result.channelNotices;
+      if (notices.some(n => n.messageId === messageId)) { found = true; break; }
+      assert.equal(notices.length, 8, "The supervisor notice is missing.");
+      issue("record_delivery", { stage: channelNotices === "queue" ? "queuedAt" : "hookOfferedAt",
+        notices: notices.map(n => ({ problemId, noticeId: n.messageId })) }, supervisor);
+    }
+    assert.ok(found, "The notice never reached the front of the backlog.");
+  }
+  assert.deepEqual(state.problems, initial.problems);
+  console.log("Archived result stayed immutable. One notice recorded for the matching finished task.");
 }

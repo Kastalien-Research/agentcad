@@ -317,7 +317,14 @@ in one transaction. It preserves the original report and records who
 withdrew it, when, and why. No answer, clearance or approval is inferred.
 The first recorded response rules out withdrawal. A withdrawal rules
 out later responses. Expiry of a lease cannot lift an existing hold.
-Resolved and closed tasks receive no new impacts from old leases.
+Resolved and closed tasks receive no new holds. A later change overlapping
+their recorded scopes, contracts or assumptions returns `finishedOverlaps`
+even after lease expiry. Each entry identifies the task, status and
+assignee. A blocking report also records an addressed channel notice
+for each affected task. Its recipient is the supervisor in the signed
+completion, or the original workspace coordinator for older and ordinary
+results. This flags the issue for review before publication. It cannot
+reopen the task, revoke an approval or block a remote merge.
 
 If a sender is unavailable, the project owner can inspect the response by
 entering `clear IMPACT_ID` on the running verifier’s terminal. The recovery path requires an explanation,
@@ -333,6 +340,10 @@ diagnostic. It connects the production router, cell, worker bridge and
 finish check in process using Node SQLite. It checks the saved journal,
 restarts, stale responses and both withdrawal orderings. It exercises
 zero native clients and supplies no direct-use acceptance evidence.
+Optional file arguments are archived cell event journals with a completed
+task and a file scope. The diagnostic adds a late report in memory and
+checks the supervisor notice in both notification paths. It leaves the
+archived results untouched.
 
 ## Trust boundary and verification
 

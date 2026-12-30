@@ -217,7 +217,17 @@ export function createBridge(hub, w, save) {
         const check = await hub("listImpacts", { ...scope(w), targetAgentId: w.agentId, blockingReports: true });
         if (!Array.isArray(check.blockingReports)) throw new Error("This Hub cannot return responses to a managed sender.");
       }
-      return mutate(hub, w, "recordWorkChange", { ...args, contractRefs: w.contractRefs, kind: "implementation" });
+      const result = await mutate(hub, w, "recordWorkChange", { ...args, contractRefs: w.contractRefs, kind: "implementation" });
+      if (args.severity === "blocking") {
+        for (const { problemId, messageId, supervisor } of result.finishedOverlaps ?? []) {
+          if (!messageId || !supervisor || !(await channel({ problemId, messageId })).some(m =>
+            m.id === messageId && m.agentId === w.agentId && m.recipientAgentId === supervisor &&
+            m.finishedOverlapOf === result.change.changeId && m.delivery?.recordedAt)) {
+            throw new Error("Finished task notification could not be verified for " + problemId);
+          }
+        }
+      }
+      return result;
     }
     const { impacts: inbox, reports } = await workerInbox(hub, w);
     if (name === "inbox") return inbox;
