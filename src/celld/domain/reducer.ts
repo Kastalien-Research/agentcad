@@ -554,6 +554,9 @@ function declareWorkIntent(state: CellWorkspaceState, command: ReducerCommand): 
   if (state.problems[problemId] === undefined) {
     return { ok: false, rejection: rejection('NOT_FOUND', `Problem not found: ${problemId}`, { problemId }) };
   }
+  if (TERMINAL_STATUSES.includes(state.problems[problemId]!.status)) {
+    return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Completed scopes are immutable. Create a follow-up.') };
+  }
   const leaseUntil = str(command.payload, 'leaseUntil');
   if (isRejection(leaseUntil)) return { ok: false, rejection: leaseUntil };
   // An unparseable lease makes `Date.parse(leaseUntil) <= now` permanently
@@ -619,6 +622,21 @@ function declareWorkIntent(state: CellWorkspaceState, command: ReducerCommand): 
   };
 }
 
+// Only a verified terminal command can have stored a completion. The
+// original coordinator remains the contact for ordinary and legacy work.
+function completionSupervisor(state: CellWorkspaceState, problem: CellProblem): string {
+  const saved = problem.completion;
+  if (saved && typeof saved === 'object' && !Array.isArray(saved) && typeof saved.signed === 'string') {
+    try {
+      const claim = JSON.parse(saved.signed);
+      if (claim.version === 'uc.review/2' && claim.workspaceId === state.workspace.id &&
+          claim.update?.problemId === problem.id && typeof claim.supervisor === 'string' &&
+          Object.hasOwn(state.members, claim.supervisor)) return claim.supervisor;
+    } catch { /* No usable supervisor on an older result. */ }
+  }
+  return state.workspace.createdBy;
+}
+
 function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): ReducerOutcome {
   const kind = str(command.payload, 'kind');
   if (isRejection(kind)) return { ok: false, rejection: kind };
@@ -663,14 +681,14 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
   // gate (which filters by targetProblemId) sees every impacted problem.
   const issuedAtMs = Date.parse(command.issuedAt);
   const impacts: ImpactV1[] = [];
+  const finished = new Map<string, CellProblem>();
   const intentIds = Object.keys(state.intents).sort();
   for (const id of intentIds) {
     const intent = state.intents[id] as WorkIntentV1;
     if (intent.agentId === command.actorId) continue;
-    // A terminal problem is immutable. A remaining lease cannot deliver
-    // another assignment to a worker that has already been archived.
-    if (TERMINAL_STATUSES.includes(state.problems[intent.problemId]!.status)) continue;
-    if (Date.parse(intent.leaseUntil) <= issuedAtMs) continue;
+    const problem = state.problems[intent.problemId]!;
+    const terminal = TERMINAL_STATUSES.includes(problem.status);
+    if (!terminal && Date.parse(intent.leaseUntil) <= issuedAtMs) continue;
 
     const reasons: ImpactMatchingReason[] = [];
     for (const ref of contractRefs) {
@@ -690,6 +708,12 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
       }
     }
     if (reasons.length === 0) continue;
+    if (terminal) {
+      // A completed result can still be awaiting publication. Keep the
+      // overlap visible even after its lease expires, once per problem.
+      finished.set(problem.id, problem);
+      continue;
+    }
 
     const impact: ImpactV1 = {
       impactId: impactIdFor(changeId, intent.agentId, intent.problemId, intent.generation),
@@ -707,7 +731,25 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
     impacts.push(impact);
   }
 
+  const notices: CellEventDraft[] = [];
   const next = structuredClone(state);
+  if (finished.size) {
+    change.finishedOverlaps = [...finished.values()].map((problem, index) => {
+      const info = { problemId: problem.id, status: problem.status, assignedTo: problem.assignedTo ?? null };
+      if (severity !== 'blocking') return info;
+      const supervisor = completionSupervisor(state, problem);
+      const message: CellChannelMessage = {
+        id: `msg:finished:${index}:${command.commandId}`, agentId: command.actorId,
+        recipientAgentId: supervisor, finishedOverlapOf: changeId,
+        timestamp: command.issuedAt, delivery: { recordedAt: command.issuedAt },
+        content: 'Blocking report ' + changeId + ' overlaps ' + problem.status + ' task ' + problem.id +
+          '. No hold was placed on this finished task. Review before publication. The reporter wrote ' + JSON.stringify(summary),
+      };
+      (next.channels[problem.id] ??= []).push(message);
+      notices.push({ type: 'message_posted', data: { problemId: problem.id, message: message as unknown as JsonValue } });
+      return { ...info, supervisor, messageId: message.id };
+    });
+  }
   next.changes[changeId] = change;
   const sortedImpacts = [...impacts].sort((a, b) => a.impactId.localeCompare(b.impactId));
   for (const impact of sortedImpacts) next.impacts[impact.impactId] = impact;
@@ -718,6 +760,7 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
       type: 'impact_detected',
       data: { impact: impact as unknown as JsonValue } as Record<string, JsonValue>,
     })),
+    ...notices,
   ];
   return {
     ok: true,
@@ -727,6 +770,11 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
       change: change as unknown as JsonValue,
       impactIds: sortedImpacts.map(impact => impact.impactId),
       impactCount: sortedImpacts.length,
+      ...(change.finishedOverlaps && {
+        finishedOverlaps: change.finishedOverlaps as unknown as JsonValue,
+        notice: 'No one was held for the finished tasks.' + (notices.length
+          ? ' Supervisor notices were recorded in the affected channels. Delivery is unconfirmed.' : ''),
+      }),
     },
   };
 }
