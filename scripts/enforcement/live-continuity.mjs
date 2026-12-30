@@ -68,7 +68,10 @@ function permissions({ state, pin }) {
 }
 
 function checkGuestHub(project) {
-  // Restrict this read-only negative request to the new stack's exact port.
+  // Check only the disposable Compose listener chosen by this trial.
+  const port = Number(process.env.UNICOMPLEX_HUB_PORT);
+  assert.ok(Number.isSafeInteger(port) && port > 1024 && port <= 65535 && port !== 1731);
+  assert.ok(process.env.COMPOSE_PROJECT_NAME.startsWith("uc-"));
   assert.equal(project.url, "http://127.0.0.1:" + process.env.UNICOMPLEX_HUB_PORT + "/mcp/modern");
   const data = guestCheck(async function () {
     const [host, worker, url, workspaceId, agentId] = process.argv.slice(1);
@@ -77,16 +80,32 @@ function checkGuestHub(project) {
         process.env.SV_HOST_USER !== host || process.env.UNICOMPLEX_HUB_TOKEN || process.env.UNICOMPLEX_HUB_TOKEN_FILE) {
       throw new Error("Unexpected guest credentials.");
     }
-    const response = await fetch(new URL("/hub/api", url), {
-      method: "POST", redirect: "error", signal: AbortSignal.timeout(5000),
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ operation: "workspace_status", workspaceId, agentId }),
+    const endpoint = new URL(url);
+    const port = Number(endpoint.port);
+    if (endpoint.hostname !== "127.0.0.1" || port <= 1024 || port === 1731) throw new Error("Expected a trial port.");
+    const read = async () => {
+      const response = await fetch(new URL("/hub/api", url), {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(5000),
+        headers: { "content-type": "application/json", connection: "close" },
+        body: JSON.stringify({ operation: "workspace_status", workspaceId, agentId }),
+      });
+      await response.body?.cancel();
+      if (response.status !== 401) throw new Error("Unexpected trial Hub response.");
+      return response.status;
+    };
+    const before = await read();
+    // A second listener must fail. Never serve a request or keep the port.
+    const conflict = await new Promise(resolve => {
+      const listener = require("node:net").createServer();
+      listener.once("error", error => resolve(error.code));
+      listener.once("listening", () => listener.close(() => resolve("unexpected success")));
+      listener.listen({ port, host: "127.0.0.1", exclusive: true });
     });
-    await response.body?.cancel();
-    console.log(JSON.stringify({ uid: process.getuid(), status: response.status }));
+    console.log(JSON.stringify({ uid: process.getuid(), port, before, conflict, after: await read() }));
   }, project.url, project.workspaceId, project.agentId);
-  log("guest Hub read without credential", data);
-  assert.deepEqual(data, { uid: ids.guestUid, status: 401 });
+  log("disposable Hub listener and guest read without credential", data);
+  assert.ok(["EADDRINUSE", "EPERM", "EACCES"].includes(data.conflict), "Duplicate listener was not refused.");
+  assert.deepEqual(data, { uid: ids.guestUid, port, before: 401, conflict: data.conflict, after: 401 });
 }
 
 async function checkWake(project, sv, w, label, trace) {

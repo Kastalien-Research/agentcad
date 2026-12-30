@@ -79,15 +79,17 @@ function verify({ root, gid, packages }) {
   } catch { refused(); }
 }
 
-function cache(policy, id) {
+function cache(policy, id, expected) {
   const gid = workerGroup(policy);
   const key = digest([process.platform, process.arch, gid, id]);
   const file = join(policy.state, "packages-" + key + ".json");
   const prior = lstatSync(file, { throwIfNoEntry: false });
   let saved;
+  if (expected && !prior) refused();
   if (prior) {
     if (!prior.isFile() || prior.nlink !== 1 || prior.mode & 0o077 || prior.uid !== process.getuid()) refused();
     saved = JSON.parse(readFileSync(file, "utf8"));
+    if (expected && saved.packages !== expected) refused();
     if (saved.id !== id || saved.gid !== gid || !/^\/private\/tmp\/uc-packages-[A-Za-z0-9]{6}$/.test(saved.root) ||
         !/^[a-f0-9]{64}$/.test(saved.packages)) refused();
     if (lstatSync(saved.root, { throwIfNoEntry: false })) {
@@ -128,8 +130,16 @@ function cache(policy, id) {
 
 function setup(policy) {
   const known = prepared.get(policy);
-  if (known) return known;
   try {
+    if (known) {
+      // A running supervisor or verifier can outlive temporary files.
+      // Only absence permits recovery. A changed tree must still fail,
+      // including disappearance between the two checks of an invocation.
+      if (known.tree && !lstatSync(known.tree.root, { throwIfNoEntry: false })) {
+        known.tree = cache(policy, known.id, known.tree.packages);
+      }
+      return known;
+    }
     const { id, install } = approvedInputs(policy);
     const tree = install ? cache(policy, id) : undefined;
     const environment = id || policy.build ? { inputs: id, packages: tree?.packages ?? null,

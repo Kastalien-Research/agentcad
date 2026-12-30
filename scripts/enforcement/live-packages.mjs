@@ -56,13 +56,18 @@ try {
   }
   writeFileSync(join(cwd, "index.ts"), program("near miss"));
   git("add", "index.ts");
-  const negative = run({ ...policy });
+  // Simulate OS cleanup in this one disposable deployment. Reuse the
+  // same policy in this process, then compare with a new policy instance.
+  retained.remove();
+  const negative = run();
   assert.equal(negative.stdout, "near miss\n");
   assert.equal(negative.uid, ids.guestUid);
   assert.deepEqual(negative.environment, retained.environment);
   assert.notEqual(positive.source, negative.source);
   for (const name of ["dist", "node_modules", "lifecycle-ran"]) assert.ok(!existsSync(join(cwd, name)));
-  retained.verify();
+  const restarted = run({ ...policy });
+  assert.deepEqual(restarted, negative);
+  trialPackages(ids, trial).verify();
   console.log(JSON.stringify({ access, environment: retained.environment, outputs: [positive.stdout, negative.stdout] }));
 } finally {
   try { if (trial) trialPackages(ids, trial)?.remove(); }

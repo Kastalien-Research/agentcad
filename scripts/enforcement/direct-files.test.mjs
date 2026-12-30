@@ -7,6 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { bindRequest } from "../supervisor.mjs";
 import { applicationPolicy } from "./authority.mjs";
+import { applicationEnvironment } from "./dependencies.mjs";
 import { directFiles } from "./direct-files.mjs";
 
 test("ordinary requests name missing setup without disabling investigation or exact files", t => {
@@ -37,6 +38,10 @@ test("ordinary requests name missing setup without disabling investigation or ex
     credential: "unused", pauseFile: join(state, "pause"), hub: project.url });
   const policy = { clientUid: process.getuid(), guestUid: process.getuid() + 1, repository: join(cwd, ".git"),
     base, managedRequest: request };
+  // An empty approved commit needs no packages. A missing object must
+  // still prevent the application from being prepared.
+  assert.equal(applicationEnvironment(policy), undefined);
+  assert.throws(() => applicationEnvironment({ ...policy, base: "f".repeat(40) }));
   save("policy.json", policy);
   assert.throws(() => applicationPolicy(state, project, source), /no approved application for this project/i);
   const applications = [["node", "report.mjs"]];

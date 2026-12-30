@@ -77,6 +77,7 @@ function runGuest(link, options, diagnose) {
       const stat = fs.lstatSync(program);
       if (!program.startsWith(cwd + "/") || fs.realpathSync(program) !== program ||
           !stat.isFile() || stat.nlink !== 1 || !stat.size || stat.size > 262144) throw new Error();
+      if (args[0].startsWith("./") && !(stat.mode & 0o100)) return reject("ENTRY_MODE");
       if (build) source = fs.readFileSync(program).toString("base64");
     } catch { return reject(build ? "BUILD_OUTPUT" : "BUILD_MISSING"); }
     const result = spawnSync(args[0], args.slice(1), { cwd, killSignal: "SIGKILL", timeout: 30000,
