@@ -104,6 +104,7 @@ function trial(collect, evaluate, check, context, seq, role) {
     supported = Array.isArray(actual) && (!role || (equal(actual, stimulus) && weak(check, actual, wire)));
     if (supported) result = evaluate(structuredClone({ expected, actual }));
   } catch (error) {
+    if (check.method === "program" && error.code === "UNEXPECTED_EXIT") wire = error.wire;
     result = { value: error.code === "ETIMEDOUT" ? "TIMEOUT" : "ERROR", reason: null };
     supported = false;
   }
@@ -327,7 +328,8 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
         const error = pair.find(row => ["ERROR", "TIMEOUT"].includes(row.observation.value));
         if (setup.reason) reason = setup.reason;
         else if (error) reason = error.role + " example " +
-          (error.observation.value === "TIMEOUT" ? "timed out." : "did not complete successfully.");
+          (error.observation.value === "TIMEOUT" ? "timed out." : Number.isInteger(error.wire?.exit) ?
+            "exited " + error.wire.exit + " instead of " + (c.expectedExit ?? 0) + "." : "did not complete successfully.");
         else if (pair.length !== 2) reason = "Both example executions are required.";
         else if (pair.some(row => !row.weakPassed)) reason = "Both examples must satisfy the weaker observation.";
         else if (!calibratedControls([c], pair)) reason = "Examples did not produce the distinct, declared clean outputs.";
@@ -381,6 +383,8 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
       const { actual, observation, wire } = packet.records.find(r => r.check === c.id);
       return { pin, attempt: w.attempt, revision: w.reviewed, check: c.id, source, span: c.span,
         destination: c.destination, window: c.window, population: c.population, weak: c.weak,
+        ...(c.method === "program" && { conditions: { argv: c.argv, absent: c.absent, inputs: c.inputs ?? [],
+          exit: c.expectedExit ?? 0, streams: c.expected.length === 3 ? ["stdout", "stderr"] : ["stdout"] } }),
         expected: c.expected, actual, ...(wire && { wire }), observation,
         controls: packet.controls.filter(row => row.check === c.id).map(({ role, actual, wire, weakPassed, observation }) =>
           ({ role, actual, ...(wire && { wire }), weakPassed, observation })) };

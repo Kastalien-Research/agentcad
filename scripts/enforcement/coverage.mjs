@@ -9,6 +9,7 @@ import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { digest, readTree } from "../acceptance/files.mjs";
 import { proposal, requestAt, resolveProposal } from "../acceptance/proposals.mjs";
 import { livePolicy, settingsId } from "./settings.mjs";
+import { approvedInvocation } from "./application.mjs";
 
 const mismatch = () => { throw new Error("Plan, authorization or evidence changed before review."); };
 const subjectFor = policy => ({ workspaceId: policy.workspaceId, teamRunId: policy.teamRunId,
@@ -18,7 +19,8 @@ const subjectFor = policy => ({ workspaceId: policy.workspaceId, teamRunId: poli
 function authorized(policy, manifest) {
   if (policy.managedSource !== manifest.source || !policy.applications.length) return false;
   if (policy.managedChecks && !equal(policy.managedChecks, manifest.proposal)) return false;
-  return manifest.checks.every(c => c.method !== "program" || policy.applications.some(args => equal(args, c.argv)));
+  return manifest.checks.every(c => c.method !== "program" ||
+    policy.applications.some(args => approvedInvocation(args, c.argv)));
 }
 
 export function observationSetup(project, manifest, replay) {
@@ -29,7 +31,7 @@ export function observationSetup(project, manifest, replay) {
   const applications = policy.applications;
   if (!applications.length) return { reason: "No approved application for this project. Configure applications in the private verifier policy." };
   if (manifest.proposal && !authorized(policy, manifest)) {
-    return { applications, reason: "Use only the exact approved application and any operator-pinned observations for this request." };
+    return { applications, reason: "Use an approved entry point followed by bounded arguments. Preserve operator-pinned commands and checks." };
   }
   return { policy, pub, applications, settings: settingsId(policy) };
 }

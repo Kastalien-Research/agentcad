@@ -112,7 +112,7 @@ export function calibratedControls(checks, controls) {
       if (!test?.weakPassed || !equal(test.expected, c.expected)) return false;
       const o = test.observation;
       if (o.by !== "runner" || o.basis !== "external") return false;
-      if (c.method === "program" && (test.wire?.exit !== 0 || !test.wire.inputId ||
+      if (c.method === "program" && (test.wire?.exit !== (c.expectedExit ?? 0) || !test.wire.inputId ||
           test.wire.entry !== c.path || !equal(test.wire.argv, c.argv))) return false;
       if (role === "good") return o.value === "PASS" && o.reason === null && equal(test.actual, c.expected);
       if (o.value !== "FAIL") return false;

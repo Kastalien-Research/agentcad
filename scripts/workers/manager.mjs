@@ -112,6 +112,10 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   async function turn(w, message, signal) {
     const store = () => save(w);
     await project.verify();
+    signal.throwIfAborted();
+    // Report a broken guest before asking for review or recording a
+    // preflight hold. No checkout or actor exists at this point.
+    const who = sv.probe(w.client);
     if (w.writeScopes.length) {
       await ensurePlanReview();
       signal.throwIfAborted();
@@ -120,7 +124,6 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     await release.prepareDestination(w);
     signal.throwIfAborted();
     if (held(w)) return;
-    const who = sv.probe(w.client);
     w.guest = { user: who.user, profile: who.profile, sandboxed: who.sandboxed, version: who.version };
     wikiFor(w);
     signal.throwIfAborted();

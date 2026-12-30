@@ -166,11 +166,12 @@ export function releaseHook(project, gate, journal) {
     const proof = reviewedResult(project, problem);
     const { policy, inspection: r, observations, review, renewal } = proof;
     const record = validateOriginal(w, original, problem, proof);
-    if (r.manifestId !== gate.measurementPlan().manifestId) throw new Error("Different checks or base.");
+    const plan = gate.measurementPlan();
+    if (r.manifestId !== plan.manifestId) throw new Error("Different checks or base.");
     // A prior application run is evidence of the review only. Execute the
     // operator's current program on the immutable retained tree as well.
     await prepareDestination(w);
-    const runs = policy.applications.length ? exercise(policy, { dir: policy.repository, tree: r.tree }) : [];
+    const runs = exercise(policy, { dir: policy.repository, tree: r.tree }, plan);
     const readback = compareApplications(observations.filter(o => o.entry), runs);
     if (!gate.ready(w)) throw new Error("Current preflight refused this assignment.");
     gate.measure(w, { head: w.reviewed, repository: policy.repository });

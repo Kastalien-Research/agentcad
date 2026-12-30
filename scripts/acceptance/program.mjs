@@ -15,39 +15,67 @@ export const program = z.object({
   id: z.string().regex(/^line-[1-9][0-9]*$/),
   method: z.literal("program"),
   argv: z.array(z.string().min(1).max(1024).regex(/^[a-zA-Z0-9_./:=+-]+$/)).min(1).max(12)
-    .describe("Copy one exact approved argv array from managed_outcome."),
+    .describe("Use an approved invocation. Only a bare entry point permits extra arguments after the script."),
   scope: z.array(path).min(1).max(32).describe("The necessary implementation paths for this requirement."),
   absent: z.array(path).max(16).optional().describe("Remove these input files before every run, including candidates."),
-  weak: z.enum(["exit-zero", "nonempty-stdout"]),
-  expected: text.describe("Exact required stdout, including any final newline, after exit zero."),
-  nearMissOutput: text.describe("Exact incorrect stdout after exit zero. A crash cannot qualify the check."),
+  inputs: z.array(z.object({ path, text }).strict()).max(16).optional()
+    .describe("Fixed input files for all runs. Separate them from candidate code and edited paths."),
+  weak: z.enum(["exit-zero", "exit-code", "nonempty-stdout", "nonempty-stderr"]),
+  expectedExit: z.number().int().min(0).max(255).optional().describe("Both examples and every candidate must exit with this status. Default 0."),
+  expected: text.describe("Exact required stdout, including any final newline. May be empty when checking stderr."),
+  nearMissOutput: text.describe("Exact near-miss stdout at the same exit status."),
+  expectedStderr: text.optional().describe("Optional exact stderr. Include nearMissStderr too."),
+  nearMissStderr: text.optional(),
   positive: edits,
   nearMiss: edits,
 }).strict();
 
 const distinct = values => new Set(values).size === values.length;
+const fold = name => name.normalize("NFD").toLowerCase();
+const conflict = (left, right) => inScope(fold(left), [fold(right)]) || inScope(fold(right), [fold(left)]);
+export function requireIndependentInputs(checks, scope) {
+  const protectedPaths = [...scope, ...checks.filter(c => c.method === "program").map(c => c.path)];
+  for (const c of checks) if (c.inputs?.some(file => protectedPaths.some(p => conflict(file.path, p)))) {
+    throw new Error(c.id + " fixed input conflicts with a mandatory application or implementation path.");
+  }
+}
+
 export function resolveProgram(original, item, id) {
   const { argv, scope, absent = [], weak, positive, nearMiss, expected, nearMissOutput } = item;
+  const { inputs = [], expectedExit = 0, expectedStderr, nearMissStderr } = item;
   const entry = entryPoint(argv);
   const refuse = message => { throw new Error(original.id + " " + message); };
-  if (!path.safeParse(entry).success || entry.startsWith("-") || absent.includes(entry)) {
+  if (!path.safeParse(entry).success || entry.startsWith("-") || absent.some(name => conflict(entry, name))) {
     refuse("Use an approved application with a repository-relative entry point.");
   }
-  if (!expected.trim() || expected === nearMissOutput || weak === "nonempty-stdout" && !nearMissOutput.trim()) {
-    refuse("Both examples must satisfy the weaker observation with different exact outputs.");
+  const inputPaths = inputs.map(file => file.path);
+  if (inputPaths.some((name, i) => [entry, ...scope, ...absent, ...inputPaths.slice(0, i)].some(p => conflict(name, p)))) {
+    refuse("Keep fixed inputs separate from executable, implementation, missing and other input paths.");
   }
-  if (!distinct(scope) || !distinct(absent) || equal(positive, nearMiss)) {
+  if ((expectedStderr === undefined) !== (nearMissStderr === undefined) ||
+      !(expected.trim() || expectedStderr?.trim()) || expected === nearMissOutput && expectedStderr === nearMissStderr ||
+      weak === "exit-zero" && expectedExit !== 0 ||
+      weak === "nonempty-stdout" && !(expected.trim() && nearMissOutput.trim()) ||
+      weak === "nonempty-stderr" && !(expectedStderr?.trim() && nearMissStderr?.trim())) {
+    refuse("Both examples must exit with the declared status and satisfy the weaker observation with different exact outputs.");
+  }
+  if (!distinct(scope.map(fold)) || !distinct(absent.map(fold)) || equal(positive, nearMiss)) {
     refuse("Supply distinct paths and contrasting examples.");
   }
   for (const edits of [positive, nearMiss]) {
-    if (!distinct(edits.map(e => e.path)) || edits.some(e => !inScope(e.path, scope) || absent.includes(e.path))) {
+    if (!distinct(edits.map(e => fold(e.path))) ||
+        edits.some(e => !inScope(e.path, scope) || absent.some(name => conflict(e.path, name)))) {
       refuse("Example edits must be unique, in scope and separate from the absent inputs.");
     }
   }
-  const destination = "stdout " + JSON.stringify({ argv, absent });
+  const destination = (expectedStderr === undefined ? "stdout " : "stdout and stderr ") +
+    JSON.stringify({ argv, absent, ...(inputs.length && { inputs: digest(inputs) }) });
+  const output = (stdout, stderr) => [destination, stdout, ...(stderr === undefined ? [] : [stderr])];
   return { id, span: original.span, method: "program", argv, scope, absent, weak, path: entry, destination,
-    population: "complete UTF-8 stdout for one approved invocation", window: "launch through clean process exit",
-    expected: [destination, expected], omit: 1, negativeCode: "mismatch", negative: [destination, nearMissOutput],
+    ...(inputs.length && { inputs }), ...(expectedExit && { expectedExit }),
+    population: expectedStderr === undefined ? "complete UTF-8 stdout for one approved invocation" :
+      "complete UTF-8 stdout and stderr for one approved invocation", window: "launch through clean process exit",
+    expected: output(expected, expectedStderr), omit: 1, negativeCode: "mismatch", negative: output(nearMissOutput, nearMissStderr),
     examples: { good: positive, bad: nearMiss } };
 }
 
@@ -60,10 +88,14 @@ export function programInput(dir, tree, check, role) {
     else files.set(name, { name, mode: files.get(name)?.mode ?? 0o600, data: Buffer.from(text).toString("base64") });
   }
   for (const name of check.absent) files.delete(name);
+  for (const { path: name, text } of check.inputs ?? []) {
+    files.set(name, { name, mode: 0o400, data: Buffer.from(text).toString("base64") });
+  }
   const names = [...files.keys()].sort();
-  const folded = new Set(names.map(name => name.normalize("NFD").toLowerCase()));
-  if (names.length > 1024 || folded.size !== names.length || names.some(name => name.split("/").slice(0, -1)
-    .some((_, index, parts) => folded.has(parts.slice(0, index + 1).join("/").normalize("NFD").toLowerCase())))) {
+  const folded = new Set(names.map(fold));
+  if (names.length > 1024 || folded.size !== names.length || names.some(name =>
+    check.absent.some(missing => conflict(name, missing)) || name.split("/").slice(0, -1)
+      .some((_, index, parts) => folded.has(fold(parts.slice(0, index + 1).join("/")))))) {
     throw new Error("Conflicting or unsupported application paths.");
   }
   const bytes = names.reduce((n, name) => n + Buffer.byteLength(files.get(name).data, "base64"), 0);
@@ -71,16 +103,30 @@ export function programInput(dir, tree, check, role) {
   return { files: names.map(name => files.get(name)), args: check.argv };
 }
 
+// Observe only an ordinary process exit. A signal, spawn failure or
+// unexpected status is never a clean negative control.
+export function programOutput(check, { error, status, signal, stdout, stderr }) {
+  if (error) throw error;
+  if (signal) throw new Error("Application terminated by signal.");
+  if (status !== (check.expectedExit ?? 0)) {
+    throw Object.assign(new Error("Unexpected application exit code."), { code: "UNEXPECTED_EXIT", wire: { exit: status } });
+  }
+  const decode = data => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
+  return [check.destination, decode(stdout), ...(check.expected.length === 3 ? [decode(stderr)] : [])];
+}
+
 export function collectProgram(check, { policy, dir, revision, role }) {
   const input = programInput(dir, revision, check, role);
-  const { entry, stdout, uid } = runApplication(policy, input.files, input.args);
-  return { actual: [check.destination, stdout], wire: {
-    entry, argv: input.args, uid, revision, inputId: digest(input), exit: 0,
+  const result = runApplication(policy, input.files, input.args);
+  return { actual: programOutput(check, result), wire: {
+    entry: result.entry, argv: input.args, uid: result.uid, revision, inputId: digest(input), exit: result.status,
   } };
 }
 
 export function programWeak(check, actual, wire) {
-  return wire?.exit === 0 && wire.entry === check.path && equal(wire.argv, check.argv) &&
+  return wire?.exit === (check.expectedExit ?? 0) && wire.entry === check.path && equal(wire.argv, check.argv) &&
     actual?.[0] === check.destination && typeof actual[1] === "string" &&
-    (check.weak === "exit-zero" || check.weak === "nonempty-stdout" && !!actual[1].trim());
+    (check.weak === "exit-code" || check.weak === "exit-zero" && wire.exit === 0 ||
+      check.weak === "nonempty-stdout" && !!actual[1].trim() ||
+      check.weak === "nonempty-stderr" && !!actual[2]?.trim());
 }

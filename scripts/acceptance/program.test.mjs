@@ -1,13 +1,15 @@
 // Code diagnostics. This never starts a vault, signs a review or admits
 // an application in place of the managed supervisor.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { bindRequest } from "../supervisor.mjs";
+import * as application from "../enforcement/application.mjs";
+import * as observation from "./program.mjs";
 import { measurementPlan } from "../enforcement/decide.mjs";
 import { snapshot } from "../enforcement/snapshot.mjs";
 import { digest } from "./files.mjs";
@@ -159,4 +161,79 @@ test("an ordinary observation cannot erase or replace another mandatory check", 
   for (let i = 0; i < items.length; ++i) assert.throws(() => compile(items.filter((_, index) => index !== i)));
   assert.throws(() => compile([check, ...items.slice(1)]));
   assert.throws(() => compile([...items.slice(0, 2), { ...check, id: "line-3" }]));
+});
+
+const invalidRequest = "When the config is not JSON, exit 2 and name the file on stderr.";
+const invalidCode = read + 'if (process.argv[2] !== "--json") process.exit(1);\n' +
+  'try { JSON.parse(readFileSync("config.json", "utf8")); } catch { ' +
+  'console.error("Invalid config.json"); process.exitCode = 2; }';
+const incompleteCode = invalidCode.replace("Invalid config.json", "Invalid input");
+const malformed = {
+  ...check, absent: [], inputs: [{ path: "config.json", text: "{" }], argv: ["node", path, "--json"],
+  positive: [{ path, text: invalidCode }], nearMiss: [{ path, text: incompleteCode }],
+  expectedExit: 2, expected: "", nearMissOutput: "", weak: "exit-code",
+  expectedStderr: "Invalid config.json\n", nearMissStderr: "Invalid input\n",
+};
+
+test("bare program approval permits appended application flags and preserves fixed invocations", () => {
+  const allowed = application.approvedInvocation;
+  const bare = ["node", path];
+  assert.equal(allowed(bare, malformed.argv), true);
+  assert.equal(allowed(["./report"], ["./report", "--json"]), true);
+  for (const bad of [["node", "--eval", path], ["node", "other.mjs"], ["python3", path], ["node"],
+    ["node", path, "a b"], ["node", path, "../host"], ["node", path, "a;exit"]]) {
+    assert.equal(allowed(bare, bad), false);
+  }
+  assert.equal(allowed(malformed.argv, [...malformed.argv, "--verbose"]), false);
+  assert.equal(allowed(malformed.argv, bare), false);
+  const other = ["node", "independent.mjs"];
+  const policy = { applications: [bare, other] };
+  assert.deepEqual(application.additionalApplications(policy, { checks: [malformed] }), [other]);
+  assert.deepEqual(application.additionalApplications(policy, {}), [bare, other]);
+});
+
+test("malformed JSON is a frozen input for every run and never replaces a candidate program", t => {
+  const { cwd, base, git } = setup(t);
+  const compile = change => resolveProposal(cwd, requestAt(cwd, invalidRequest, base),
+    proposal.shape.checks.parse([{ ...malformed, ...change }])).checks[0];
+  const rule = compile({});
+  for (const role of ["good", "bad", null]) {
+    const { files, args } = programInput(cwd, base, rule, role);
+    const config = files.find(f => f.name === "config.json");
+    assert.equal(config.mode, 0o400);
+    assert.equal(Buffer.from(config.data, "base64").toString(), "{");
+    assert.deepEqual(args, malformed.argv);
+  }
+  assert.equal(git("show", "HEAD:config.json"), '{"mode":"custom"}');
+  const mixed = requestAt(cwd, invalidRequest + '\nWrite config.json exactly "custom"', base);
+  assert.throws(() => resolveProposal(cwd, mixed, proposal.shape.checks.parse([
+    malformed, { id: "line-2", method: "builtin" },
+  ])), /fixed input conflicts/);
+  for (const change of [{ absent: ["config.json"] }, { expectedExit: -1 }, { expectedExit: 256 },
+    { expectedExit: 1.5 }, { weak: "exit-zero" }, { inputs: [{ path, text: "replace the application" }] },
+    { inputs: [{ path: "REPORT.MJS", text: "case alias" }] }, { inputs: [{ path: "../config", text: "{}" }] },
+    { inputs: [...malformed.inputs, ...malformed.inputs] }, { nearMissStderr: undefined },
+    { expectedStderr: "Invalid input\n" }]) assert.throws(() => compile(change));
+});
+
+test("actual exit code and stderr distinguish an intended error from a crash, signal or timeout", t => {
+  const { cwd, base } = setup(t);
+  const rule = resolveProposal(cwd, requestAt(cwd, invalidRequest, base), proposal.shape.checks.parse([malformed])).checks[0];
+  const run = code => {
+    writeFileSync(join(cwd, path), code);
+    return spawnSync(process.execPath, [path, "--json"], { cwd, env: {}, timeout: 800, killSignal: "SIGKILL",
+      stdio: ["ignore", "pipe", "pipe"] });
+  };
+  const output = result => observation.programOutput(rule, result);
+  writeFileSync(join(cwd, "config.json"), "{");
+  const good = run(invalidCode);
+  const bad = run(incompleteCode);
+  assert.deepEqual(output(good), rule.expected);
+  assert.deepEqual(output(bad), rule.negative);
+  assert.notDeepEqual(output(good), output(bad));
+  const crash = run('import { readFileSync } from "node:fs"; JSON.parse(readFileSync("config.json", "utf8"));');
+  assert.equal(crash.status, 1);
+  assert.throws(() => output(crash), /exit/i);
+  assert.throws(() => output(run('process.kill(process.pid, "SIGTERM")')), /signal/i);
+  assert.throws(() => output(run('setTimeout(() => {}, 4000)')), { code: "ETIMEDOUT" });
 });

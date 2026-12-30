@@ -52,7 +52,9 @@ population, scope, original application and timing. Find an implementation that 
 without giving the requested effect. Reject invented behavior, a wider write scope than
 necessary, a missing ordinary path or a mere assertion of an external effect. Do not infer
 a user's subjective experience, a file write, network delivery or an absent side effect
-from printed text. A stdout check can establish only the observed command's output.
+from printed text. A command check establishes only observed output and process exit.
+Check the actual arguments and input files. Reject fixtures that replace the behavior under
+test or conceal a required edit, and incidental failures mistaken for intended diagnostics.
 Require independent coverage for each necessary case. Cite the plan artifact.
 2. contrast. Verify that the working example actually models success and the near miss is
 plausible and fails for the intended reason despite the weaker observation. Require exact

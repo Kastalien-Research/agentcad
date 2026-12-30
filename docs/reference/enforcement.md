@@ -282,8 +282,11 @@ product acceptance.
 ### Observing a command
 
 For “Running node greet.mjs prints hello”, the private policy must already
-allow `["node", "greet.mjs"]` in `applications`. Copy the exact arguments
-from `managed_outcome`. Supply the current `pin` and the following `checks`
+allow `["node", "greet.mjs"]` in `applications`. A bare entry point also
+permits bounded arguments after the script, such as `--json`. Policy rows
+that include arguments require an exact match. An interpreter flag before
+the script or a different entry point is refused. Supply the current
+`pin` from `managed_outcome` and the following `checks`
 array to `propose_checks` before the first write assignment.
 
 ```json
@@ -311,16 +314,30 @@ submit consecutive entries with the same source line ID and different
 input conditions. Use `{"id":"line-2","method":"builtin"}` to retain an
 existing mandatory observation on another line. Cover every nonblank
 source line in order. Limit the plan to eight program observations and
-128 KiB of proposals.
+128 KiB of proposals. A controlled invocation replaces the corresponding
+extra application run. Other configured applications still run separately.
+
+To exercise a malformed config file, supply
+`"inputs": [{"path": "config.json", "text": "{"}]`. The host applies the
+same bytes after all example or candidate changes. Fixed inputs cannot
+overlap the entry point or the declared implementation paths. The vault
+receives read-only copies. The runner checks each copy's identity, mode,
+change time and bytes again after exit. This detects changes to the copy
+but cannot isolate two processes sharing a guest account. The authoritative
+bytes remain in the private host plan.
 
 The host exports committed files to the default vault. It keeps the
 comparison, plan, labels and expected values private. The approved program
 receives its arguments and its own files. The host checks the entire UTF-8
-stdout including final newlines. Each example must exit zero and produce
-its own declared stdout. Both must satisfy `exit-zero` or, for a stronger
-contrast, `nonempty-stdout`. A crash, timeout, unexpected failure, identical
-input or incorrect output keeps the plan held. A candidate must produce
-the exact expected output on a clean exit.
+stdout including final newlines. Both examples must exit normally with
+the same `expectedExit` (default zero). To require exit 2 with a diagnostic,
+set `expectedExit` to 2, `weak` to `exit-code`, and `expectedStderr` and
+`nearMissStderr` to the two exact error messages. Use empty strings for
+`expected` and `nearMissOutput` when stdout must be empty. The other weak
+observations are `exit-zero`, `nonempty-stdout` and `nonempty-stderr`.
+A signal, timeout, other exit code, identical input or incorrect output
+keeps the plan held. A candidate must produce the exact expected output
+and exit status.
 
 Before dispatch the verifier reads the saved pin, reconstructs the
 source and controls from the private mirror, and requires independent
@@ -333,7 +350,7 @@ restart creates a fresh pin with fresh trials and a new review. The
 verifier repeats every measurement independently before reviewing an
 output. The plan review cannot grant a completion or a Git permit.
 
-This observation measures stdout. It cannot prove a screen became easier
+This observation measures process exit and output. It cannot prove a screen became easier
 to read, a remote recipient received a message or an external side
 effect occurred. Report the exact unmeasured clause and leave it held.
 

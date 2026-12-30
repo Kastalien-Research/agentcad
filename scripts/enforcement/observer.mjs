@@ -54,7 +54,7 @@ export function measureManaged(policy, snapshot, plan, replay) {
     if (!facts?.length || facts.some(f => f.attempt !== w.attempt || f.pin !== w.pin || f.revision !== snapshot.tree)) {
       throw new Error("The independently measured tree is ineligible.");
     }
-    if (policy.applications?.length) facts.push(...exercise(policy, snapshot));
+    if (policy.applications?.length) facts.push(...exercise(policy, snapshot, plan));
     return facts;
   } finally {
     control?.close();

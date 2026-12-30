@@ -1,15 +1,14 @@
 // Re-exercise approved applications under the existing default SandVault guest.
-// The host chooses every argv. No shell, caller path, caller environment,
+// The host checks every argv. No shell, caller path, caller environment,
 // caller transcript, reviewer token or private state enters the guest.
 import { execFileSync } from "node:child_process";
 import { userInfo } from "node:os";
-import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual as equal } from "node:util";
 import { exportTree } from "./snapshot.mjs";
 
 function runGuest() {
   const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
-  const { execFileSync } = require("node:child_process");
+  const { spawnSync } = require("node:child_process");
   const [host, client, worker, signer] = process.argv.slice(1);
   const env = process.env;
   const root = "/Users/Shared/sv-" + host;
@@ -20,6 +19,13 @@ function runGuest() {
   const { files, args } = JSON.parse(fs.readFileSync(0, "utf8"));
   const cwd = fs.mkdtempSync(path.join(root, "observe-"));
   try {
+    const fixtures = new Map();
+    const identity = file => {
+      const stat = fs.lstatSync(file, { bigint: true });
+      if (!stat.isFile() || fs.realpathSync(file) !== file || stat.nlink !== 1n ||
+          (stat.mode & 0o777n) !== 0o400n) throw new Error("Unexpected application input.");
+      return [stat.dev, stat.ino, stat.ctimeNs, fs.readFileSync(file).toString("base64")].join(":");
+    };
     for (const { name, mode, data } of files) {
       const file = path.resolve(cwd, name);
       if (!file.startsWith(cwd + "/")) throw new Error("Unsafe application path.");
@@ -27,17 +33,20 @@ function runGuest() {
       fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
       if (fs.realpathSync(parent) !== parent) throw new Error("Linked application directory.");
       fs.writeFileSync(file, Buffer.from(data, "base64"), { mode, flag: "wx" });
+      if (mode === 0o400) fixtures.set(file, identity(file));
     }
-    let result;
-    try {
-      result = execFileSync(args[0], args.slice(1), { cwd, killSignal: "SIGKILL", timeout: 30000,
-        maxBuffer: 64000, env: { PATH: "/opt/homebrew/bin:/usr/bin:/bin", LANG: "en_US.UTF-8" },
-        stdio: ["ignore", "pipe", "pipe"] });
-    } catch (error) {
-      process.stdout.write(JSON.stringify({ error: error.code === "ETIMEDOUT" ? "timeout" : "failed" }));
+    const result = spawnSync(args[0], args.slice(1), { cwd, killSignal: "SIGKILL", timeout: 30000,
+      maxBuffer: 64000, env: { PATH: "/opt/homebrew/bin:/usr/bin:/bin", LANG: "en_US.UTF-8" },
+      stdio: ["ignore", "pipe", "pipe"] });
+    if (result.error || result.signal || !Number.isInteger(result.status)) {
+      process.stdout.write(JSON.stringify({ error: result.error?.code === "ETIMEDOUT" ? "timeout" : "failed" }));
       return;
     }
-    process.stdout.write(JSON.stringify({ uid: process.getuid(), stdout: result.toString("base64") }));
+    for (const [file, id] of fixtures) {
+      if (identity(file) !== id) throw new Error("Application changed a controlled input.");
+    }
+    process.stdout.write(JSON.stringify({ uid: process.getuid(), status: result.status,
+      stdout: result.stdout.toString("base64"), stderr: result.stderr.toString("base64") }));
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
 }
 
@@ -45,12 +54,29 @@ export function entryPoint(args) {
   return args[0].startsWith("./") ? args[0].slice(2) : args[1];
 }
 
+// A bare approved entry point may take bounded application arguments.
+// An existing policy with arguments is an exact invocation, not a prefix.
+export function approvedInvocation(approved, args) {
+  const length = approved[0].startsWith("./") ? 1 : 2;
+  if (approved.length !== length) return equal(args, approved);
+  return args.length <= 12 && equal(args.slice(0, length), approved) && args.slice(length).every(arg =>
+    typeof arg === "string" && /^[a-zA-Z0-9_./:=+-]{1,1024}$/.test(arg) &&
+    !/(?:^|[=:])\//.test(arg) && !arg.split(/[=:/]/).includes(".."));
+}
+
+// A controlled observation already invokes the application on this exact
+// tree. Do not add an argument-free invocation which may be meaningless.
+export function additionalApplications(policy, plan) {
+  return (policy.applications ?? []).filter(approved =>
+    !plan?.checks?.some(c => c.method === "program" && approvedInvocation(approved, c.argv)));
+}
+
 // This function accepts only the public application input. Keep the
 // comparison, expected outputs, example roles and review on the host.
 export function runApplication(policy, files, args) {
   const { username, homedir, uid } = userInfo();
   if (process.platform !== "darwin" || !uid || uid !== policy.clientUid || username.startsWith("sandvault-") ||
-      !/^[a-zA-Z0-9._-]+$/.test(username) || !policy.applications.some(approved => equal(args, approved)) ||
+      !/^[a-zA-Z0-9._-]+$/.test(username) || !policy.applications.some(approved => approvedInvocation(approved, args)) ||
       ![uid, policy.verifierUid, policy.guestUid].every(id => Number.isSafeInteger(id) && id > 0) ||
       new Set([uid, policy.verifierUid, policy.guestUid]).size !== 3) {
     throw new Error("Independent direct use is not configured for this application.");
@@ -65,25 +91,36 @@ export function runApplication(policy, files, args) {
     "shell", root, "--", "/opt/homebrew/bin/node", "-e", "(" + String(runGuest) + ")()",
     username, String(policy.clientUid), String(policy.guestUid), String(policy.verifierUid)], {
     env: { HOME: homedir, USER: username, PATH: "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" },
-    input: JSON.stringify({ files, args }), timeout: 40000, killSignal: "SIGKILL", maxBuffer: 128000,
+    input: JSON.stringify({ files, args }), timeout: 40000, killSignal: "SIGKILL", maxBuffer: 256000,
     stdio: ["pipe", "pipe", "pipe"],
   });
   const result = JSON.parse(bytes);
   if (result.error === "timeout") throw Object.assign(new Error("Application timed out."), { code: "ETIMEDOUT" });
   if (!Number.isSafeInteger(result.uid) || result.uid <= 0 || result.uid !== policy.guestUid ||
-      [uid, policy.verifierUid].includes(result.uid)) {
+      [uid, policy.verifierUid].includes(result.uid) || !Number.isInteger(result.status) ||
+      result.status < 0 || result.status > 255) {
     throw new Error("Unverified application identity.");
   }
-  const stdout = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.from(result.stdout, "base64"));
-  return { entry, source, args, stdout, uid: result.uid };
+  const decode = value => {
+    const data = Buffer.from(value, "base64");
+    if (data.length > 64000 || data.toString("base64") !== value) throw new Error("Invalid application result.");
+    return data;
+  };
+  return { entry, source, args, status: result.status, stdout: decode(result.stdout),
+    stderr: decode(result.stderr), uid: result.uid };
 }
 
-export function exercise(policy, snapshot) {
-  if (!policy.applications.length) throw new Error("No approved application for this project.");
+export function exercise(policy, snapshot, plan) {
+  const applications = additionalApplications(policy, plan);
+  if (!applications.length) {
+    if (plan) return [];
+    throw new Error("No approved application for this project.");
+  }
   const files = exportTree(snapshot.dir, snapshot.tree);
-  return policy.applications.map(args => {
-    const app = runApplication(policy, files, args);
-    if (!app.stdout.trim()) throw new Error("Empty application result.");
-    return { ...app, tree: snapshot.tree };
+  return applications.map(args => {
+    const { entry, source, stdout: data, uid, status } = runApplication(policy, files, args);
+    const stdout = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
+    if (status !== 0 || !stdout.trim()) throw new Error("Failed or empty application result.");
+    return { entry, source, args, stdout, uid, tree: snapshot.tree };
   });
 }

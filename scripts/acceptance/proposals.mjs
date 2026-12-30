@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { z } from "zod";
 import { path } from "../workers/protocol.mjs";
 import { fileRequest, readTree, revision } from "./files.mjs";
-import { program, resolveProgram } from "./program.mjs";
+import { program, requireIndependentInputs, resolveProgram } from "./program.mjs";
 import { bindWorkload } from "./workload.mjs";
 
 const contrast = z.object({
@@ -102,6 +102,7 @@ export function resolveProposal(cwd, original, submitted) {
   if (cursor !== submitted.length) unavailable();
   const scope = [...new Set(checks.flatMap(c => c.scope ?? [c.path]))];
   if (scope.length > 100) unavailable();
+  requireIndependentInputs(checks, scope);
   if (new Set(checks.map(c => c.destination)).size !== checks.length) unavailable();
   return { ...original, base, scope, checks, proposal: submitted };
 }

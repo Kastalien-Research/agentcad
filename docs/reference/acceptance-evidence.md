@@ -129,7 +129,7 @@ proposal, a different manifest and a missing proposal.
 
 An ordinary request starts on hold. `managed_outcome` reports the source
 line, its exact text and why the runner cannot measure it. For a command
-whose required effect is observable on stdout, the orchestrator can use
+whose required effect is observable in process output and exit status, the orchestrator can use
 [`propose_checks`](enforcement.md#observing-a-command) to supply examples
 before dispatch. The host observes the same invocation on both examples
 and on each candidate. A separate signed review compares the proposed
@@ -143,7 +143,9 @@ no proposed checks. The wire diagnostic exercises strict input parsing
 across the two schema versions. The program diagnostic uses a disposable
 Git repository, a reconstructed tree and fixed local Node examples. It
 checks the crashing baseline, the two clean outputs, plan identity,
-retained mandatory clauses and an unavailable verifier. Run
+retained mandatory clauses and an unavailable verifier. It also checks
+an appended flag, fixed invalid JSON, exit 2 with a specific diagnostic,
+a process crash, a signal and a timeout. Run
 `node --test --test-concurrency=1 scripts/acceptance/{program,measurement-plan}.test.mjs`.
 These diagnostics do not exercise signed reviews or live vaults.
 
