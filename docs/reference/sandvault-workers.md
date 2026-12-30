@@ -173,6 +173,15 @@ diff is truncated. Review the patch as data before applying it on a trusted
 feature branch. If HEAD or files change after review, review again. A new
 supervisor decision may be needed for gated modules.
 
+After a correction, the supervisor returns the complete change against
+the original base. Only the assigned private guest branch can replace
+its own snapshot. The guest keeps each previous version under
+`refs/unicomplex/attempts/<worker-id>/<commit>`. These refs help with
+recovery. The host still checks the returned bundle and obtains fresh
+evidence for every attempt. A single prior snapshot from an older
+version can be retained when the host recorded its exact commit.
+An unrelated commit in the guest checkout stops collection.
+
 An open supervisor checks the durable pending inbox on startup and while a
 worker is idle. A blocking impact arriving mid-turn holds the next covered mutation. The
 same native session can read the evidence, reply and acknowledge. The

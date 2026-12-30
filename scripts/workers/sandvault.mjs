@@ -159,7 +159,8 @@ export function guestProgram(entry) {
     return verifyIdentity(JSON.parse(execFileSync(sv, command(mode, w), { ...options, input, timeout: 30000 })));
   }
   function snapshot(w) {
-    return invoke("snapshot", w, { edits: w.edits ?? [], writeScopes: w.writeScopes });
+    return invoke("snapshot", w, { edits: w.edits ?? [], writeScopes: w.writeScopes,
+      lastSnapshot: w.reviewed ?? w.lastSnapshot });
   }
   const transport = { probe, prepare, run, snapshot, exportBundle: (w, head, file) =>
     transfer(command("export", w, head), createWriteStream(file, { mode: 0o600, flags: "wx" }), false) };
