@@ -7,6 +7,7 @@ import { isDeepStrictEqual as equal } from "node:util";
 import { inScope, path } from "../workers/protocol.mjs";
 import { collectFile, digest, fileRequest, original, readTree, revision } from "./files.mjs";
 import { collectStatus, proposal, resolveProposal } from "./proposals.mjs";
+import { bindWorkload, collectWorkload } from "./workload.mjs";
 import { decide, selection } from "./policy.mjs";
 
 const json = JSON.stringify;
@@ -21,7 +22,7 @@ function compare({ expected, actual }) {
 
 function valid({ source, checks, scope }) {
   if (!source?.trim() || !checks.length || !scope.length || !scope.every(s => path.safeParse(s).success)) return false;
-  const covered = Array(source.length).fill(false);
+  const covered = Array.from({ length: source.length }, () => false);
   for (const c of checks) {
     const [start, end] = c.span;
     if (![start, end, c.omit].every(Number.isSafeInteger) || start < 0 || end > source.length || end <= start ||
@@ -74,7 +75,7 @@ function trial(collect, evaluate, check, context, seq, role) {
     const stimulus = role === "bad" ? expected.slice(0, check.omit) :
       role === "substitution" ? substitute(check) : role === "good" ? expected : undefined;
     const readback = collect(structuredClone(check), { ...context, stimulus: structuredClone(stimulus) });
-    if (check.method === "http-status") ({ actual, wire } = readback);
+    if (["http-status", "archive", "trace"].includes(check.method)) ({ actual, wire } = readback);
     else actual = readback ?? null;
     supported = Array.isArray(actual) && (!role || (equal(actual, stimulus) && weak(check, actual, wire)));
     if (supported) result = evaluate(structuredClone({ expected, actual }));
@@ -113,14 +114,21 @@ export function runner(project, workers) {
     if (!args) return structuredClone(project.request?.() ?? null);
     const source = original(args[1], project.cwd);
     if (digest(source) !== args[2]) return null;
-    return { ...fileRequest(source), base: revision(project.cwd) };
+    return bindWorkload(project.cwd, { ...fileRequest(source), base: revision(project.cwd) });
   };
   const resolve = () => {
     try { return configured(); } catch { return null; }
   };
   const initial = resolve();
   const adapters = args ? {
-    collect: (check, context) => check.method === "http-status" ? collectStatus(check, context) : collectFile(check, context),
+    collect(check, context) {
+      switch (check.method) {
+        case "http-status": return collectStatus(check, context);
+        case "archive": case "trace": return collectWorkload(check, context);
+        case "git-utf8": return collectFile(check, context);
+        default: return null;
+      }
+    },
     evaluate: compare,
   } : project;
   let current;
@@ -192,7 +200,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
   }
 
   function snapshot(packet) {
-    const controls = [], candidates = [], results = [];
+    const candidates = [], controls = [], results = [];
     const evidence = rows(null);
     if (packet) packet.controls = evidence;
     if (current() && digest(evidence) === seal) {
@@ -271,7 +279,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
     }));
   }
 
-  let offer, ballot;
+  let ballot, offer;
   async function rank() {
     offer = ballot = undefined;
     const input = snapshot();

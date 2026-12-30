@@ -10,7 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import { manager } from "../workers/manager.mjs";
 
 export const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=Test", "-c",
-  "user.email=fixture@example.invalid", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgSign=false", ...args],
+  "user.email=fixture@example.invalid", "-c", "commit.gpgSign=false", ...args],
 { cwd, encoding: "utf8" }).trim();
 
 export function fixture(t) {

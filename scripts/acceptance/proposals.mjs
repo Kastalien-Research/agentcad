@@ -61,7 +61,7 @@ export function resolveProposal(cwd, original, submitted) {
     const item = submitted[i];
     if (item.id !== c.id || item.positive === item.nearMiss) unavailable();
     if (!c.expected) return resolveStatus(cwd, base, original.source, c.span, item);
-    if (item.method !== "git-utf8" || item.path !== c.path || item.weak !== "prefix" ||
+    if (c.method !== "git-utf8" || item.method !== c.method || item.path !== c.path || item.weak !== "prefix" ||
         c.expected.slice(1).join("") !== item.positive ||
         Buffer.byteLength(item.positive) !== Buffer.byteLength(item.nearMiss) ||
         [...item.nearMiss].length !== c.expected.length - 1 ||
