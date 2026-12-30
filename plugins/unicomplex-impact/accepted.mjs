@@ -113,7 +113,9 @@ export function calibratedControls(checks, controls) {
       const o = test.observation;
       if (o.by !== "runner" || o.basis !== "external") return false;
       if (c.method === "program" && (test.wire?.exit !== (c.expectedExit ?? 0) || !test.wire.inputId ||
-          test.wire.entry !== c.path || !equal(test.wire.argv, c.argv))) return false;
+          test.wire.entry !== c.path || !equal(test.wire.argv, c.argv) ||
+          !equal(test.wire.environment, c.environment) ||
+          (c.environment && !/^[0-9a-f]{64}$/.test(test.wire.sourceId)))) return false;
       if (role === "good") return o.value === "PASS" && o.reason === null && equal(test.actual, c.expected);
       if (o.value !== "FAIL") return false;
       return role === "bad" ? o.reason === (c.negativeCode ?? "missing") &&
@@ -197,7 +199,11 @@ function validate(state, claim, signature, inspection, historical, currentReview
     requireFact(attempt && equal(JSON.parse(attempt.binding), c) && attempt.seal === hash(measured.map(hash)) &&
       measured.length > 0 && measured.length === saved.checks.length &&
       measured.every((m, i) => m.check === saved.checks[i].id && m.observation.value === "PASS" &&
-        m.observation.basis === "external" && m.observation.by === "runner" && equal(m.actual, saved.checks[i].expected)) &&
+        m.observation.basis === "external" && m.observation.by === "runner" && equal(m.actual, saved.checks[i].expected) &&
+        (saved.checks[i].method !== "program" || m.wire?.entry === saved.checks[i].path &&
+          equal(m.wire.argv, saved.checks[i].argv) && m.wire.exit === (saved.checks[i].expectedExit ?? 0) &&
+          equal(m.wire.environment, saved.checks[i].environment) &&
+          (!saved.checks[i].environment || /^[0-9a-f]{64}$/.test(m.wire.sourceId)))) &&
       equal(measured.map(m => ({ check: m.check, trial: m.observation.trial })), evidence),
     "Required observations changed or were withdrawn.");
     return receipt;

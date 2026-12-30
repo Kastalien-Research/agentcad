@@ -21,11 +21,14 @@ const application = z.array(z.string().regex(/^[a-zA-Z0-9_./:=+-]+$/)).min(1).ma
     return !!script && !script.startsWith("-") &&
       script.split("/").every(p => p && ![".", "..", ".git"].includes(p));
   });
+// A build is an operator choice, never a worker or proposal argument.
+const build = z.union([application, z.tuple([z.enum(["npm", "pnpm"]), z.literal("run"),
+  z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/)])]);
 const config = z.strictObject({
   clientUid: uid, guestUid: uid, repository: id.optional(), base: oid.optional(),
   trustedMain: z.string().regex(/^https:\/\/[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/).optional(),
   workspaceId: id.optional(), teamRunId: id.optional(), hub: z.string().regex(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/modern$/).optional(),
-  applications: z.array(application).max(4).default([]),
+  applications: z.array(application).max(4).default([]), build: build.optional(),
   // This choice belongs to the operator's private policy. A job cannot
   // opt out of the feature branch and GitHub origin check.
   delivery: z.enum(["github", "local"]).default("github"),

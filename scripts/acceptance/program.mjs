@@ -2,7 +2,8 @@
 // JavaScript to the host or choose a shell, an evaluator or a verdict.
 import { isDeepStrictEqual as equal } from "node:util";
 import { z } from "zod";
-import { entryPoint, runApplication } from "../enforcement/application.mjs";
+import { entryPoint, explainExit, runApplication } from "../enforcement/application.mjs";
+import { checkDependencies } from "../enforcement/dependencies.mjs";
 import { exportTree } from "../enforcement/snapshot.mjs";
 import { inScope, path } from "../workers/protocol.mjs";
 import { digest } from "./files.mjs";
@@ -81,8 +82,12 @@ export function resolveProgram(original, item, id) {
 
 // Build the same file export for each run. There is no checkout, shell
 // expansion, inherited untracked file or mutable fixture on the host.
-export function programInput(dir, tree, check, role) {
-  const files = new Map(exportTree(dir, tree).map(file => [file.name, file]));
+export function programInput(dir, tree, check, role, policy) {
+  const original = exportTree(dir, tree);
+  // Neither an input overlay nor an absent-file rule may hide a changed
+  // dependency declaration on the unmodified candidate.
+  if (policy) checkDependencies(policy, original);
+  const files = new Map(original.map(file => [file.name, file]));
   for (const { path: name, text } of role ? check.examples[role] : []) {
     if (text === null) files.delete(name);
     else files.set(name, { name, mode: files.get(name)?.mode ?? 0o600, data: Buffer.from(text).toString("base64") });
@@ -109,6 +114,7 @@ export function programOutput(check, { error, status, signal, stdout, stderr }) 
   if (error) throw error;
   if (signal) throw new Error("Application terminated by signal.");
   if (status !== (check.expectedExit ?? 0)) {
+    explainExit(stderr);
     throw Object.assign(new Error("Unexpected application exit code."), { code: "UNEXPECTED_EXIT", wire: { exit: status } });
   }
   const decode = data => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
@@ -116,15 +122,18 @@ export function programOutput(check, { error, status, signal, stdout, stderr }) 
 }
 
 export function collectProgram(check, { policy, dir, revision, role }) {
-  const input = programInput(dir, revision, check, role);
+  const input = programInput(dir, revision, check, role, policy);
   const result = runApplication(policy, input.files, input.args);
+  if (!equal(check.environment, result.environment)) throw new Error("Application environment changed.");
   return { actual: programOutput(check, result), wire: {
     entry: result.entry, argv: input.args, uid: result.uid, revision, inputId: digest(input), exit: result.status,
+    ...(result.environment && { environment: result.environment, sourceId: digest(result.source) }),
   } };
 }
 
 export function programWeak(check, actual, wire) {
   return wire?.exit === (check.expectedExit ?? 0) && wire.entry === check.path && equal(wire.argv, check.argv) &&
+    equal(wire.environment, check.environment) &&
     actual?.[0] === check.destination && typeof actual[1] === "string" &&
     (check.weak === "exit-code" || check.weak === "exit-zero" && wire.exit === 0 ||
       check.weak === "nonempty-stdout" && !!actual[1].trim() ||

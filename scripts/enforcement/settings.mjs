@@ -8,13 +8,14 @@ import { authority } from "./key.mjs";
 const sources = ["../acceptance/runner.mjs", "../acceptance/policy.mjs", "../acceptance/files.mjs",
   "../acceptance/proposals.mjs", "../acceptance/workload.mjs", "../acceptance/observe-workload.mjs",
   "../acceptance/program.mjs", "./application.mjs", "./settings.mjs", "./coverage.mjs",
+  "./dependencies.mjs", "./install.mjs", "./observation-errors.mjs", "./authority.mjs", "../workers/package-link.mjs",
   "../../plugins/unicomplex-impact/accepted.mjs", "./observer.mjs", "./snapshot.mjs", "./reviewer.mjs", "./decide.mjs", "./seals.mjs", "./review-proof.mjs",
   "../../plugins/unicomplex-impact/verifier.mjs"];
 const evaluator = digest([process.version, process.platform, process.arch,
   ...sources.map(file => readFileSync(new URL(file, import.meta.url), "utf8"))]);
 
 export function settingsId(policy) {
-  return digest([evaluator, policy.applications, policy.managedChecks, policy.families, policy.clientUid,
+  return digest([evaluator, policy.applications, policy.build, policy.managedChecks, policy.families, policy.clientUid,
     policy.guestUid, policy.verifierUid, policy.repository, policy.base]);
 }
 

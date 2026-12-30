@@ -151,13 +151,13 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     store();
     signal.throwIfAborted();
     if (held(w)) return;
-    const result = await sv.run(w, prompt, async (name, input) => {
+    const result = await release.withPackages(w, modules => sv.run(w, prompt, async (name, input) => {
       signal.throwIfAborted();
       if (name === "hook" && input?.event === "pre-model-request") w.current.modelTurns++;
       const response = await call(name, input);
       observe(w, name, input, response);
       return response;
-    }, signal);
+    }, signal, modules));
     if (!w.started || w.session !== result.session) throw new Error("Missing or mismatched client startup hook.");
     w.activity.modelTurns += w.client === "codex" ? w.current.modelTurns : result.modelTurns;
     w.activity.tools += result.tools;

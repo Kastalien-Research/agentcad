@@ -10,6 +10,7 @@ import { ask, candidate, commitBytes } from "../../plugins/unicomplex-impact/ver
 import { managedService } from "./service.mjs";
 import { managedPolicy } from "./authority.mjs";
 import { authority } from "./key.mjs";
+import { withWorkerPackages } from "./dependencies.mjs";
 import { checkSettings, livePolicy, retainedProof, reviewedResult, settingsId } from "./review-proof.mjs";
 import { compareApplications, exercise } from "./observer.mjs";
 import { destination } from "../../plugins/unicomplex-impact/accepted.mjs";
@@ -21,6 +22,12 @@ const unverified = () => { throw new Error("UNVERIFIED. Re-run the live assignme
 
 export function releaseHook(project, gate, journal) {
   const service = managedService(project);
+  function withPackages(w, run) {
+    if (!w.writeScopes.length || !project.managed || !project.sourceArgs || !project.authorize?.()) return run();
+    const policy = managedPolicy(dirname(authority(project.cwd).socket), project);
+    if (!policy.applications.length && !policy.build) return run();
+    return withWorkerPackages(policy, project.cwd, w.base, run);
+  }
   async function reviewPlan(pin) {
     await project.verify();
     const { record } = await ask(await service.ready(), { method: "coverage", pin });
@@ -83,7 +90,8 @@ export function releaseHook(project, gate, journal) {
     if (!observations || !w.guest?.sandboxed || !seen?.["session-start"] || !seen.stop ||
         !seen["pre-tool-use"] || !seen[w.client === "codex" ? "pre-model-request" : "post-tool-batch"] ||
         !w.session || !w.activity.completedRuns || !w.attempt || !project.sourceArgs || !project.authorize?.()) {
-      return { approved: false, findings: ["Missing current direct-use evidence or native hook coverage."] };
+      return { approved: false, findings: bundle.qualification?.diagnostics?.map(d => d.reason) ??
+        ["Missing current direct-use evidence or native hook coverage."] };
     }
     const tree = execFileSync("git", ["--no-replace-objects", "rev-parse", "--verify", w.reviewed + "^{tree}"],
       { cwd: bundle.bundle ? dirname(bundle.bundle) : project.cwd, encoding: "utf8" }).trim();
@@ -213,7 +221,7 @@ export function releaseHook(project, gate, journal) {
         out.answer !== (w.answer ?? "")) unverified();
     return { ...update, completion: envelope };
   }
-  return { inspect, seal, publication, requireCurrent, renew, recover, approval, reviewPlan, close: service.close,
+  return { inspect, seal, publication, withPackages, requireCurrent, renew, recover, approval, reviewPlan, close: service.close,
     prepareDestination, bind: () => bindAccepted(project),
     apply: () => applyAccepted(project), publish: args => publishAccepted(project, service, args),
     invalidate: id => verified.delete(id) };

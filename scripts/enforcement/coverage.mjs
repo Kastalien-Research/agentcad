@@ -10,6 +10,8 @@ import { digest, readTree } from "../acceptance/files.mjs";
 import { proposal, requestAt, resolveProposal } from "../acceptance/proposals.mjs";
 import { livePolicy, settingsId } from "./settings.mjs";
 import { approvedInvocation } from "./application.mjs";
+import { applicationEnvironment } from "./dependencies.mjs";
+import { observationReason } from "./observation-errors.mjs";
 
 const mismatch = () => { throw new Error("Plan, authorization or evidence changed before review."); };
 const subjectFor = policy => ({ workspaceId: policy.workspaceId, teamRunId: policy.teamRunId,
@@ -23,7 +25,16 @@ function authorized(policy, manifest) {
     policy.applications.some(args => approvedInvocation(args, c.argv)));
 }
 
-export function observationSetup(project, manifest, replay) {
+// Bind only derived package facts. Neither the proposal nor the client can
+// provide a digest, build command, directory or environment override.
+function bindEnvironment(policy, manifest) {
+  const environment = applicationEnvironment(policy);
+  if (environment) for (const check of manifest.checks) {
+    if (check.method === "program") check.environment = environment;
+  }
+}
+
+export function observationSetup(project, manifest, replay, prepare = false) {
   let deployment;
   try { deployment = replay?.authority ?? livePolicy(project); }
   catch { return { reason: "No valid managed verifier for this request. Check managed setup, enrollment and the private request." }; }
@@ -32,6 +43,10 @@ export function observationSetup(project, manifest, replay) {
   if (!applications.length) return { reason: "No approved application for this project. Configure applications in the private verifier policy." };
   if (manifest.proposal && !authorized(policy, manifest)) {
     return { applications, reason: "Use an approved entry point followed by bounded arguments. Preserve operator-pinned commands and checks." };
+  }
+  if (prepare) {
+    try { bindEnvironment(policy, manifest); }
+    catch (error) { return { applications, reason: observationReason(error) ?? "Could not prepare the approved application." }; }
   }
   return { policy, pub, applications, settings: settingsId(policy) };
 }
@@ -66,8 +81,9 @@ function inputs(db, policy, pin) {
   const checks = proposal.shape.checks.parse(saved.proposal);
   const original = requestAt(policy.repository, policy.managedSource, saved.base);
   const manifest = resolveProposal(policy.repository, original, checks);
-  if (!manifest.checks.some(c => c.method === "program") || !authorized(policy, manifest) ||
-      JSON.stringify(manifest) !== plan.manifest) mismatch();
+  if (!manifest.checks.some(c => c.method === "program") || !authorized(policy, manifest)) mismatch();
+  bindEnvironment(policy, manifest);
+  if (JSON.stringify(manifest) !== plan.manifest) mismatch();
   const provenance = JSON.parse(db.prepare("SELECT provenance FROM generations WHERE pin=?").get(pin).provenance);
   const controls = db.prepare("SELECT evidence FROM trials WHERE pin=? AND attempt IS NULL ORDER BY rowid")
     .all(pin).map(r => JSON.parse(r.evidence));

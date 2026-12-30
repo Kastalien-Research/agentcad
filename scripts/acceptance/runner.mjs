@@ -12,6 +12,7 @@ import { collectProgram, programWeak } from "./program.mjs";
 import { decide, selection } from "./policy.mjs";
 import { availableDestination, calibratedControls, rolesFor } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { observationSetup, planJudgment } from "../enforcement/coverage.mjs";
+import { observationReason } from "../enforcement/observation-errors.mjs";
 
 const json = JSON.stringify;
 const unknown = { value: "UNKNOWN", reason: null };
@@ -105,6 +106,7 @@ function trial(collect, evaluate, check, context, seq, role) {
     if (supported) result = evaluate(structuredClone({ expected, actual }));
   } catch (error) {
     if (check.method === "program" && error.code === "UNEXPECTED_EXIT") wire = error.wire;
+    if (check.method === "program" && observationReason(error)) wire = { error: error.code };
     result = { value: error.code === "ETIMEDOUT" ? "TIMEOUT" : "ERROR", reason: null };
     supported = false;
   }
@@ -213,7 +215,7 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
   }
   const bound = w => !mismatch(w);
   const program = checks.some(c => c.method === "program");
-  const setup = program ? observationSetup(project, manifest, replay) : undefined;
+  const setup = program ? observationSetup(project, manifest, replay, true) : undefined;
   const inventory = json(checks.map(c => c.method === "program" ? c :
     [c.id, c.span, c.path, c.destination, c.window, c.population, c.expected]));
   const previous = db.prepare("SELECT inventory FROM plans WHERE source=? AND inventory IS NOT NULL LIMIT 1").get(identity);
@@ -303,7 +305,10 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
       const records = rows(candidate.attempt);
       if (packet?.id === id) packet.records = records;
       for (const r of records) {
-        const observation = proofs.includes(digest(r)) ? r.observation :
+        const intact = proofs.includes(digest(r));
+        const reason = intact && observationReason({ code: r.wire?.error });
+        if (packet && reason) (packet.failures ??= []).push({ id, check: r.check, reason });
+        const observation = intact ? r.observation :
           { ...unknown, basis: "incomplete", by: "runner", trial: "unverified", seq: candidate.start + 1 };
         results.push({ pin, candidate, check: r.check, observation });
       }
@@ -314,6 +319,10 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
   function outcome() {
     const packet = {};
     const result = decide(snapshot(packet));
+    for (const row of result.outcomes) {
+      const reasons = packet.failures?.filter(f => f.id === row.id).map(f => ({ check: f.check, reason: f.reason }));
+      if (reasons?.length) row.diagnostics = reasons;
+    }
     const unresolved = checks.some(c => !c.expected);
     const configuration = setup ?? (unresolved && project.sourceArgs && observationSetup(project, manifest, replay));
     const { coverage } = packet;
@@ -327,7 +336,9 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
         const pair = packet.controls.filter(row => row.check === c.id);
         const error = pair.find(row => ["ERROR", "TIMEOUT"].includes(row.observation.value));
         if (setup.reason) reason = setup.reason;
-        else if (error) reason = error.role + " example " +
+        else if (error && observationReason({ code: error.wire?.error })) {
+          reason = error.role + " example failed. " + observationReason({ code: error.wire.error });
+        } else if (error) reason = error.role + " example " +
           (error.observation.value === "TIMEOUT" ? "timed out." : Number.isInteger(error.wire?.exit) ?
             "exited " + error.wire.exit + " instead of " + (c.expectedExit ?? 0) + "." : "did not complete successfully.");
         else if (pair.length !== 2) reason = "Both example executions are required.";

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual as equal } from "node:util";
 import { runner } from "../acceptance/runner.mjs";
 import { digest } from "../acceptance/files.mjs";
+import { checkChangedDependencies } from "./install.mjs";
 import { exercise } from "./application.mjs";
 export { exercise };
 
@@ -34,6 +35,7 @@ export function compareApplications(before, after) {
 // the verifier. Neither caller-supplied trials nor an uploaded policy can
 // establish eligibility. The independent run never ranks or accepts.
 export function measureManaged(policy, snapshot, plan, replay) {
+  checkChangedDependencies(policy, snapshot);
   const state = mkdtempSync(join(policy.state, "qualification-"));
   let control;
   try {
