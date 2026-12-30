@@ -43,7 +43,7 @@ section { border-bottom: 1px solid var(--rule); padding: 50px 0 }
 section > h2 { margin-bottom: 15px }
 .caption, .note { color: var(--mute); font-size: 14px; max-width: 94ch; margin-top: 15px }
 #bars { margin-top: 24px }
-.history { display: grid; grid-template-columns: 160px 1fr 150px; align-items: center; gap: 24px; padding: 22px 0; border-top: 1px solid var(--rule) }
+.history { display: grid; grid-template-columns: 145px 1fr 180px; align-items: center; gap: 24px; padding: 22px 0; border-top: 1px solid var(--rule) }
 .history:last-child { border-bottom: 1px solid var(--rule) }
 .history small, .barline small, .meter small { display: block; color: var(--mute); font: 12px/1.65 var(--mono) }
 .barline { display: grid; grid-template-columns: 72px 1fr 90px 120px; gap: 14px; align-items: center; font-size: 14px }
@@ -77,7 +77,7 @@ details[open] > summary { margin-bottom: 18px }
 .scenario .tag, .scenario output, .scenario summary { color: var(--lime) }
 .model { grid-template-columns: .8fr 1.25fr; margin-top: 38px; align-items: start }
 .settings label, .plot label { justify-content: space-between; margin: 0 0 15px; gap: 12px; min-height: 32px }
-.settings input:not([type=range]), .settings select { background: #233f41; width: 102px; min-height: 38px; padding: 7px; font-family: var(--mono) }
+.settings input:not([type=range]), .settings select { background: #233f41; width: 116px; min-height: 38px; padding: 7px; font-family: var(--mono) }
 input[type=range] { width: 100%; display: block; min-height: 22px; padding: 0; margin: 0 0 20px; accent-color: var(--lime) }
 .plot label { margin: 8px 0 0 }
 .plot select { color: var(--ink); min-width: 0 }
@@ -104,7 +104,7 @@ input[type=range] { width: 100%; display: block; min-height: 22px; padding: 0; m
  .verdict { padding-left: 15px }
  .group button, .toolbar select { font-size: 13px; padding: 8px 10px }
  section { padding: 32px 0 }
- .barline { grid-template-columns: 62px 1fr 73px; gap: 5px }
+ .barline { grid-template-columns: 62px 1fr 85px; gap: 5px }
  .barline small { grid-column: 2/-1; font-size: 11px; line-height: 1.25 }
  .barline strong { font-size: 14px }
  .history h3, .meter { font-size: 22px }

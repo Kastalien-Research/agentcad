@@ -23,14 +23,28 @@ const atDepth = depth => contrast(filtered().filter(r => r.depth === depth), vie
 
 function cover() {
   if (prepared) return preparedCover();
+  const overall = summary.regimes.filter(r => r.client === "pooled");
+  const benefit = overall.filter(r => Object.values(r.views).every(v => v.opportunity));
+  const oneDepth = benefit.length === 1 ? benefit[0] : null;
+  const observed = oneDepth?.views.observed;
+  const costOnly = observed?.cheaper && observed.unaided.r === observed.perfect.r;
+  const other = overall.find(r => r !== oneDepth);
+  const otherCost = other?.views.observed;
+  const otherLoss = otherCost?.budget < 0 && otherCost.unaided.r === otherCost.perfect.r;
   const status = {
     instrumentation: ["Instrumentation check", "The first block is for checking usage and isolation. The remaining pairs are needed for a comparison."],
-    opportunity: ["Measure the real map next", "A perfect list helped on cost per success or reliability at one or both depths. Its value still has to cover acquisition and upkeep."],
+    opportunity: costOnly
+      ? ["The list saved " + pct(observed.budget / observed.unaided.k) + " at " + oneDepth.depth * 8 + " records",
+        "At observed rates, that leaves " + usd(observed.budget, 6) + " per repair to pay for the list. " +
+        (otherLoss ? "At " + other.depth * 8 + " records, guided repair cost " +
+          pct(-otherCost.budget / otherCost.unaided.k) + " more even with a free list." :
+          "The two methods restored equal shares of these projects.")]
+      : ["Measure map costs next", "A perfect list helped on cost per success or reliability. Its value still has to cover acquisition and upkeep."],
     unresolved: ["The signal is unresolved", "Some assumptions about cache reuse change the result or a history has no verified restores. No expansion is justified by this comparison alone."],
     stop: ["Pause before building a map", "Neither history showed cheaper complete restorations or more successes from perfect guidance. Investigate discovery effort before expanding."],
   }[summary.status];
   set("sample", summary.sessions + " native sessions · " + new Set(rows.map(r => r.seed)).size + " projects · Feasibility study");
-  set("label", "Full sample / " + summary.hits + " of " + summary.sessions + " restored");
+  set("label", (summary.sessions === 64 ? "Full sample" : "Checkpoint") + " / " + summary.hits + " of " + summary.sessions + " restored");
   set("outcome", status[0]);
   set("meaning", status[1]);
 }
@@ -42,7 +56,7 @@ function history() {
   function bar(m, title) {
     const width = m.cost == null ? 0 : m.cost * 100 / maximum;
     return '<div class="barline ' + (title === "Guided" ? "guided" : "") + '"><span>' + title +
-      '</span><div class="track"><div style="width:' + width + '%"></div></div><strong>' + usd(m.cost) +
+      '</span><div class="track"><div style="width:' + width + '%"></div></div><strong>' + usd(m.cost, 5) +
       '</strong><small>' + m.successes + '/' + m.n + ' restored<br>' + m.seconds.toFixed(1) + 's median</small></div>';
   }
   const notes = {
@@ -54,7 +68,7 @@ function history() {
   html("bars", groups.map(({ u, g, budget }, i) =>
     '<div class="history"><div><h3>' + (i ? "30 books" : "1 book") + '</h3><small>' + (i ? 240 : 8) + ' records</small></div>' +
     '<div class="bars">' + bar(u, "Unaided") + bar(g, "Guided") + '</div><div class="meter ' +
-    (budget >= 0 ? "positive" : "negative") + '"><small>Map budget</small>' + usd(budget) +
+    (budget >= 0 ? "positive" : "negative") + '"><small>Map budget</small>' + usd(budget, 6) +
     '<small>per attempt</small></div></div>').join(""));
   byId("uncertainty").hidden = false;
   const lines = [1, 30].flatMap(depth => ["unaided", "perfect"].map(arm => {
@@ -65,17 +79,23 @@ function history() {
   html("blocks", table(["Books", "Arm", "Projects", "Success per project", "95% interval"], lines));
   if (summary.sessions !== 64) return;
   byId("influence").hidden = false;
+  const changes = [];
   const budgets = [1, 30].flatMap(depth => {
     const sample = filtered().filter(r => r.depth === depth);
+    const base = contrast(sample, viewName()).budget;
     return [...new Set(sample.map(r => r.seed))].sort((a, b) => a - b).map(seed => {
       const project = sample.filter(r => r.seed === seed);
       const group = contrast(project, viewName());
       const remainder = contrast(sample.filter(r => r.seed !== seed), viewName());
+      if (base * remainder.budget < 0) {
+        changes.push("Omitting project " + seed + " reverses the comparison at " + depth * 8 + " records.");
+      }
       return [depth, seed, project[0].explicit ? "Explicit" : "Indirect", group.u.n,
-        usd(group.u.cost, 4), usd(group.g.cost, 4), usd(group.budget, 4), usd(remainder.budget, 4)];
+        usd(group.u.cost, 5), usd(group.g.cost, 5), usd(group.budget, 6), usd(remainder.budget, 6)];
     });
   });
   html("byProject", table(["Books", "Project", "Supplier", "Pairs", "Unaided", "Guided", "Budget", "Without project"], budgets));
+  set("sensitivity", changes.join(" "));
 }
 
 function choosePair() {
@@ -180,9 +200,9 @@ function scenario() {
     limit < -1e-10 ? "Even free capture exceeds the cost target" :
       "Capture ceiling after backfill " + usd(Math.max(0, limit), 6) + " per assignment";
   html("scenarioResult", "<strong>" + (prepared ? "Example · " : "") + decision(a, b, p, minimum) + "</strong>" +
-    "Map budget per guided repair " + usd(observed.budget) + "<br>" +
+    "Map budget per guided repair " + usd(observed.budget, 6) + "<br>" +
     allowance + "<br>" +
-    (p * 12.5).toFixed(2) + " corrections per 100 assignments · Map upkeep " + usd(fixed) + " per cycle<br>" +
+    (p * 12.5).toFixed(2) + " corrections per 100 assignments · Map upkeep " + usd(fixed, 6) + " per cycle<br>" +
     "Equal cost per success at p &nbsp; " + roots + "<br>" +
     table(["Per cycle", "Unaided", "Guided"], [
       ["Expense", usd(left.cost), usd(right.cost)], ["Success", pct(left.success), pct(right.success)],

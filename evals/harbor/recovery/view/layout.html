@@ -45,7 +45,7 @@
  <p class="note" id="costnote"></p>
  <div id="bars" aria-live="polite"></div>
  <div class="caption" id="barcaption">Bar length shows estimated dollars per complete restoration, including failed attempts.
- The price of the list itself is unknown. The most we could pay per guided attempt to tie unaided recovery is the <b>map budget</b>.</div>
+ The most we could pay per guided attempt to tie unaided recovery is the <b>map budget</b>. A negative value means guided repair already costs more before paying for the list. <b id="sensitivity"></b></div>
  <details id="uncertainty" hidden><summary>Restoration rates by independent project</summary>
   <div class="scroll" id="blocks"></div>
   <p class="caption">The project is the independent unit. Intervals use a two-sided 95% Hoeffding bound on project-level fractions. They assume independent projects, allow dependence within each project and are descriptive for this small feasibility sample.</p>
@@ -97,9 +97,9 @@
     <label>Guided success (%)<input id="gRate" type="number" min="0" max="100" step="1" value="90"></label>
    </div>
    <label>Ordinary cost per cycle ($)<input id="ordinary" type="number" min="0" max="9999" step=".01" value="0"></label>
-   <label>Backfill once ($)<input id="setup" type="number" min="0" max="9999" step=".01" value="0"></label>
+   <label>Backfill once ($)<input id="setup" type="number" min="0" max="9999" step=".0001" value="0"></label>
    <label>Amortize over cycles<select id="horizon"><option>1</option><option>10</option><option selected>30</option><option>100</option></select></label>
-   <label>Capture per assignment ($)<input id="capture" type="number" min="0" max="999" step=".001" value="0"></label>
+   <label>Capture per assignment ($)<input id="capture" type="number" min="0" max="999" step=".000001" value="0"></label>
    <label>Minimum repair success <output id="rmin"></output></label>
    <input id="accuracy" type="range" min="0" max="100" step="1" value="90" aria-label="Minimum repair success">
   </div>
