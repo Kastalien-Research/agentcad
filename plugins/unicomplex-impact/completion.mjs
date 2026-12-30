@@ -2,16 +2,16 @@
 // application output. PreToolUse reviews the exact index before commit,
 // and Stop checks the actual commit before sending a terminal Hub command.
 import { execFileSync } from "node:child_process";
-import { createHash, createPrivateKey, createPublicKey, randomUUID, sign, verify } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID, verify } from "node:crypto";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import { ask, candidate, commitBytes, verifier } from "./verifier.mjs";
 import { invocation } from "./exercise.mjs";
 import { hookActor, projectLocation } from "./project.mjs";
 
 const missing = "UNVERIFIED. Claim one Hub assignment, declare its intent, stage only that change and run the actual application with UC_DIRECT_USE=1 in Bash. Its output goes to the independent reviewer. Then run git commit -m separately.";
-const unavailable = "The project has no host verification key. Run Unicomplex project setup on the intended Hub before publishing. Existing enrollments are preserved.";
 const hash = v => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const command = input => input.tool_input?.command?.trim() ?? "";
 function git(cwd, ...args) {
@@ -19,41 +19,32 @@ function git(cwd, ...args) {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 10000 }).trimEnd();
 }
 
-function keys(project) {
-  const dir = join(project.state, "verification");
-  const file = join(dir, "host.pem");
-  if (!existsSync(file)) throw new Error(unavailable);
-  for (const name of [dir, file]) {
-    const s = lstatSync(name);
-    if (s.uid !== process.getuid() || s.mode & 0o077 || realpathSync(name) !== name ||
-        (name === dir ? !s.isDirectory() : !s.isFile() || s.nlink !== 1)) throw new Error("Unsafe host verification key.");
-  }
-  const key = createPrivateKey(readFileSync(file));
-  const pub = createPublicKey(key);
-  if (pub.export({ format: "der", type: "spki" }).toString("hex") !==
-      JSON.parse(readFileSync(join(dir, "review-key.json"))).publicKey) throw new Error("Deployment key mismatch.");
-  return { key, pub };
-}
 function journal(project) {
   const db = new DatabaseSync(project.file);
   db.exec(`PRAGMA busy_timeout=4000;
+    CREATE TABLE IF NOT EXISTS local_observations (
+      id TEXT PRIMARY KEY, session TEXT, tree TEXT, body TEXT
+    );
     CREATE TABLE IF NOT EXISTS direct_use (
       id TEXT PRIMARY KEY, session TEXT, tree TEXT, body TEXT, signature TEXT
     )`);
   return db;
 }
-function record(db, key, body) {
-  const json = JSON.stringify(body);
-  db.prepare("INSERT INTO direct_use VALUES (?,?,?,?,?)").run(body.id, body.session, body.tree, json,
-    sign(null, Buffer.from(json), key).toString("hex"));
+// Local observations are triggers only. They cannot authorize a write.
+// Only a reply already checked against the deployment pin enters direct_use.
+function record(db, { record: r, envelope }) {
+  db.prepare("INSERT INTO direct_use VALUES (?,?,?,?,?)").run(r.id, r.session, r.tree,
+    envelope.signed, envelope.signature);
 }
 function history(db, pub, session, tree) {
   return db.prepare("SELECT * FROM direct_use WHERE session=? AND tree=? ORDER BY rowid DESC LIMIT 32")
-    .all(session, tree).map(row => {
-      if (!verify(null, Buffer.from(row.body), pub, Buffer.from(row.signature, "hex"))) throw new Error("Invalid observation.");
+    .all(session, tree).flatMap(row => {
+      // Retain older signatures for the audit trail, without accepting
+      // them for a new reviewer lifetime.
+      if (!verify(null, Buffer.from(row.body), pub, Buffer.from(row.signature, "hex"))) return [];
       const value = JSON.parse(row.body);
       if (value.session !== session || value.tree !== tree || value.id !== row.id) throw new Error("Observation binding changed.");
-      return value;
+      return [value];
     });
 }
 const identity = actor => ({ workspaceId: actor.workspaceId, agentId: actor.agentId });
@@ -117,11 +108,12 @@ async function observe(host, input) {
   }
   const db = journal(project);
   try {
-    record(db, keys(project).key, { id: randomUUID(), session: input.session_id, tree, host, binding,
+    const local = { id: randomUUID(), session: input.session_id, tree, host, binding,
       base, reportOnly, entry, source, command: cmd, stdout, lossless,
       ...(lossless && { launcherSource: readFileSync(join(import.meta.dirname, "exercise.mjs"), "utf8"),
         result: JSON.parse(typeof response === "string" ? response : response.stdout ?? response.output) }),
-      at: Date.now() });
+      at: Date.now() };
+    db.prepare("INSERT INTO local_observations VALUES (?,?,?,?)").run(local.id, local.session, local.tree, JSON.stringify(local));
   } finally { db.close(); }
 }
 
@@ -131,7 +123,7 @@ function published(problem, actor, project, pub, tree, head) {
   if (!signed || !signature || !verify(null, Buffer.from(signed), pub, Buffer.from(signature, "hex"))) return false;
   const claim = JSON.parse(signed);
   const out = claim.update.output;
-  if (claim.version !== "uc.review/1" || claim.workspaceId !== actor.workspaceId ||
+  if (claim.version !== "uc.review/2" || claim.workspaceId !== actor.workspaceId ||
       claim.teamRunId !== actor.teamRunId || claim.agentId !== problem.assignedTo ||
       claim.update.problemId !== problem.id || !claim.directUse || !claim.approved ||
       out.tree !== tree || out.attempt !== problem.output?.attempt) return false;
@@ -198,62 +190,67 @@ async function checkCompletion({ host, cwd, input, action, actor }) {
   if (!exactCommand(cwd, action, input)) return "Use a separate git commit -m, git push origin HEAD or gh pr create for this branch.";
   const head = git(cwd, "rev-parse", "HEAD");
   const tree = action === "commit" ? git(cwd, "write-tree") : git(cwd, "rev-parse", "HEAD^{tree}");
-  const { key, pub } = keys(project);
-  if (!open.length && problems.some(p => published(p, actor, project, pub, tree, head))) {
-    await permit(project, input, actor, host, action, tree, head, key);
+  const authority = verifier(project);
+  if (!open.length) {
+    const accepted = problems.find(p => published(p, actor, project, authority.pub, tree, head));
+    if (!accepted || action === "commit") return missing;
+    await permit(project, input, actor, host, action, tree, head, authority, accepted.output.reviewId);
     return null;
   }
   if (open.length !== 1 || process.env.UNICOMPLEX_SUPERVISOR) return missing;
   const binding = await assignment(actor, open[0]);
+  const session = input.session_id;
   const db = journal(project);
   try {
-    const rows = history(db, pub, input.session_id, tree)
-      .filter(r => !r.action && r.host === host && hash(r.binding) === hash(binding));
-    const latest = rows[0];
-    const session = input.session_id;
-    if (action === "commit") {
-      const evidence = rows.filter(r => r.base === head && r.stdout);
-      if (!evidence.length || git(cwd, "diff", "--no-ext-diff", "--no-textconv", "--name-only", tree, "--")) return missing;
-      const names = git(cwd, "diff", "--no-renames", "--name-only", "-z", head, tree).split("\0").filter(Boolean);
-      if (!names.length || !names.every(name => binding.scopes.some(s => name === s || name.startsWith(s + "/")))) return "The staged files do not match the declared write scopes.";
-      const artifact = git(cwd, "diff", "--no-ext-diff", "--no-textconv", "--binary", head, tree);
-      const { adversarialReview } = await import("./dist/reviewer.mjs");
-      const report = await adversarialReview({ implementer: host, revision: tree, task: binding.task, artifact,
-        evidence: { base: head, tree, session, observations: evidence } });
-      record(db, key, { id: report.runId, session, host, tree, binding, base: head, report, at: Date.now() });
-      if (!report.approved) return "Independent review refused. " + report.findings.join(" ");
-      if (tree !== git(cwd, "write-tree") || head !== git(cwd, "rev-parse", "HEAD") ||
-          hash(binding) !== hash(await assignment(actor, open[0])) || (await actor.pending()).some(i => i.severity === "blocking")) return missing;
-      await permit(project, input, actor, host, action, tree, head, key);
-      return null;
-    }
-    if (latest?.reportOnly && action === "stop" && latest.base === head && latest.stdout) {
-      const { adversarialReview } = await import("./dist/reviewer.mjs");
-      const report = await adversarialReview({ implementer: host, revision: head, task: binding.task,
-        artifact: latest.stdout, evidence: { observation: latest, tree, revision: head } });
-      record(db, key, { id: report.runId, session, host, tree, binding, base: head, report, at: Date.now() });
-      if (!report.approved) return report.findings.join(" ");
-      latest.report = report;
-    } else if (!latest?.report?.approved || latest.report.provider === host || latest.report.revision !== tree ||
-        git(cwd, "show", "-s", "--format=%P", head) !== latest.base) return missing;
-    if (head !== git(cwd, "rev-parse", "HEAD") || (await actor.pending()).some(i => i.severity === "blocking") ||
-        hash(binding) !== hash(await assignment(actor, open[0]))) return missing;
-    // Stop checks the result of the commit, never the agent's account of it.
-    const report = latest.report;
-    const update = { problemId: binding.problemId, status: "resolved", intentGeneration: binding.generation,
-      resolution: "Independently verified " + (latest.reportOnly ? "report at " : "commit ") + head,
-      output: { tree, revision: head, kind: latest.reportOnly ? "report" : "commit",
-        attempt: latest.id, reviewId: report.runId, ...(latest.reportOnly && { answer: latest.stdout }) } };
-    const reviewedAt = Date.now();
-    const signed = JSON.stringify({ version: "uc.review/1", ...identity(actor), teamRunId: actor.teamRunId,
-      implementer: host, reviewer: report.provider, reviewDigest: hash(report), evidenceDigest: report.evidenceSha256,
-      directUse: true, approved: true, reviewedAt, expires: reviewedAt + 60_000, update });
-    const signature = sign(null, Buffer.from(signed), key).toString("hex");
-    await actor.hub("updateProblem", { ...identity(actor), ...update, completion: { signed, signature },
-      command: { teamRunId: actor.teamRunId, id: "verified-" + latest.id + "-" + reviewedAt } });
+    const current = async () => head === git(cwd, "rev-parse", "HEAD") &&
+      tree === git(cwd, "write-tree") && !(await actor.pending()).some(i => i.severity === "blocking") &&
+      hash(binding) === hash(await assignment(actor, open[0]));
+    const match = r => r.host === host && r.agentId === binding.agentId &&
+      r.workspaceId === binding.workspaceId && r.teamRunId === binding.teamRunId &&
+      r.problemId === binding.problemId && r.generation === binding.generation &&
+      r.tree === tree && r.session === session;
+    let review = history(db, authority.pub, session, tree).find(r =>
+      r.version === "uc.inspection/2" && match(r) && r.kind === "commit");
+    const local = db.prepare("SELECT body FROM local_observations WHERE session=? AND tree=? ORDER BY rowid DESC LIMIT 32")
+      .all(session, tree).map(row => JSON.parse(row.body)).find(r =>
+        r.host === host && r.base === head && r.stdout && hash(r.binding) === hash(binding));
+    if (action === "commit" || (action === "stop" && local?.reportOnly)) {
+      if (!local || local.reportOnly !== (action === "stop") ||
+          git(cwd, "diff", "--no-ext-diff", "--no-textconv", "--name-only", tree, "--") || !(await current())) return missing;
+      const files = candidate(cwd, head, tree);
+      if (action === "commit" && (!files.length || !files.every(f =>
+        binding.scopes.some(s => f.path === s || f.path.startsWith(s + "/"))))) {
+        return "The staged files do not match the declared write scopes.";
+      }
+      const kind = action === "commit" ? "commit" : "report";
+      const reply = await ask(authority, { method: "inspect", ...identity(actor), teamRunId: actor.teamRunId,
+        problemId: binding.problemId, generation: binding.generation, host, session, base: head,
+        tree, files, candidate: { kind } });
+      review = reply.record;
+      if (!match(review) || review.kind !== kind || review.base !== head) return missing;
+      record(db, reply);
+      if (!review.report.approved) return "Independent review refused. " + review.report.findings.join(" ");
+      if (!(await current())) return missing;
+      if (kind === "commit") {
+        await permit(project, input, actor, host, action, tree, head, authority, review.id);
+        return null;
+      }
+      if (review.answer.trimEnd() !== local.stdout.trimEnd()) return "Report output changed during independent use.";
+    } else if (action !== "stop" || !review?.report.approved || review.report.revision !== tree ||
+        git(cwd, "show", "-s", "--format=%P", head) !== review.base) return missing;
+    if (!(await current())) return missing;
+    const { envelope, record: sealed } = await ask(authority, { method: "finish", reviewId: review.id,
+      revision: head, ...(review.kind === "commit" && { commit: commitBytes(cwd, head) }) });
+    const { update } = sealed;
+    if (sealed.agentId !== actor.agentId || sealed.workspaceId !== actor.workspaceId ||
+        sealed.teamRunId !== actor.teamRunId || update.problemId !== binding.problemId ||
+        update.intentGeneration !== binding.generation || update.output.tree !== tree ||
+        update.output.revision !== head || update.output.reviewId !== review.id || !(await current())) return missing;
+    await actor.hub("updateProblem", { ...identity(actor), ...update, completion: envelope,
+      command: { teamRunId: actor.teamRunId, id: "verified-" + review.id } });
     const after = await tasks(actor);
-    if (!after.problems.some(p => p.id === binding.problemId && p.completion?.signature === signature)) return missing;
-    await permit(project, input, actor, host, action, tree, head, key);
+    if (!after.problems.some(p => p.id === binding.problemId && p.status === "resolved" &&
+        p.completion?.signature === envelope.signature && p.output?.revision === head)) return missing;
     return null;
   } finally { db.close(); }
 }
@@ -265,17 +262,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href && process.arg
 
 // The native review hook authorizes a single exact Git action. Git itself
 // consumes the signed permit, including when invoked from a shell script.
-async function permit(project, input, actor, host, action, tree, head, key) {
-  if (!["commit", "push"].includes(action)) return;
-  // The trusted native hook has Hub access. Git can run inside a network-
-  // restricted client. Check live immediately before issuing its permit.
+async function permit(project, input, actor, host, action, tree, head, authority, reviewId) {
+  if (action !== "commit" && action !== "push") return;
   if ((await actor.pending()).some(i => i.severity === "blocking")) throw new Error(missing);
+  const reply = await ask(authority, { method: "permit", reviewId, action, tree, head, host, session: input.session_id,
+    agentId: actor.agentId, worktree: project.worktree });
+  const r = reply.record;
+  if (r.action !== action || r.tree !== tree || r.head !== head || r.reviewId !== reviewId ||
+      r.session !== input.session_id || r.host !== host || r.expires <= Date.now()) throw new Error(missing);
   const db = journal(project);
-  try {
-    record(db, key, { id: randomUUID(), session: input.session_id, tree, head, host,
-      agent: actor.agentId, workspace: actor.workspaceId, team: actor.teamRunId, action,
-      worktree: project.worktree, expires: Date.now() + 5000 });
-  } finally { db.close(); }
+  try { record(db, reply); } finally { db.close(); }
 }
 
 // Git is also used by people working outside a client. A tty or the
@@ -329,14 +325,12 @@ async function gitCheck(action) {
   }
   const db = new DatabaseSync(project.file, { readOnly: true });
   try {
-    const keyFile = join(project.state, "verification", "review-key.json");
-    const pub = createPublicKey({ key: Buffer.from(JSON.parse(readFileSync(keyFile)).publicKey, "hex"),
-      format: "der", type: "spki" });
+    const { pub } = verifier(project);
     if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='direct_use'").get()) throw new Error(missing);
     const permit = db.prepare("SELECT session FROM direct_use WHERE tree=? ORDER BY rowid DESC LIMIT 1").get(tree);
     if (!permit) throw new Error(missing);
     const [r] = history(db, pub, permit.session, tree);
-    if (r?.action !== action || r.head !== head || r.expires <= Date.now() || r.worktree !== cwd) throw new Error(missing);
+    if (r?.version !== "uc.permit/2" || r.action !== action || r.head !== head || r.expires <= Date.now() || r.worktree !== cwd) throw new Error(missing);
     const actor = hookActor(r.host, cwd, r.session);
     if (r.workspace !== actor.workspaceId || r.agent !== actor.agentId || r.team !== actor.teamRunId ||
         !/^[a-f0-9-]{36}$/.test(r.id)) throw new Error(missing);

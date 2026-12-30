@@ -58,13 +58,13 @@ export async function protectedHub(url, token) {
 export async function setup(cwd) {
   execFileSync("git", ["rev-parse", "--verify", "HEAD^{commit}"], { cwd });
   if (realpathSync(cwd) !== projectLocation(cwd).worktree) throw new Error("Select a Git project root.");
+  const { publicFile } = authority(cwd, true);
   const { file, token } = hostKey(cwd, true);
   const port = process.env.UNICOMPLEX_HUB_PORT || "1731";
   const url = "http://127.0.0.1:" + port + "/mcp/modern";
   const enrolled = projectEndpoint(cwd);
   if (enrolled && enrolled !== url) throw new Error("Refusing to replace the existing Hub enrollment.");
   const image = execFileSync(join(repo, "scripts/celld-image.sh"), { encoding: "utf8" }).trim();
-  const { publicFile } = authority(cwd, true);
   const env = { ...process.env, UNICOMPLEX_HUB_TOKEN_FILE: file, CELLD_IMAGE: image,
     UNICOMPLEX_REVIEW_KEY_FILE: publicFile };
   execFileSync("docker", ["compose", "-f", "docker-compose.yml", "-f", "docker-compose.sandvault.yml",

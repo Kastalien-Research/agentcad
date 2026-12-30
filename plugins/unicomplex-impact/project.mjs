@@ -281,8 +281,8 @@ export async function sessionStart(host, input) {
     const key = sessionKey(db, host, input.session_id);
     const actor = await joinSession(db, ...key);
     const project = projectLocation(input.cwd);
-    const deployment = existsSync(join(project.state, "verification", "review-key.json")) ? "" :
-      "This enrollment predates signed completion. Read and discuss normally. Before publishing, run scripts/setup-project.sh for this project from the trusted Unicomplex checkout to provision the verifier on its intended Hub. Keep the existing enrollment.";
+    const deployment = existsSync(join(project.state, "verification", "verifier.json")) ? "" :
+      "No independent verifier is pinned. Read and discuss normally. Publishing and completion require operator setup with the verifier's public descriptor. Keep the existing enrollment.";
     const context = `Unicomplex has joined this project for you. Your workspaceId is ${actor.workspaceId} and your agentId is ${actor.agentId}. Use the Unicomplex Hub MCP tools for this workspace. For each assigned task, create or claim its problem and declare your read/write scopes, contract references or assumptions with a future leaseUntil. Supply command.teamRunId ${actor.teamRunId} and a fresh command.id for each logical mutation. Reuse that ID for a retry. Report relevant changes with recordWorkChange. When you receive an impactId, find it with listImpacts, read its change via readWorkspaceEvents, discuss it in the target problem's channel and call acknowledgeImpact with accepted or not_applicable. A blocking response stays pending with respondedAt until the sender calls acknowledgeImpact with disposition cleared. You may end your turn after responding, while work stays held. A repeated impactId may indicate clearance. Recheck listImpacts before resuming. If you sent the change, read the discussion and clear the impact when it is addressed. Record a further work change if your response affects another task.`;
     const role = key[0] === "supervisor" ? "You are the trusted host supervisor. Delegate substantive work by default with unicomplex_supervisor.launch_worker. Workers join this workspace and handle their own task bindings. Keep coordination, final review and publishing on the host. If the guest is unavailable, report the failure and never launch an unprotected substitute.\n" : "";
     const publish = key[0] === "supervisor" ? "" : [
@@ -290,7 +290,7 @@ export async function sessionStart(host, input) {
       "Stage the exact files, then exercise the real program with UC_DIRECT_USE=1 before the command in Bash.",
       "For a read-only task whose output is the program result, use UC_DIRECT_USE=report instead. Stop reviews that output without a commit.",
       "Use a tracked executable, node, python3 or ruby entry point. To preserve final newlines run UC_DIRECT_USE=1 node " + join(import.meta.dirname, "exercise.mjs") + " node <tracked-program>.",
-      "The hook retains stdout privately and sends it to the opposite CLI for independent review. Keep secrets out of stdout.",
+      "The hook records stdout privately. The independent verifier runs the approved application again in isolation and obtains cross-family review. Keep secrets out of stdout.",
       "Use plain git commit -m with your message. The hook requests the review. Stop verifies the committed revision.",
     ].join(" ");
     console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart",

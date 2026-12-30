@@ -3,11 +3,9 @@
 // scoped to the exact run, output and current assignment. Only the verifier
 // holds the receipt. Reloading a worker JSON file cannot confer authority.
 import { execFileSync } from "node:child_process";
-import { sign } from "node:crypto";
 import { dirname } from "node:path";
-import { readFileSync } from "node:fs";
 import { digest } from "../acceptance/files.mjs";
-import { adversarialReview } from "./reviewer.mjs";
+import { ask, candidate, commitBytes } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { authority } from "./key.mjs";
 
 const unverified = () => { throw new Error("UNVERIFIED. Re-run the live assignment and obtain independent review for this exact output."); };
@@ -30,11 +28,23 @@ export function releaseHook(project, gate, journal) {
       { cwd: bundle.bundle ? dirname(bundle.bundle) : project.cwd, encoding: "utf8" }).trim();
     const evidence = { session: w.session, client: w.client, guest: w.guest, hooks: seen, observations, tree };
     const exact = digest(binding(w));
-    const artifact = ["Revision " + w.reviewed, "Files " + JSON.stringify(bundle.files),
-      "Changes", bundle.patch ? readFileSync(bundle.patch, "utf8") : "", "Answer", w.answer ?? ""].join("\n");
-    const report = await adversarialReview({ implementer: w.client, revision: w.reviewed,
-      task: observations[0].source, artifact, evidence });
-    const record = { report, evidence, binding: exact, worker: w.id };
+    const cwd = bundle.bundle ? dirname(bundle.bundle) : project.cwd;
+    const { record: receipt, envelope } = await ask(authority(project.cwd), {
+      method: "inspect", workspaceId: w.workspaceId, teamRunId: w.teamRunId, agentId: w.agentId,
+      generation: w.generation, problemId: w.problemId, host: w.client, session: w.session, base: w.base, tree,
+      files: candidate(cwd, w.base, tree),
+      candidate: { kind: "managed", worker: w.id, attempt: w.attempt, supervisor: project.agentId,
+        pin: w.pin, answer: w.answer ?? "", sourceId: w.sourceId,
+        revision: w.reviewed, commit: commitBytes(cwd, w.reviewed) },
+    });
+    const { report } = receipt;
+    if (receipt.host !== w.client || receipt.agentId !== w.agentId || receipt.tree !== tree ||
+        receipt.session !== w.session || receipt.worker !== w.id || receipt.attempt !== w.attempt ||
+        receipt.problemId !== w.problemId || receipt.generation !== w.generation || receipt.pin !== w.pin ||
+        receipt.supervisor !== project.agentId || receipt.answer !== (w.answer ?? "") ||
+        receipt.workspaceId !== w.workspaceId || receipt.teamRunId !== w.teamRunId ||
+        receipt.kind !== "managed" || receipt.id !== report.runId || report.revision !== w.reviewed) unverified();
+    const record = { report, evidence, binding: exact, worker: w.id, envelope };
     journal.prepare("INSERT INTO output_reviews VALUES (?,?)").run(report.runId, JSON.stringify(record));
     if (report.approved && exact === digest(binding(w))) {
       verified.set(w.id, { report, tree, binding: exact, digest: digest(record) });
@@ -50,18 +60,20 @@ export function releaseHook(project, gate, journal) {
     if (!saved || digest(JSON.parse(saved.record)) !== r.digest) unverified();
     return r;
   }
-  function seal(w) {
-    const { report, tree, digest: reviewDigest } = requireCurrent(w);
-    const update = { problemId: w.problemId, status: "resolved", intentGeneration: w.generation,
-      resolution: "Independently verified revision " + w.reviewed,
-      output: { revision: w.reviewed, tree, pin: w.pin, worker: w.id, attempt: w.attempt, answer: w.answer ?? "", reviewId: report.runId } };
-    const reviewedAt = Date.now();
-    const signed = JSON.stringify({ version: "uc.review/1", workspaceId: w.workspaceId,
-      agentId: w.agentId, supervisor: project.agentId, teamRunId: w.teamRunId, implementer: w.client, reviewer: report.provider,
-      evidenceDigest: report.evidenceSha256, reviewDigest, directUse: true, approved: true,
-      reviewedAt, expires: reviewedAt + 60_000, update });
-    const signature = sign(null, Buffer.from(signed), authority(project.cwd).key).toString("hex");
-    return { ...update, completion: { signed, signature } };
+  async function seal(w) {
+    const { report, tree } = requireCurrent(w);
+    const { record, envelope } = await ask(authority(project.cwd),
+      { method: "finish", reviewId: report.runId, revision: w.reviewed });
+    requireCurrent(w);
+    const { update } = record;
+    const out = update.output;
+    if (record.workspaceId !== w.workspaceId || record.teamRunId !== w.teamRunId ||
+        record.agentId !== w.agentId || record.supervisor !== project.agentId ||
+        update.problemId !== w.problemId || update.intentGeneration !== w.generation ||
+        out.reviewId !== report.runId || out.revision !== w.reviewed || out.tree !== tree ||
+        out.worker !== w.id || out.attempt !== w.attempt || out.pin !== w.pin ||
+        out.answer !== (w.answer ?? "")) unverified();
+    return { ...update, completion: envelope };
   }
   return { inspect, seal, requireCurrent, invalidate: id => verified.delete(id) };
 }

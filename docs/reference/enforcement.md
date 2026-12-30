@@ -1,31 +1,94 @@
 # What can authorize a result
 
-**Deployment blocker. Ordinary host sessions share the verifier's account.**
-A program running as that account can read the private key indirectly
-and sign its own approval. The cell checks a signature, but that signature
-cannot establish who ran the review while the key is accessible to the
-implementer. Treat these deployments as unverified. A trusted service in
-a separate security boundary must own the signing key, obtain its own
-measurements and run the opposite-family reviewer before signing.
+**Draft only. Do not deploy.** The earlier implementation allowed an
+ordinary application to read the host signing key and approve its own work.
+The replacement has no private key file. The two-profile approval path
+still needs independent direct use, including a real attempt to get a
+false approval from another process in the review profile. Earlier proofs
+using the host key do not qualify this version.
 
-A problem stays open unless the deployed workspace verifies the host signature
-over the exact output, reviewer, evidence, workspace, owner, generation and
-team run. The owner must hold a current intent and have no pending blocking
-impacts. Another member cannot close the problem. The filesystem backend
-cannot issue verified terminal results. It still reads previously saved
-terminal problems.
+A problem stays open until the cell verifies a review for the exact output,
+owner, workspace, intent generation and team run. The owner must hold an
+active intent and have no pending blocking impact. Another member cannot
+close it. Historical terminal problems remain readable. The filesystem
+backend cannot issue new verified terminal results.
 
-## Installation and upgrade
+## Who does what
 
-Run `./scripts/setup-project.sh /absolute/path/to/project` from a trusted
-checkout when a deployment change is authorized. This **rebuilds the Hub**.
-Keep the original state directory, project marker and endpoint. Setup
-creates the verification key outside the worktree, mounts the public half
-for the cell deployer and installs Git pre-commit and pre-push checks.
-Use `--host-only` only for a host-only deployment. Do not replace a protected
-Hub or reassign an existing workspace.
+| Process | Authority |
+| --- | --- |
+| Ordinary Claude Code or Codex | Requests a review from a native hook. Its local stdout record triggers a check and cannot grant one. |
+| Managed worker | Runs in the existing SandVault `default` profile. Has no publication key. |
+| Operator's verifier | Reads the assignment from celld, reconstructs the changes against an independently pinned Git base, measures the output, and owns the private pipe to the reviewer. |
+| SandVault `review` process | Runs the real opposite-family reviewer and holds a process-lifetime non-extractable Ed25519 key. It publishes only the public descriptor. |
+| Workspace cell | Checks the signature against its deployed public key and rechecks assignment and blocking impacts at the write. |
 
-If an existing project has no review key, the client reports the missing
+One process in `review` retains the signing key in memory. A second shell
+in that profile does not inherit its pipe or key. A user who can run the
+SandVault launcher can start another shell in that profile. File ownership
+alone cannot establish review. Changing the descriptor on a client cannot
+replace the public key of a running cell.
+
+The verifier accepts only a challenge, an inspection request, a specific
+Git permit request or the finalization of an existing inspection. It
+accepts no command strings, public keys, measurements, reviewer endpoints
+or verdicts from the applicant. The guest checks the native application
+signatures. Both reviewers must approve, one after the other, if the
+operator has no independently authenticated family binding. An approval
+covers the exact staged tree. The service reads the final commit bytes,
+verifies a single parent and tree and binds the resulting revision to
+the signed update. A replay cannot renew a signature's lifetime.
+
+## Isolated installation and upgrade
+
+Use a disposable workspace and a trusted checkout. Never run these steps
+against a standing Hub without separate deployment authorization.
+`node scripts/enforcement/verifier.mjs identity` is a read-only check of
+the host, existing `default` worker and separate `review` account. It
+does not build a profile. The launch uses `--no-build` and has no fallback.
+Both native CLIs must have their own working login in `review`. Do not
+copy a host login or Hub token to either guest.
+
+The verifier runs outside both clients. Use a private directory (0700)
+outside the checkout. Its `policy.json` (0600) starts with the observed
+numeric `clientUid`, `guestUid` and the application's approved argument
+lists, for example `"applications": [["node", "app.cjs"]]`. The operator
+selects these in advance. The client cannot substitute a test command.
+For managed work, preserve the exact original request as `managedSource`,
+including trailing newlines. The reviewer receives the source, candidate
+changes and independently collected evidence. Keep secrets out of all three.
+
+Run the following from the operator's terminal with a Node release that
+supports `--disable-sigusr1`.
+
+```sh
+node --disable-sigusr1 scripts/enforcement/verifier.mjs serve /private/path/to/state
+```
+
+The verifier prints the path of the new public descriptor. In a separate
+trusted terminal set `UNICOMPLEX_REVIEW_KEY_FILE` to that path before
+`./scripts/setup-project.sh /absolute/path/to/project`. Setup **rebuilds the
+Hub**. It pins the descriptor, mounts the public key for the cell deployer
+and installs Git pre-commit and pre-push checks. A missing descriptor
+or a different existing pin stops setup. Never replace a standing Hub.
+Use `--host-only` only for an authorized host-only deployment.
+
+Before review, supply the verified `workspaceId`, `teamRunId`, loopback
+`hub` URL ending in `/mcp/modern`, operator-owned self-contained bare
+Git mirror path `repository` and 40-digit starting commit `base` in the
+policy. For managed work include `supervisor` with the actual supervisor
+agent ID. A protected Hub needs its credential at `hub-token` (0600) in the
+operator directory. Type `bind` on the verifier terminal to confirm the
+initial enrollment. A fully populated policy binds at startup. Existing
+fields cannot be changed at bind. Subsequent policy changes hold review.
+
+For disposable trials set `UC_TRIAL_PUBLIC_DESCRIPTOR` instead. The trial
+drivers use independent state and print binding details for completion
+trials. `UC_TRIAL_BIND_INTERACTIVELY=1` pauses an interactive driver before
+it checks the signed binding. Only the verifier terminal can bind a new
+workspace. Do not share the trial descriptor with a live deployment.
+
+If an existing project has no verifier pin, the client reports the missing
 setup at startup. Discussion remains available. A bare success claim cannot
 substitute for a key. Check that the project ID and endpoint are unchanged
 after setup. Existing hooks and custom Git hook paths are preserved. An
@@ -60,12 +123,13 @@ and review their hashes in the client.
 2. Exercise the actual tracked program in Bash. For example, run
    `UC_DIRECT_USE=1 node app.cjs`. The PostToolUse hook attaches the result
    to the session and staged tree. It records the program source and stdout
-   privately and sends them to the other signed-in CLI for review. Keep
-   secrets out of both. For exact trailing whitespace also run
+   privately. The verifier runs the approved application in a fresh
+   directory in the default profile. It compares the actual tree and sends
+   its own observations to the reviewer. Keep secrets out of both. For exact trailing whitespace also run
    `UC_DIRECT_USE=1 node /absolute/path/to/plugins/unicomplex-impact/exercise.mjs node app.cjs`.
    That launcher captures the process output before the client renders it.
-3. Run a separate `git commit -m 'message'`. The host checks the staged
-   paths, obtains the opposite-family adversarial review, then rechecks the
+3. Run a separate `git commit -m 'message'`. The hook checks the staged
+   paths, requests independent review, then rechecks the
    current assignment, tree and pending impacts. A missing observation,
    citation mismatch, incomplete review or refusal keeps the commit held.
    Git consumes a signed one-use permit for that index and parent. Its
@@ -89,8 +153,8 @@ or an agent statement cannot supply an approval.
 The supervisor takes `--request /private/path` after the project directory.
 Each exact file requirement occupies one line such as
 `Write notes/label.txt exactly "Delivered\\n"`. Keep the request file outside
-the checkout, owned by the operator with mode 0600. The host measures the
-reviewed Git object and calls the opposite native reviewer automatically.
+the checkout, owned by the operator with mode 0600. The verifier repeats the
+measurements against the reconstructed tree before requesting review.
 Both reviewer criteria must be strong and cite the packet. The cell checks
 the signed update independently. A worker resolution is separate from a
 product acceptance.
@@ -105,9 +169,8 @@ change, replies in the affected channel and responds with `accepted` or
 Only the sender can normally clear it with `acknowledgeImpact`, disposition
 `cleared` and a note. Re-read the impact on a clearance notification.
 
-If a sender is unavailable, the project owner can inspect the response with
-`node scripts/enforcement/clear-abandoned.mjs /path/to/project IMPACT_ID`
-in a local macOS terminal. The recovery path requires an explanation,
+If a sender is unavailable, the project owner can inspect the response by
+entering `clear IMPACT_ID` on the running verifier’s terminal. The recovery path requires an explanation,
 explicit confirmation and device-owner authentication. The approval covers
 that impact and recorded response only. A recipient must respond first.
 It cannot approve a result.
@@ -115,18 +178,28 @@ Interactive owner authentication still needs a live operator trial.
 
 ## Trust boundary and verification
 
-Sandboxed workers receive neither signing keys nor a host credential.
-Native hooks protect literal accesses to the verifier, enrollment and
-client settings. A process with unrestricted host-account access remains
-trusted. The shell hook checks directly named scripts for literal publication
+**Outstanding limits.** Only one pinned project, base and active review
+session are supported per isolated deployment. Exiting the reviewer
+destroys its private key. Existing records and public keys remain, but
+new work requires a fresh trusted pin and deployment. A restart cannot
+re-authorize old permits. The Git snapshot currently covers regular
+files, at most 256 changes and 10 MiB of base64 content. The application
+export allows at most 1,024 files and 8 MiB. Larger trees, links, merge
+commits and unsupported observations remain unverified.
+
+The installed operators, deployment control, running processes, native
+binaries, authenticated accounts and application environment must be
+trusted. This design does not claim protection from runtime compromise,
+debugger access, replacement of the Hub or a hostile deployment operator.
+No direct-use trial has established the two-profile boundary yet.
+The shell hook checks directly named scripts for literal publication
 commands and attempts to disable hooks. An indirect script can still invoke
 Git with `--no-verify`, automate another application or use a remote API.
 This leaves local publication outside those checks open. A five-second
 permit bounds the interval between
 the host's live impact check and Git's offline consumption. A new impact
 in that interval may miss the commit check. The Hub independently checks
-pending impacts when processing a terminal command. Those checks cannot
-establish the authenticity of review with a compromised signing key.
+pending impacts when processing a terminal command. An untrusted deployment cannot establish authentic review.
 
 The project Git relocation exercise changes a shared hooks path only in
 its temporary clone. Run it from the operator's terminal. The client guard

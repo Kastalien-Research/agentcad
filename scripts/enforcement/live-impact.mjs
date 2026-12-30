@@ -1,6 +1,7 @@
 // node scripts/enforcement/live-impact.mjs from the checkout after pnpm build:wiki.
 // Run the candidate plugin as real native hooks. No calls to a hook entry point,
 // injected replies, queue substitutes, global plugin installation or trust changes.
+import { trialPin } from "./trial-pin.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -367,7 +368,7 @@ try {
   Object.assign(process.env, {
     COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial", UNICOMPLEX_HUB_PORT: number,
     UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"), UNICOMPLEX_STATE_DIR: join(root, "state"),
-    UNICOMPLEX_REVIEW_KEY_FILE: join(root, "state/verification/review-key.json"), CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+    UNICOMPLEX_REVIEW_KEY_FILE: trialPin, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
   });
   mkdirSync(cwd);
   const git = (...args) => execFileSync("git", ["-c", "user.name=Shipping", "-c", "user.email=shipping@example.invalid",

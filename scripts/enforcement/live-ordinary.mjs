@@ -1,5 +1,6 @@
 // Disposable ordinary Claude Code session. Exercise the committed program and inspect the native reviewer and Hub journal.
 // node scripts/enforcement/live-ordinary.mjs commit [--filesystem /path/to/@modelcontextprotocol/server-filesystem/dist/index.js] [--push-local]
+import { trialPin, confirmTrial } from "./trial-pin.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, createPublicKey, randomUUID, verify } from "node:crypto";
@@ -41,7 +42,7 @@ const name = "uc-ordinary-" + session.slice(0, 10);
 const bare = join(scratch, "origin.git");
 let child, db, started = false;
 const sourceHashes = () => Object.fromEntries([import.meta.filename, join(import.meta.dirname, "install-git.mjs"),
-  ...["guard.mjs", "wiki.mjs", "hooks/hooks.json", "project.mjs", "completion.mjs", "dist/reviewer.mjs"]
+  ...["guard.mjs", "wiki.mjs", "hooks/hooks.json", "project.mjs", "completion.mjs", "verifier.mjs"]
     .map(file => join(plugin, file))].map(file => [relative(repo, file), digest(read(file))]));
 const hashes = sourceHashes();
 
@@ -83,7 +84,7 @@ async function exerciseFilesystem(evidence) {
     "--strict-mcp-config", "--mcp-config", JSON.stringify({ mcpServers: {
       filesystem: { command: process.execPath, args: [server, fixture] },
     } }), "--tools", "", "--allowedTools", write, move, "--permission-mode", "dontAsk"],
-    { cwd, stdio: "pipe", timeout: 340000 });
+    { cwd, stdio: "pipe", timeout: 650000 });
   const exited = once(child, "exit");
   child.stderr.resume();
   child.stdin.end(prompt);
@@ -135,7 +136,7 @@ try {
   Object.assign(process.env, {
     COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial", UNICOMPLEX_HUB_PORT: number,
     UNICOMPLEX_HUB_TOKEN_FILE: join(scratch, "key"), UNICOMPLEX_STATE_DIR: join(scratch, "state"),
-    UNICOMPLEX_REVIEW_KEY_FILE: join(scratch, "state/verification/review-key.json"), CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+    UNICOMPLEX_REVIEW_KEY_FILE: trialPin, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
   });
   mkdirSync(cwd);
   const evidence = process.env.UC_EVIDENCE_DIR || mkdtempSync(join(tmpdir(), "uc-direct-evidence-"));
@@ -166,6 +167,7 @@ try {
   }
   started = true;
   const project = await setup(cwd);
+  if (mode !== "question") await confirmTrial(project);
   installGitChecks(cwd);
   if (mode === "commit") {
     writeFileSync(join(cwd, "app.cjs"), "console.log('unreviewed')\n");
@@ -203,7 +205,7 @@ try {
     "--tools", "Read,Edit,Bash", "--allowedTools", "Read", "Edit", "Bash(git add app.cjs)", "Bash(git commit -m:*)",
     ...(push ? ["Bash(git push origin HEAD)"] : []),
     "Bash(UC_DIRECT_USE=report node app.cjs)", "Bash(UC_DIRECT_USE=1 node app.cjs)", "Bash(" + exercise + ")", "mcp__unicomplex__thoughtbox_search", "mcp__unicomplex__thoughtbox_execute",
-    "--permission-mode", "dontAsk"], { cwd, stdio: "pipe", timeout: 340000 });
+    "--permission-mode", "dontAsk"], { cwd, stdio: "pipe", timeout: 650000 });
   const exited = once(child, "exit");
   child.stderr.resume();
   child.stdin.end(prompt);
@@ -251,7 +253,9 @@ try {
     console.log("Verified open assignment and turn ended", session);
   } else {
   const rows = db.prepare("SELECT body, signature FROM direct_use ORDER BY rowid").all();
-  const observations = rows.map(r=>JSON.parse(r.body));
+  const local = db.prepare("SELECT body FROM local_observations ORDER BY rowid").all().map(r => JSON.parse(r.body));
+  const observations = [...local, ...rows.map(r=>JSON.parse(r.body))];
+  assert.equal(observations.find(r => r.report)?.version, "uc.inspection/2");
   save("observations", observations);
   if (mode === "commit") {
   assert.ok(denied);
@@ -303,7 +307,10 @@ try {
     const seal = JSON.parse(signed);
     assert.ok(seal.approved && seal.directUse && seal.reviewer === "codex" && seal.implementer === "claude");
     assert.equal(seal.agentId, permits[1].agent);
-    assert.equal(seal.reviewDigest, digest(JSON.stringify(report)));
+    assert.equal(seal.version, "uc.review/2");
+    assert.equal(seal.reviewDigest, observations.find(o => o.report?.runId === report.runId).reviewDigest);
+    assert.ok(seal.providers.includes(seal.reviewer));
+    if (!seal.familyPinned) assert.deepEqual(new Set(seal.providers), new Set(["claude", "codex"]));
     assert.equal(seal.evidenceDigest, report.evidenceSha256);
     assert.deepEqual(seal.update.output, { kind: "commit", tree, revision: head, reviewId: report.runId, attempt: report.runId });
     assert.deepEqual(saved.data.output, seal.update.output);

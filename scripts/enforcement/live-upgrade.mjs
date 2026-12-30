@@ -1,5 +1,6 @@
 // Run after pnpm build:wiki. Preserve the callbacks registered by the old
 // process while updating the files it invokes, as in a local plugin upgrade.
+import { trialPin } from "./trial-pin.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -116,7 +117,7 @@ try {
   Object.assign(process.env, {
     COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial", UNICOMPLEX_HUB_PORT: number,
     UNICOMPLEX_HUB_TOKEN_FILE: join(scratch, "key"), UNICOMPLEX_STATE_DIR: join(scratch, "state"),
-    UNICOMPLEX_REVIEW_KEY_FILE: join(scratch, "state/verification/review-key.json"), CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+    UNICOMPLEX_REVIEW_KEY_FILE: trialPin, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
   });
   mkdirSync(join(cwd, ".codex/hooks"), { recursive: true });
   mkdirSync(join(cwd, ".claude/hooks"), { recursive: true });

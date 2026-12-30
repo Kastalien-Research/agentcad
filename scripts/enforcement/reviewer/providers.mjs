@@ -1,11 +1,11 @@
 // Adapted from graders/soft/providers.mjs at 748e6c86cb7c967e40f617d7850a31e438d3eefb.
-// Only the trusted host launches a reviewer. It gets a new disposable working
-// directory, the packet on stdin and the signed-in host login, never worker
+// Only the review profile launches a reviewer. It gets a new disposable working
+// directory, the packet on stdin and the signed-in profile login, never worker
 // environment, project configuration, a Hub credential or caller-supplied CLI.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { userInfo } from 'node:os';
-import { findHostCodex } from '../../host-codex.mjs';
 import { join, dirname, delimiter } from 'node:path';
 
 const outputLimit = 2 * 1024 * 1024;
@@ -156,15 +156,48 @@ function readCodexResult(stdout) {
   return { judgment: parseJson(message, 'Codex final message'), session, model, warnings: [...warnings] };
 }
 
+// Check the designated requirements of the native executables measured on
+// macOS. A writable launcher, a PATH lookup or a CLI-shaped JSON response
+// cannot stand in for either installed application.
+function nativeReviewer(provider, home) {
+  if (process.platform !== 'darwin' || process.env.SV_PROFILE !== 'review' || process.env.SV_NO_SANDBOX) {
+    throw new Error('A dedicated SandVault review profile is required.');
+  }
+  const claude = provider === 'claude';
+  const candidates = claude ? [join(home, '.local/bin/claude')] : [
+    '/opt/homebrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex',
+    '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
+  ];
+  const installed = candidates.find(file => existsSync(file));
+  if (!installed) throw new Error('Native reviewer unavailable in the review profile.');
+  const binary = realpathSync(installed);
+  const requirement = 'identifier "' + (claude ? 'com.anthropic.claude-code' : 'codex') +
+    '" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6]' +
+    ' and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = "' +
+    (claude ? 'Q6L2SF6YDW' : '2DC432GLL2') + '"';
+  const fingerprint = () => {
+    const s = statSync(binary, { bigint: true });
+    if (!s.isFile() || realpathSync(installed) !== binary) throw new Error('Unexpected reviewer installation.');
+    return [s.dev, s.ino, s.size, s.ctimeNs].join('/');
+  };
+  const expected = fingerprint();
+  execFileSync('/usr/bin/codesign', ['--verify', '--strict', '-R=' + requirement, binary],
+    { timeout: 15000, stdio: 'ignore', env: { PATH: '/usr/bin:/bin' } });
+  function check() {
+    if (fingerprint() !== expected) throw new Error('Reviewer changed during inspection.');
+  }
+  check();
+  return { binary, check };
+}
+
 export async function runProvider(provider, prompt, schema) {
   const { homedir, username } = userInfo();
   const path = [join(homedir, '.local/bin'), dirname(process.execPath),
     '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'].join(delimiter);
   const env = { HOME: homedir, USER: username, LOGNAME: username, PATH: path, LANG: 'en_US.UTF-8' };
-  const binary = provider === 'claude' ? join(homedir, '.local/bin/claude') : findHostCodex(env);
-  if (!binary) throw new Error('Missing trusted host reviewer executable');
+  const { binary, check } = nativeReviewer(provider, homedir);
   const signal = AbortSignal.timeout(180_000);
-  const cwd = await mkdtemp('/tmp/unicomplex-review-');
+  const cwd = await mkdtemp(join(process.env.SV_WORKSPACE, 'unicomplex-review-'));
   const client = { provider, binary, env, cwd, signal };
   try {
     const cliVersion = (await runCommand(client, ['--version'])).trim();
@@ -172,7 +205,7 @@ export async function runProvider(provider, prompt, schema) {
     if (provider === 'claude') {
       const auth = await runCommand(client, ['auth', 'status', '--json']);
       if (!cliVersion.includes('Claude Code') || parseJson(auth, 'Claude login')?.loggedIn !== true) {
-        throw new Error('Sign in to Claude Code on the supervisor host.');
+        throw new Error('Sign in to Claude Code in the SandVault review profile.');
       }
       const args = ['--print', '--safe-mode', '--strict-mcp-config', '--tools', '',
         '--setting-sources', '', '--permission-mode', 'dontAsk', '--no-session-persistence',
@@ -191,6 +224,7 @@ export async function runProvider(provider, prompt, schema) {
       result = readCodexResult(await runCommand(client, args, prompt));
     } else throw new Error('Unknown reviewer');
     signal.throwIfAborted();
+    check();
     return { ...result, cliVersion };
   } catch (error) {
     if (signal.aborted) throw new Error(provider + ' review timed out');
