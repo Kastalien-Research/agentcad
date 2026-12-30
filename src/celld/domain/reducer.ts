@@ -667,6 +667,9 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
   for (const id of intentIds) {
     const intent = state.intents[id] as WorkIntentV1;
     if (intent.agentId === command.actorId) continue;
+    // A terminal problem is immutable. A remaining lease cannot deliver
+    // another assignment to a worker that has already been archived.
+    if (TERMINAL_STATUSES.includes(state.problems[intent.problemId]!.status)) continue;
     if (Date.parse(intent.leaseUntil) <= issuedAtMs) continue;
 
     const reasons: ImpactMatchingReason[] = [];
@@ -735,6 +738,32 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
   if (impact === undefined) {
     return { ok: false, rejection: rejection('NOT_FOUND', `Impact not found: ${id}`, { impactId: id }) };
   }
+  if (command.payload.disposition === 'withdrawn') {
+    const source = state.changes[impact.changeId];
+    const operator = command.verified === true && command.payload.detectedAt === impact.detectedAt;
+    const sender = source?.agentId === command.actorId && command.payload.completion === undefined;
+    if (!source || (!sender && !operator) || impact.targetAgentId === command.actorId ||
+        impact.severity !== 'blocking' || impact.status !== 'pending' || impact.respondedAt) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED',
+        'Only the originating sender or authenticated owner can withdraw an unanswered blocking impact.') };
+    }
+    const note = str(command.payload, 'note');
+    if (isRejection(note)) return { ok: false, rejection: note };
+    if (!note.trim()) return { ok: false, rejection: rejection('VALIDATION_FAILED', 'A withdrawal reason is required.') };
+    const event: CellEventDraft = { type: 'impact_withdrawn', data: {
+      impactId: id, targetAgentId: impact.targetAgentId, withdrawnBy: command.actorId,
+      withdrawalNote: note, withdrawnAt: command.issuedAt,
+      ...(operator && { operatorWithdrawal: command.payload.completion as JsonValue }),
+    } };
+    const notice = postMessage(apply(state, event)!, { ...command, payload: {
+      problemId: impact.targetProblemId, recipientAgentId: impact.targetAgentId,
+      content: 'Blocking impact ' + id + ' was withdrawn before a response. This releases only that hold. ' +
+        'The work still requires independent review. The recorded reason was ' + JSON.stringify(note),
+    } });
+    if (!notice.ok) return notice;
+    return { ok: true, state: notice.state, events: [event, ...notice.events],
+      result: { impact: notice.state.impacts[id] as unknown as JsonValue } };
+  }
   if (command.payload.disposition === 'cleared') {
     const source = state.changes[impact.changeId];
     const operator = command.verified === true && command.payload.respondedAt === impact.respondedAt;
@@ -762,10 +791,11 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
       ),
     };
   }
-  if (impact.status === 'acknowledged' || impact.respondedAt) {
+  if (impact.status !== 'pending' || impact.respondedAt) {
     return {
       ok: false,
-      rejection: rejection('VALIDATION_FAILED', `Impact ${id} is already acknowledged`, { impactId: id }),
+      rejection: rejection('VALIDATION_FAILED', impact.status === 'withdrawn'
+        ? `Impact ${id} was withdrawn` : `Impact ${id} was already answered`, { impactId: id }),
     };
   }
   const disposition = str(command.payload, 'disposition');
@@ -908,6 +938,15 @@ export function apply(state: CellWorkspaceState | null, event: AppliedCellEvent)
     case 'impact_detected': {
       const impact = event.data.impact as unknown as ImpactV1;
       next.impacts[impact.impactId] = structuredClone(impact);
+      return next;
+    }
+    case 'impact_withdrawn': {
+      const impact = next.impacts[event.data.impactId as string];
+      if (!impact || impact.status !== 'pending' || impact.respondedAt) throw new Error('Unexpected impact withdrawal');
+      impact.status = 'withdrawn';
+      impact.withdrawnAt = event.data.withdrawnAt as string;
+      impact.withdrawnBy = event.data.withdrawnBy as string;
+      impact.withdrawalNote = event.data.withdrawalNote as string;
       return next;
     }
     case 'impact_responded':

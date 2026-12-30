@@ -249,6 +249,11 @@ try {
     const p = await problem(project, w);
     assert.equal(p.output.revision, review.head);
     assert.equal(p.output.attempt, finished.attempt);
+    const later = await project.hub("recordWorkChange", { workspaceId: project.workspaceId, agentId: project.agentId,
+      command: { id: randomUUID(), teamRunId: project.teamRunId }, kind: "review", severity: "blocking",
+      summary: "Check for obsolete leases after completion.", scopes: ["label.txt"] });
+    assert.deepEqual(later.impactIds, [], "An archived worker received a new hold.");
+    assert.deepEqual(await problem(project, w), p);
     checkApproval(trial, w, p, source, label);
     rows.push({ w, p });
     await workers.close();

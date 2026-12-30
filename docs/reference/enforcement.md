@@ -308,12 +308,31 @@ waiting, but the supervisor keeps the worker available until its outgoing
 holds have been cleared. An older Hub without the response query cannot
 accept a blocking report from this bridge.
 
+If the recipient never answers and the objection no longer applies, only
+the sender can normally retract it. Use `list_reports` and
+`withdraw_report` in a managed worker, or `acknowledgeImpact` with
+disposition `withdrawn` and a nonempty reason in `note` from the Hub.
+The cell saves `impact_withdrawn` and a notification to the recipient
+in one transaction. It preserves the original report and records who
+withdrew it, when, and why. No answer, clearance or approval is inferred.
+The first recorded response rules out withdrawal. A withdrawal rules
+out later responses. Expiry of a lease cannot lift an existing hold.
+Resolved and closed tasks receive no new impacts from old leases.
+
 If a sender is unavailable, the project owner can inspect the response by
 entering `clear IMPACT_ID` on the running verifier’s terminal. The recovery path requires an explanation,
 explicit confirmation and device-owner authentication. The approval covers
-that impact and recorded response only. A recipient must respond first.
-It cannot approve a result.
+that impact and recorded response only. For an unanswered report, the
+separate `withdraw IMPACT_ID` command requires an explanation, confirmation
+and device-owner authentication bound to that specific unanswered report.
+Neither operation can approve a result.
 Interactive owner authentication still needs a live operator trial.
+
+Run `node --import tsx scripts/diagnose-handoff.mjs` for the component
+diagnostic. It connects the production router, cell, worker bridge and
+finish check in process using Node SQLite. It checks the saved journal,
+restarts, stale responses and both withdrawal orderings. It exercises
+zero native clients and supplies no direct-use acceptance evidence.
 
 ## Trust boundary and verification
 
@@ -366,7 +385,7 @@ in a private evidence directory. Protect the directory from other users.
 | `node scripts/enforcement/live-ordinary-codex.mjs` | Reciprocal native implementation and review plus conditional push denial |
 | `node scripts/enforcement/live-interactive.mjs /trusted/disposable/checkout /private/evidence` | Between-turn Claude monitor notifications, withheld edit, sender clearance and preservation of an existing enrollment |
 | `node scripts/enforcement/live-git-relocation.mjs /private/evidence` | Previously generated hooks, script commits that skip pre-commit, missing runtime, moved checker, explicit recovery and preservation of the staged tree and custom hooks |
-| `node scripts/enforcement/live-owner.mjs /private/evidence` | Operator-only macOS recovery on a disposable Hub. Add `--negative-only` to exercise only refusals. |
+| `node scripts/enforcement/live-owner.mjs /private/evidence` | Operator-only macOS clearance and withdrawal on a disposable managed Hub, distinct signatures and unchanged task. Add `--negative-only` to exercise only refusals. |
 | `node scripts/live-workers.mjs` | Two real guest clients, Decision Wiki holds, deletion, restart, discussion, denied unverified closure |
 
 The continuity driver checks both existing profiles before acquiring a

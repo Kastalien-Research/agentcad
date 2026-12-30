@@ -107,7 +107,13 @@ export async function hostSigner({ clientUid, guestUid, verifierUid, families, m
       workspaceId: q.workspaceId, teamRunId: q.teamRunId, hub: q.hub, base: q.base,
       ...(managedState && { supervisor: q.supervisor, sourceId: q.sourceId }) });
     if (q.method === "owner") {
-      requireMatch(q.update?.disposition === "cleared" && q.update.respondedAt && q.update.note);
+      const update = q.update;
+      requireMatch(update?.impactId && typeof update.note === "string" && update.note.trim());
+      if (update.disposition === "withdrawn") {
+        requireMatch(update.detectedAt && update.respondedAt === undefined);
+        return seal({ ...q, version: "uc.operator-withdrawal/1" });
+      }
+      requireMatch(update.disposition === "cleared" && update.respondedAt);
       return seal({ ...q, version: "uc.operator-clearance/2" });
     }
     // A fresh supervisor can publish a previously accepted revision only
