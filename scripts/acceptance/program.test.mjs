@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import * as publication from "../../plugins/unicomplex-impact/accepted.mjs";
+import { appliedProgramBase } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { bindRequest } from "../supervisor.mjs";
 import * as application from "../enforcement/application.mjs";
 import * as observation from "./program.mjs";
@@ -15,7 +15,7 @@ import { measurementPlan } from "../enforcement/decide.mjs";
 import { snapshot } from "../enforcement/snapshot.mjs";
 import { digest } from "./files.mjs";
 import { programInput } from "./program.mjs";
-import { proposal, requestAt, resolveProposal } from "./proposals.mjs";
+import { proposal, replacesProgram, requestAt, resolveProposal } from "./proposals.mjs";
 import { runner } from "./runner.mjs";
 
 const source = "Fix the crash when the config file is missing";
@@ -308,7 +308,7 @@ test("applied program examples repeat the original contrast on only the matching
   });
   assert.deepEqual(run(child), ["normal\n", "normal\n"]);
   const base = (prior = original, current = applied, head = child, id = digest(prior)) =>
-    publication.appliedProgramBase(cwd, prior, current, head, id);
+    appliedProgramBase(cwd, prior, current, head, id);
   assert.equal(base(), parent);
   assert.deepEqual(run(base()), ["normal\n", "debug\n"]);
   const alone = revision => resolveProposal(cwd, requestAt(cwd, "Fix the default mode", revision),
@@ -326,4 +326,38 @@ test("applied program examples repeat the original contrast on only the matching
   const next = commit(wrong, "Later edit");
   assert.equal(base(), undefined);
   assert.equal(base(original, plan(next), next), undefined);
+});
+
+test("a rejected command can give way to an independently resolved HTTP observation without dropping another clause", t => {
+  const text = 'GET /health returns 200\nWrite status exactly "healthy"';
+  const { cwd, git, state } = setup(t, text);
+  writeFileSync(join(cwd, "routes.json"), JSON.stringify({ protocol: "uc.http/1", routes: { "GET /health": 503 } }));
+  git("add", "routes.json");
+  git("-c", "user.name=Diagnostic", "-c", "user.email=local@example.invalid", "commit", "-qm", "Existing response table");
+  const base = git("rev-parse", "HEAD");
+  const source = requestAt(cwd, text, base);
+  const other = { id: "line-2", method: "builtin" };
+  const example = 'console.log(200);\n';
+  const bad = resolveProposal(cwd, source, [{ ...check, expected: "200\n", nearMissOutput: "503\n",
+    positive: [{ path, text: example }], nearMiss: [{ path, text: example + "\n" }] }, other]);
+  for (const role of ["good", "bad"]) {
+    const { files } = programInput(cwd, base, bad.checks[0], role);
+    const code = Buffer.from(files.find(file => file.name === path).data, "base64").toString();
+    assert.ok([example, example + "\n"].includes(code));
+    writeFileSync(join(state, path), code);
+    assert.equal(execFileSync(process.execPath, [path], { cwd: state, env: {}, encoding: "utf8", timeout: 3000 }), "200\n");
+  }
+  const http = { id: "line-1", method: "http-status", path: "routes.json", weak: "response", positive: "200", nearMiss: "503" };
+  const fixed = resolveProposal(cwd, source, [http, other]);
+  assert.deepEqual(fixed.checks[0].expected, ["GET /health", 200]);
+  assert.throws(() => resolveProposal(cwd, source, [{ ...http, positive: "201" }, other]));
+  assert.throws(() => resolveProposal(cwd, source, [http]));
+  assert.ok(replacesProgram(bad, fixed));
+  assert.ok(!replacesProgram(fixed, bad));
+  assert.ok(!replacesProgram(bad, { ...fixed, checks: [fixed.checks[0]] }));
+  assert.ok(!replacesProgram(bad, { ...fixed, base: git("rev-parse", "HEAD~1") }));
+  assert.ok(!replacesProgram(bad, { ...fixed, source: "GET /health returns 200" }));
+  const changed = structuredClone(fixed);
+  changed.checks[1].expected.pop();
+  assert.ok(!replacesProgram(bad, changed));
 });

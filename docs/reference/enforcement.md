@@ -350,6 +350,13 @@ restart creates a fresh pin with fresh trials and a new review. The
 verifier repeats every measurement independently before reviewing an
 output. The plan review cannot grant a completion or a Git permit.
 
+When a command proposal fails, the orchestrator can replace it with
+`http-status` if the original request states a route and status that the
+host can resolve from the committed `uc.http/1` table. This repair keeps
+the same source, base and other observations. It requires a fresh pin and
+three observed HTTP responses. It cannot replace an approved command
+plan or one that has already measured a candidate.
+
 This observation measures process exit and output. It cannot prove a screen became easier
 to read, a remote recipient received a message or an external side
 effect occurred. Report the exact unmeasured clause and leave it held.

@@ -151,8 +151,9 @@ These diagnostics do not exercise signed reviews or live vaults.
 
 The separate direct-use command is
 `node scripts/acceptance/live-program.mjs /private/evidence`. It requires
-two authenticated vaults and an isolated Hub. It exercises a greeting
-and a report with a generated config value through the ordinary supervisor
+two authenticated vaults and an isolated Hub. It exercises a greeting,
+a failed command proposal repaired through the actual HTTP table, and
+a report with a generated config value through the ordinary supervisor
 tools. It checks worker access to the private plan, bad controls, distinct
 signed plan and output reviews, independent measurements, a restart,
 the saved acceptance and a local fast-forward. After applying the result

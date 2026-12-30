@@ -191,6 +191,35 @@ async function exerciseControls(initial) {
   empty();
 }
 
+async function repairObservation() {
+  const source = "GET /health returns 200";
+  const initial = await open(source);
+  const command = { ...greet, expected: "200\n", nearMissOutput: "503\n",
+    positive: edits("greet.mjs", "console.log(200);\n"), nearMiss: edits("greet.mjs", "console.log(200)\n") };
+  const failed = await call("propose_checks", { pin: initial.pin, checks: [command] });
+  assert.equal(failed.preflight, "HOLD");
+  const rejected = records(failed.pin);
+  assert.deepEqual(rejected.map(row => row.actual[1]), ["200\n", "200\n"]);
+  const status = { id: "line-1", method: "http-status", path: "routes.json", weak: "response",
+    positive: "200", nearMiss: "503" };
+  const repaired = await call("propose_checks", { pin: failed.pin, checks: [status] });
+  assert.notEqual(repaired.pin, failed.pin);
+  assert.equal(repaired.preflight, "READY", JSON.stringify(repaired.gaps));
+  assert.deepEqual(repaired.writeScopes, ["routes.json"]);
+  const restarted = await open(source);
+  assert.equal(restarted.preflight, "READY");
+  assert.notEqual(repaired.pin, restarted.pin);
+  for (const pin of [repaired.pin, restarted.pin]) {
+    assert.deepEqual(records(pin).map(row => row.wire.status), [200, 404, 503]);
+  }
+  assert.deepEqual(records(failed.pin), rejected);
+  assert.deepEqual(await call("worker_status", { waitSeconds: 0 }), []);
+  empty();
+  log("command proposal repaired with an independently observed HTTP response", {
+    rejected, repaired: records(repaired.pin), restarted: records(restarted.pin),
+  });
+}
+
 // Different command, inputs and output generated for this trial. No trace
 // of the private examples is put in the assignment or delivered to a worker.
 const sample = randomInt(11, 1000);
@@ -412,7 +441,8 @@ try {
   } else {
     writeFileSync(join(cwd, "greet.mjs"), 'console.log("bye");\n');
     writeFileSync(join(cwd, path), 'import { readFileSync } from "node:fs";\nconsole.log(JSON.parse(readFileSync("config.json")).limit);\n');
-    git("add", "greet.mjs", path);
+    writeFileSync(join(cwd, "routes.json"), JSON.stringify({ protocol: "uc.http/1", routes: { "GET /health": 503 } }));
+    git("add", "greet.mjs", "routes.json", path);
   }
   git("-c", "user.name=Trial", "-c", "user.email=trial@example.invalid", "commit", "-qm", "Initial commands");
   const origin = join(root, "local.git");
@@ -429,7 +459,10 @@ try {
   db = new DatabaseSync(join(project.state, "acceptance.sqlite"), { readOnly: true });
   reviews = new DatabaseSync(join(project.state, "direct-use.sqlite"), { readOnly: true });
   log("installation", { target, descriptor: JSON.parse(readFileSync(trial.pin.publicFile, "utf8")) });
-  if (!packages) await exerciseControls(first);
+  if (!packages) {
+    await exerciseControls(first);
+    await repairObservation();
+  }
   await exerciseResult(files, packages ? first : undefined);
   assert.equal(revision(repo), target);
   assert.equal(readFileSync(join(trial.state, "policy.json"), "utf8"), policy);

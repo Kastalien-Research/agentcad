@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isDeepStrictEqual as equal } from "node:util";
 import { z } from "zod";
 import { path } from "../workers/protocol.mjs";
 import { fileRequest, readTree, revision } from "./files.mjs";
@@ -105,6 +106,25 @@ export function resolveProposal(cwd, original, submitted) {
   requireIndependentInputs(checks, scope);
   if (new Set(checks.map(c => c.destination)).size !== checks.length) unavailable();
   return { ...original, base, scope, checks, proposal: submitted };
+}
+
+// Only compare host-resolved manifests. resolveStatus has already derived
+// the route and expected status from the original clause and committed
+// table. Preserve all the independent facts for every other clause.
+export function replacesProgram(previous, next) {
+  if (previous.source !== next.source || previous.base !== next.base ||
+      !previous.checks.some(c => c.method === "program") || next.checks.some(c => c.method === "program")) return false;
+  const byId = new Map(next.checks.map(c => [c.id, c]));
+  const lines = new Set();
+  for (const check of previous.checks) {
+    const id = check.id.split(".")[0];
+    const current = byId.get(id);
+    if (check.method === "program") {
+      if (current?.method !== "http-status" || !equal(current.span, check.span)) return false;
+    } else if (!equal(current, check)) return false;
+    lines.add(id);
+  }
+  return lines.size === next.checks.length;
 }
 
 // Issue a real loopback request to the same service for controls and

@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual as equal } from "node:util";
 import { inScope, path } from "../workers/protocol.mjs";
 import { collectDeletion, collectFile, digest, original, readTree, revision } from "./files.mjs";
-import { collectStatus, proposal, requestAt, resolveProposal } from "./proposals.mjs";
+import { collectStatus, proposal, replacesProgram, requestAt, resolveProposal } from "./proposals.mjs";
 import { collectWorkload } from "./workload.mjs";
 import { collectProgram, programWeak } from "./program.mjs";
 import { decide, selection } from "./policy.mjs";
@@ -212,6 +212,27 @@ function publicationBase(project, db, manifest) {
   }
 }
 
+// A proposed command can fail its contrasts or receive a coverage refusal.
+// Its diagnostic rows must remain available without freezing out a repair.
+function permitsStatusRepair(project, db, manifest) {
+  if (!project.sourceArgs || !manifest.proposal || !manifest.checks.some(c => c.method === "http-status")) return false;
+  const history = db.prepare(`SELECT p.pin, p.manifest, r.pin AS reviewed,
+    EXISTS(SELECT 1 FROM attempts a WHERE a.pin=p.pin) AS measured
+    FROM plans p LEFT JOIN plan_reviews r ON p.pin=r.pin
+    WHERE p.source=? AND p.inventory IS NOT NULL`);
+  for (const row of history.iterate(digest(manifest.source))) {
+    const previous = JSON.parse(row.manifest);
+    if (row.measured || !replacesProgram(previous, manifest)) return false;
+    if (row.reviewed) {
+      try {
+        const setup = observationSetup(project, previous);
+        if (setup.reason || planJudgment(db, row.pin, previous, setup)?.approved !== false) return false;
+      } catch { return false; }
+    }
+  }
+  return true;
+}
+
 function generation(project, workers, db, manifest, adapters, unchanged, replay) {
   const pin = randomUUID();
   const { source, checks = [], scope } = manifest ?? {};
@@ -252,7 +273,7 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
   // The original source cannot change. A program proposal can be repaired
   // before use. Every repair seals a new inventory and needs fresh review.
   const calibrate = !!manifest && valid(manifest) && !setup?.reason &&
-    (prior === 1 || (!absent && (program || prior === null)));
+    (prior === 1 || (!absent && (program || prior === null || permitsStatusRepair(project, db, manifest))));
   const complete = calibrate && !absent && !applied;
   const provenance = json({ workspace: project.workspaceId, team: project.teamRunId, checkout: project.cwd,
     ...fingerprints(evaluate, collect),
@@ -359,6 +380,8 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
       if (!c.expected) {
         reason = "No independent observation for this clause. Propose a supported check or report this gap.";
         if (configuration?.reason) reason += " " + configuration.reason;
+      } else if (!program && !calibrate && prior === 0 && c.method === "http-status") {
+        reason = "A prior plan protects this request. Restore its mandatory checks and original base.";
       } else if (c.method === "program" && result.preflight !== "READY") {
         const pair = packet.controls.filter(row => row.check === c.id);
         const error = pair.find(row => ["ERROR", "TIMEOUT"].includes(row.observation.value));
