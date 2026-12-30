@@ -167,8 +167,10 @@ feature branch. If HEAD or files change after review, review again. A new
 supervisor decision may be needed for gated modules.
 
 An open supervisor checks the durable pending inbox on startup and while a
-worker is idle. An impact arriving mid-turn waits for the next turn. The
-same native session resumes to read the evidence, reply and acknowledge.
+worker is idle. A blocking impact arriving mid-turn holds the next covered mutation. The
+same native session can read the evidence, reply and acknowledge. The
+sender clears the hold after reviewing the response. See the
+[enforcement guide](enforcement.md) for host verification and readback.
 On Hubs that track directed questions, each answer links to a question
 the worker read. A new question can wake that worker again even after
 the original impact has been acknowledged.

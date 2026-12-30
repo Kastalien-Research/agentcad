@@ -5,6 +5,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import { authority } from "../enforcement/key.mjs";
+import { installGitChecks } from "../enforcement/install-git.mjs";
 import { enableProject, projectEndpoint, projectLocation, supervisorSession } from "../../plugins/unicomplex-impact/project.mjs";
 
 const repo = resolve(import.meta.dirname, "../..");
@@ -73,6 +74,7 @@ export async function setup(cwd) {
     catch (error) { if (attempt >= 30) throw error; await delay(1000); }
   }
   if (!enrolled || projectLocation(cwd).previous) enableProject(cwd, url);
+  installGitChecks(cwd);
   return connectProject(cwd);
 }
 

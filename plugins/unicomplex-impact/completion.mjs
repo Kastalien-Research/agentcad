@@ -3,7 +3,7 @@
 // and Stop checks the actual commit before sending a terminal Hub command.
 import { execFileSync } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, randomUUID, sign, verify } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
@@ -200,7 +200,7 @@ async function checkCompletion({ host, cwd, input, action, actor }) {
   const tree = action === "commit" ? git(cwd, "write-tree") : git(cwd, "rev-parse", "HEAD^{tree}");
   const { key, pub } = keys(project);
   if (!open.length && problems.some(p => published(p, actor, project, pub, tree, head))) {
-    permit(project, input, actor, host, action, tree, head, key);
+    await permit(project, input, actor, host, action, tree, head, key);
     return null;
   }
   if (open.length !== 1 || process.env.UNICOMPLEX_SUPERVISOR) return missing;
@@ -224,7 +224,7 @@ async function checkCompletion({ host, cwd, input, action, actor }) {
       if (!report.approved) return "Independent review refused. " + report.findings.join(" ");
       if (tree !== git(cwd, "write-tree") || head !== git(cwd, "rev-parse", "HEAD") ||
           hash(binding) !== hash(await assignment(actor, open[0])) || (await actor.pending()).some(i => i.severity === "blocking")) return missing;
-      permit(project, input, actor, host, action, tree, head, key);
+      await permit(project, input, actor, host, action, tree, head, key);
       return null;
     }
     if (latest?.reportOnly && action === "stop" && latest.base === head && latest.stdout) {
@@ -241,7 +241,7 @@ async function checkCompletion({ host, cwd, input, action, actor }) {
     // Stop checks the result of the commit, never the agent's account of it.
     const report = latest.report;
     const update = { problemId: binding.problemId, status: "resolved", intentGeneration: binding.generation,
-      resolution: "Independently verified commit " + head,
+      resolution: "Independently verified " + (latest.reportOnly ? "report at " : "commit ") + head,
       output: { tree, revision: head, kind: latest.reportOnly ? "report" : "commit",
         attempt: latest.id, reviewId: report.runId, ...(latest.reportOnly && { answer: latest.stdout }) } };
     const reviewedAt = Date.now();
@@ -253,7 +253,7 @@ async function checkCompletion({ host, cwd, input, action, actor }) {
       command: { teamRunId: actor.teamRunId, id: "verified-" + latest.id + "-" + reviewedAt } });
     const after = await tasks(actor);
     if (!after.problems.some(p => p.id === binding.problemId && p.completion?.signature === signature)) return missing;
-    permit(project, input, actor, host, action, tree, head, key);
+    await permit(project, input, actor, host, action, tree, head, key);
     return null;
   } finally { db.close(); }
 }
@@ -265,17 +265,50 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href && process.arg
 
 // The native review hook authorizes a single exact Git action. Git itself
 // consumes the signed permit, including when invoked from a shell script.
-function permit(project, input, actor, host, action, tree, head, key) {
+async function permit(project, input, actor, host, action, tree, head, key) {
   if (!["commit", "push"].includes(action)) return;
+  // The trusted native hook has Hub access. Git can run inside a network-
+  // restricted client. Check live immediately before issuing its permit.
+  if ((await actor.pending()).some(i => i.severity === "blocking")) throw new Error(missing);
   const db = journal(project);
   try {
     record(db, key, { id: randomUUID(), session: input.session_id, tree, head, host,
       agent: actor.agentId, workspace: actor.workspaceId, team: actor.teamRunId, action,
-      worktree: project.worktree, expires: Date.now() + 30000 });
+      worktree: project.worktree, expires: Date.now() + 5000 });
   } finally { db.close(); }
 }
 
+// Git is also used by people working outside a client. A tty or the
+// absence of an environment variable alone does not identify that case.
+// Require a direct chain through the system's terminal and login shell.
+// A nested agent, interpreter, background job or unavailable ancestry fails
+// this test. The manual path has no credential and cannot complete a task.
+function manualTerminal() {
+  if (process.platform !== "darwin" ||
+      Object.keys(process.env).some(name => /^(?:CODEX_(?:THREAD_ID|SANDBOX|INTERNAL_ORIGINATOR)|CLAUDECODE|CLAUDE_CODE_SESSION_ID|UNICOMPLEX_SUPERVISOR)$/.test(name))) return false;
+  try {
+    const parent = pid => {
+      const row = execFileSync("/bin/ps", ["-ww", "-p", String(pid), "-o", "ppid=,tty=,comm="],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 1500 }).trim();
+      const [, ppid, tty, file] = row.match(/^(\d+)\s+(\S+)\s+(.+)$/);
+      return { ppid: Number(ppid), tty, file };
+    };
+    const git = parent(process.ppid);
+    if (!git.file.endsWith("/git") || !/^ttys\d+$/.test(git.tty)) return false;
+    const shell = parent(git.ppid);
+    if (shell.tty !== git.tty || !/^\/(?:bin\/(?:zsh|bash|sh)|(?:opt\/homebrew|usr\/local)\/bin\/(?:zsh|bash|fish))$/.test(shell.file)) return false;
+    let app = parent(shell.ppid);
+    if (app.file === "/usr/bin/login") app = parent(app.ppid);
+    return ["/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal",
+      "/Applications/iTerm.app/Contents/MacOS/iTerm2"].includes(app.file);
+  } catch { return false; }
+}
+
 async function gitCheck(action) {
+  if (manualTerminal()) {
+    console.error("Unicomplex manual terminal. No task approval or completion recorded.");
+    return;
+  }
   const project = projectLocation(process.cwd());
   if (!project.file) throw new Error("Missing project enrollment.");
   const cwd = project.worktree;
@@ -287,18 +320,24 @@ async function gitCheck(action) {
       throw new Error("Only the reviewed HEAD may be pushed to its matching branch.");
     }
   }
-  const db = journal(project);
+  const db = new DatabaseSync(project.file, { readOnly: true });
   try {
-    const { pub } = keys(project);
+    const keyFile = join(project.state, "verification", "review-key.json");
+    const pub = createPublicKey({ key: Buffer.from(JSON.parse(readFileSync(keyFile)).publicKey, "hex"),
+      format: "der", type: "spki" });
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='direct_use'").get()) throw new Error(missing);
     const permit = db.prepare("SELECT session FROM direct_use WHERE tree=? ORDER BY rowid DESC LIMIT 1").get(tree);
     if (!permit) throw new Error(missing);
     const [r] = history(db, pub, permit.session, tree);
     if (r?.action !== action || r.head !== head || r.expires <= Date.now() || r.worktree !== cwd) throw new Error(missing);
     const actor = hookActor(r.host, cwd, r.session);
     if (r.workspace !== actor.workspaceId || r.agent !== actor.agentId || r.team !== actor.teamRunId ||
-        (await actor.pending()).some(i => i.severity === "blocking")) throw new Error(missing);
-    db.exec("CREATE TABLE IF NOT EXISTS used_permits(id TEXT PRIMARY KEY, used_at INTEGER)");
-    db.prepare("INSERT INTO used_permits VALUES (?,?)").run(r.id, Date.now());
+        !/^[a-f0-9-]{36}$/.test(r.id)) throw new Error(missing);
+    const dir = join(git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"), "unicomplex-used");
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (realpathSync(dir) !== dir || r.expires <= Date.now()) throw new Error(missing);
+    // Atomic across Git processes. No write access to private host data is required.
+    writeFileSync(join(dir, r.id), JSON.stringify({ id: r.id, used_at: Date.now() }), { flag: "wx", mode: 0o600 });
   } finally { db.close(); }
 }
 

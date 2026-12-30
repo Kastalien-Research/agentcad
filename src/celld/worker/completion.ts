@@ -11,7 +11,7 @@ function bytes(hex: string) {
 }
 
 export async function verifyCompletion(command: HubCommandV1): Promise<boolean | string> {
-  if (command.operation !== 'update_problem') return false;
+  if (command.operation !== 'update_problem' && command.operation !== 'acknowledge_impact') return false;
   const { completion, ...update } = command.payload;
   if (!completion || typeof completion !== 'object' || Array.isArray(completion)) return false;
   const { signed, signature } = completion;
@@ -25,13 +25,19 @@ export async function verifyCompletion(command: HubCommandV1): Promise<boolean |
       return 'invalid signature';
     }
     const claim = JSON.parse(signed);
+    if (canonicalJson(claim.update as JsonValue) !== canonicalJson(update as JsonValue)) return 'update differs';
+    if (!Number.isSafeInteger(claim.reviewedAt) || !Number.isSafeInteger(claim.expires) ||
+        claim.reviewedAt > Date.now() || Date.now() >= claim.expires ||
+        claim.expires - claim.reviewedAt > 60_000) return 'review outside validity window';
+    if (claim.workspaceId !== command.workspaceId || claim.agentId !== command.actor.agentId ||
+        !claim.teamRunId || claim.teamRunId !== command.context.teamRunId) return 'review identity mismatch';
+    if (command.operation === 'acknowledge_impact') {
+      return claim.version === 'uc.operator-clearance/1' && update.disposition === 'cleared' &&
+        claim.commandId === command.commandId && typeof update.note === 'string' && !!update.note.trim();
+    }
     const output = claim.update?.output;
     if (!output) return 'missing reviewed output';
-    if (canonicalJson(claim.update as JsonValue) !== canonicalJson(update as JsonValue)) return 'update differs';
-    if (claim.reviewedAt > Date.now() || Date.now() >= claim.expires) return 'review outside validity window';
-    return claim.version === 'uc.review/1' && claim.workspaceId === command.workspaceId &&
-      claim.agentId === command.actor.agentId && claim.teamRunId === command.context.teamRunId &&
-      claim.expires - claim.reviewedAt <= 60_000 &&
+    return claim.version === 'uc.review/1' &&
       claim.approved === true && claim.directUse === true &&
       ((claim.implementer === 'claude' && claim.reviewer === 'codex') ||
        (claim.implementer === 'codex' && claim.reviewer === 'claude')) &&

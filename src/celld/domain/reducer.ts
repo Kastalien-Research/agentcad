@@ -667,7 +667,8 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
   }
   if (command.payload.disposition === 'cleared') {
     const source = state.changes[impact.changeId];
-    if (!source || source.agentId !== command.actorId || impact.targetAgentId === command.actorId ||
+    const operator = command.verified === true && command.payload.respondedAt === impact.respondedAt;
+    if (!source || (!operator && source.agentId !== command.actorId) || impact.targetAgentId === command.actorId ||
         impact.severity !== 'blocking' || impact.status !== 'pending' || !impact.respondedAt) {
       return { ok: false, rejection: rejection('VALIDATION_FAILED',
         'Only the originating sender can clear a blocking impact after the recipient responds.') };
@@ -675,7 +676,8 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
     const note = str(command.payload, 'note');
     if (isRejection(note)) return { ok: false, rejection: note };
     const data = { impactId: id, targetAgentId: impact.targetAgentId,
-      clearedBy: source.agentId, clearanceNote: note, acknowledgedAt: command.issuedAt };
+      clearedBy: command.actorId, clearanceNote: note, acknowledgedAt: command.issuedAt,
+      ...(operator && { operatorClearance: command.payload.completion as JsonValue }) };
     const event: CellEventDraft = { type: 'impact_acknowledged', data };
     const next = apply(state, event)!;
     return { ok: true, state: next, events: [event], result: { impact: next.impacts[id] as unknown as JsonValue } };

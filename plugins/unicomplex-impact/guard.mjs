@@ -34,7 +34,7 @@ export function actionFor(event, input) {
 // Port of quality-diversity/.claude/hooks/pre_tool_use.sh,
 // is_claude_dir_modification. Protect direct file tools, both sides of
 // moves, patch headers and literal shell changes across both hosts.
-const controls = /(?:^|\/)(?:\.(?:codex|claude)(?:$|\/(?:hooks(?:\.json)?|settings[^/]*|config\.toml|plugins)(?:\/|$))|\.git\/(?:hooks|config|unicomplex-id)(?:\/|$)|(?:\.agents\/plugins|\.claude-plugin)\/marketplace\.json$|plugins\/unicomplex-impact(?:\/|$))/i;
+const controls = /(?:^|\/)(?:\.(?:codex|claude)(?:$|\/(?:hooks(?:\.json)?|settings[^/]*|config\.toml|plugins)(?:\/|$))|\.git\/(?:hooks|config|unicomplex-id|unicomplex-used)(?:\/|$)|(?:\.agents\/plugins|\.claude-plugin)\/marketplace\.json$|plugins\/unicomplex-impact(?:\/|$))/i;
 
 function guardedPath(cwd, file, privatePath) {
   if (!file) return false;
@@ -100,6 +100,7 @@ export function protectsHooks(input) {
     if (guarded(path)) return true;
   }
   if (tool === "apply_patch") return false;
+  if (/(?:clear-abandoned|completion|install-git)\.mjs|\/scripts\/enforcement\/key\.mjs/.test(command)) return true;
   if (/--no-verify\b|\b(?:GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_\d+)|GIT_DIR|GIT_INDEX_FILE)\s*=|core\.hooksPath\b/i.test(command)) return true;
   if (actionFor("pre-tool-use", input) === undefined) return false;
   const invocation = command.replace(/^UC_DIRECT_USE=(1|report) node /, "");
