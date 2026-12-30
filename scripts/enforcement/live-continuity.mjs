@@ -54,6 +54,20 @@ async function recoverAndPublish(project, sv, p, trial, index) {
   const ballot = await workers.rank();
   assert.equal(ballot.choices?.length, 1, JSON.stringify(workers.outcome()));
   const [choice] = ballot.choices;
+  const change = ballot.applicationDifferences?.find(diff => diff.id === out.worker);
+  assert.ok(change?.differences.some(diff => diff.entry === "display.cjs" &&
+    diff.reviewed.digest !== diff.current.digest), "The changed timestamp was not reported.");
+  assert.deepEqual(workers.outcome().applicationDifferences, ballot.applicationDifferences);
+  const history = new DatabaseSync(join(project.state, "direct-use.sqlite"), { readOnly: true });
+  try {
+    const run = JSON.parse(history.prepare("SELECT body FROM rechecks WHERE attempt=?").get(choice.candidate.attempt).body);
+    assert.deepEqual(run.differences, change.differences);
+    assert.notEqual(run.previousApplications[0].stdout, run.applications[0].stdout);
+    for (const app of [run.previousApplications[0], run.applications[0]]) {
+      assert.equal(app.tree, out.tree);
+      assert.ok(app.stdout.startsWith(labels[index]));
+    }
+  } finally { history.close(); }
   assert.equal(choice.candidate.id, out.worker);
   assert.equal(choice.candidate.revision, out.revision);
   assert.notEqual(choice.pin, out.pin);
@@ -226,7 +240,8 @@ function checkApproval(trial, w, p, source, label) {
     assert.ok(stored.reports.every(r => r.approved && r.session !== w.session && r.provider !== r.implementer));
     assert.deepEqual(new Set(stored.reports.map(r => r.provider)), new Set(["claude", "codex"]));
     const application = stored.packet.evidence.observations.find(r => r.entry === "display.cjs");
-    assert.equal(application.stdout, label);
+    assert.ok(application.stdout.startsWith(label));
+    assert.match(application.stdout.slice(label.length), /^time=\d+\n$/);
     assert.equal(application.uid, ids.guestUid);
     assert.equal(application.tree, p.output.tree);
     const saved = db.prepare("SELECT envelope FROM completions WHERE id=?").get(claim.reviewId);
@@ -253,7 +268,8 @@ try {
   mkdirSync(cwd);
   git("init", "--template=", "-q", "-b", "trial");
   writeFileSync(join(cwd, "label.txt"), "Waiting\n");
-  writeFileSync(join(cwd, "display.cjs"), 'process.stdout.write(require("node:fs").readFileSync("label.txt"));\n');
+  writeFileSync(join(cwd, "display.cjs"), 'process.stdout.write(require("node:fs").readFileSync("label.txt"));\n' +
+    'console.log("time=" + Date.now());\n');
   git("add", "label.txt", "display.cjs");
   git("-c", "user.name=Trial", "-c", "user.email=trial@example.invalid", "commit", "-qm", "Initial display");
   git("init", "--bare", "--template=", "-q", "-b", "main", bare);

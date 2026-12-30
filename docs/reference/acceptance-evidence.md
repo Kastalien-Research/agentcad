@@ -44,6 +44,15 @@ consumed at most once, even across multiple supervisor restarts.
 The stored receipt includes the new selection, fresh trial IDs and the
 original signed approval binding.
 
+The application must run successfully on the same tree with the same
+source, arguments and guest identity. Recovery preserves both complete
+readbacks in the supervisor's `rechecks` table. If output differs,
+`managed_outcome` and `rank_outcome` include `applicationDifferences`
+with the first differing offset, short excerpts and digests. Declared
+checks still have to pass. `node --test scripts/acceptance/readback.test.mjs`
+exercises a changing clock in a real local process. The signed restart
+trial uses a clock in the guest display program as well.
+
 The Git diagnostic `node --test scripts/acceptance/publication.test.mjs`
 used two temporary repositories. It checked a default branch, a detached
 HEAD, a dirty tree, a changed URL, tag exclusion, a matching remote and a

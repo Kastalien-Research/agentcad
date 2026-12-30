@@ -53,6 +53,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   // finished worker's original pin, attempt, review or checkout.
   const evaluations = new Map();
   const rechecks = new Map();
+  const applicationDifferences = new Map();
   const recoveryIssues = new Map();
   const active = new Map();
   const save = w => {
@@ -373,6 +374,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
           throw new Error("Fresh measurement was not saved.");
         }
         rechecks.set(fresh.attempt, body);
+        if (measured.differences.length) applicationDifferences.set(w.id, measured.differences);
         recoveryIssues.delete(w.id);
       } catch (error) {
         evaluations.set(w.id, w);
@@ -382,11 +384,13 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     }
   }
   const restore = () => recovery ??= recoverFinished().finally(() => { recovery = undefined; });
-  function outcome() {
-    const result = gate.outcome();
+  function withRecovery(result) {
     if (recoveryIssues.size) result.recovery = [...recoveryIssues].map(([id, reason]) => ({ id, reason }));
+    if (applicationDifferences.size) result.applicationDifferences = [...applicationDifferences]
+      .map(([id, differences]) => ({ id, differences }));
     return result;
   }
+  const outcome = () => withRecovery(gate.outcome());
   async function accept(selected) {
     if (publishing) throw new Error("Publication in progress.");
     const w = get(selected.candidate.id);
@@ -426,7 +430,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   }
   return {
     applyAccepted: () => publish(release.apply), publishAccepted: args => publish(() => release.publish(args)),
-    outcome, restore, propose: gate.propose, rank: async () => { await restore(); return gate.rank(); },
+    outcome, restore, propose: gate.propose, rank: async () => { await restore(); return withRecovery(await gate.rank()); },
     nominate: gate.nominate, accept, readImpact,
     launch, wait, stop, inspect, finish, reconcile, list, check,
     resume: (id, message) => start(get(id), message),

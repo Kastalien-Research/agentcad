@@ -69,6 +69,28 @@ export function exercise(policy, snapshot) {
   });
 }
 
+// Application output can contain clocks or generated identifiers. Keep
+// both complete readbacks locally. Show the point of divergence without
+// returning an entire guest log as orchestrator context. Only the required
+// checks decide whether the candidate actually qualifies.
+export function compareApplications(before, after) {
+  if (before.length !== after.length) throw new Error("Application set changed.");
+  const differences = [];
+  for (const [index, { stdout, ...context }] of after.entries()) {
+    const { stdout: previous, ...original } = before[index];
+    if (!equal(context, original)) throw new Error("Application identity, source, arguments or tree changed.");
+    if (!previous?.trim() || !stdout?.trim()) throw new Error("Empty application readback.");
+    if (previous === stdout) continue;
+    let offset = 0;
+    while (previous[offset] === stdout[offset]) offset++;
+    const excerpt = text => ({ length: text.length, digest: digest(text),
+      text: text.slice(Math.max(0, offset - 48), offset + 144) });
+    differences.push({ entry: context.entry, index, offset,
+      reviewed: excerpt(previous), current: excerpt(stdout) });
+  }
+  return { previousApplications: before, applications: after, differences };
+}
+
 // Repeat the real runner's complete measurement on a new database owned by
 // the verifier. Neither caller-supplied trials nor an uploaded policy can
 // establish eligibility. The independent run never ranks or accepts.

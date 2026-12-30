@@ -11,7 +11,7 @@ import { managedService } from "./service.mjs";
 import { managedPolicy } from "./authority.mjs";
 import { authority } from "./key.mjs";
 import { checkSettings, livePolicy, reviewedResult } from "./review-proof.mjs";
-import { exercise } from "./observer.mjs";
+import { compareApplications, exercise } from "./observer.mjs";
 import { destination } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { applyAccepted, publishAccepted } from "./publication.mjs";
 
@@ -114,16 +114,14 @@ export function releaseHook(project, gate, journal) {
     // A prior application run is evidence of the review only. Execute the
     // operator's current program on the immutable retained tree as well.
     const runs = policy.applications.length ? exercise(policy, { dir: policy.repository, tree: r.tree }) : [];
-    if (digest(runs) !== digest(observations.filter(o => o.entry))) {
-      throw new Error("Application readback changed since review.");
-    }
+    const readback = compareApplications(observations.filter(o => o.entry), runs);
     if (!gate.ready(w)) throw new Error("Current preflight refused this assignment.");
     gate.measure(w, { head: w.reviewed, repository: policy.repository });
     if (!gate.evidence(w) || !w.attempt || w.attempt === original.attempt) unverified();
     verified.set(w.id, { report: r.report, tree: r.tree, binding: digest(binding(w)), digest: digest(record),
       inspection: r });
     requireCurrent(w);
-    return { attempt: w.attempt, applications: runs };
+    return { attempt: w.attempt, ...readback };
   }
   function approval(w, problem) {
     const { inspection: r } = requireCurrent(w);
