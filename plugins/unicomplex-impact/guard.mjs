@@ -74,6 +74,8 @@ function scriptControls(command, cwd) {
       source = readFileSync(file, "utf8");
     } catch { continue; } // The invocation itself will fail for a missing file.
     if (/--no-verify\b|core\.hooksPath|\bosascript\b|\bopen\b[^\n]*(?:\.command\b|\b(?:Terminal|iTerm2?)\b)/i.test(source)) return true;
+    // gh publishes without invoking the repository's Git hooks.
+    if (/\bgh\b[^\n]{0,128}\b(?:api|create|ready|merge)\b/i.test(source)) return true;
   }
   return false;
 }

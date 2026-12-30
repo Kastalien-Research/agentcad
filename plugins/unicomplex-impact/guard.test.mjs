@@ -132,6 +132,10 @@ test("literal publication inside an explicitly launched script is held before ex
   writeFileSync(join(cwd, "app.mjs"), "console.log('OK')");
   assert.equal(check("node publish.mjs"), true);
   assert.equal(check("node opener.mjs"), true);
+  for (const command of ["gh pr create", "gh pr merge", "gh api", "gh pr ready"]) {
+    writeFileSync(join(cwd, "publish.mjs"), "execSync(" + JSON.stringify(command) + ")");
+    assert.equal(check("node publish.mjs"), true);
+  }
   assert.equal(check("UC_DIRECT_USE=1 node app.mjs"), false);
 });
 

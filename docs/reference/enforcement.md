@@ -116,7 +116,7 @@ Git with `--no-verify`, automate another application or use a remote API.
 This leaves local publication outside those checks open. The Hub still
 requires a signed result. A five-second permit bounds the interval between
 the host's live impact check and Git's offline consumption. A new impact
-still prevents Hub completion.
+in that interval may miss the commit check. It still prevents Hub completion.
 
 The project Git relocation exercise changes a shared hooks path only in
 its temporary clone. Run it from the operator's terminal. The client guard
