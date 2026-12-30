@@ -12,7 +12,8 @@ import { decide, selection } from "./policy.mjs";
 
 const json = JSON.stringify;
 const unknown = { value: "UNKNOWN", reason: null };
-const stale = () => { throw new Error("Missing or stale managed evidence, nomination or authority."); };
+const stale = reason => { throw new Error("Missing or stale managed evidence, nomination or authority." +
+  (reason ? " " + reason : "")); };
 
 function compare({ expected, actual }) {
   if (!Array.isArray(actual)) return unknown;
@@ -172,8 +173,17 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
   // Bind the exact assignment which passed preflight in this generation.
   const admitted = new WeakMap();
   const assignment = w => json([w.id, w.pin, w.sourceId, w.base, w.readScopes, w.writeScopes, w.contractRefs]);
-  const bound = w => !!w && workers.get(w.id) === w && admitted.get(w) === assignment(w);
   const identity = digest(source ?? null);
+  function mismatch(w, requireAdmission = true) {
+    if (!w || workers.get(w.id) !== w) return "Unknown assignment.";
+    if (!manifest || w.pin !== pin) return "Different plan.";
+    if (w.sourceId !== identity) return "Different source.";
+    if (manifest.base && w.base !== manifest.base) return "Different base.";
+    if (!Array.isArray(scope) || !Array.isArray(w.writeScopes) ||
+        !w.writeScopes.every(s => inScope(s, scope))) return "Different scope.";
+    if (requireAdmission && admitted.get(w) !== assignment(w)) return "No current admission for this assignment.";
+  }
+  const bound = w => !mismatch(w);
   const inventory = json(checks.map(c => [c.id, c.span, c.path, c.destination, c.window, c.population, c.expected]));
   const previous = db.prepare("SELECT inventory FROM plans WHERE source=? AND inventory IS NOT NULL LIMIT 1").get(identity);
   const complete = !!manifest && valid(manifest) && (!previous || previous.inventory === inventory);
@@ -253,9 +263,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
       targets: ready ? checks.map(({ id, path, destination }) => ({ id, path, destination })) : [] };
   }
   function ready(w) {
-    const allowed = workers.get(w.id) === w && w.pin === pin && w.sourceId === identity && outcome().preflight === "READY" &&
-      (!manifest.base || w.base === manifest.base) &&
-      w.writeScopes.every(s => inScope(s, scope));
+    const allowed = !mismatch(w, false) && outcome().preflight === "READY";
     if (allowed) {
       dispatched = true;
       admitted.set(w, assignment(w));
@@ -325,6 +333,8 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
     const selected = selection.parse(raw);
     const { attempt } = selected.candidate;
     const receipt = transaction(db, () => {
+      const reason = mismatch(workers.get(selected.candidate.id));
+      if (reason) stale(reason);
       const input = snapshot();
       if (!offer || !equal(selected, offer.selected) || digest(input) !== offer.fingerprint ||
           !guard() || project.authorize?.(structuredClone(selected)) !== true) stale();

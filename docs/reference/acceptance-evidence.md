@@ -26,8 +26,12 @@ again at measurement and ranking. Only the current assignment ranked on
 the repeat. A second process must obtain fresh preflight before a new
 review. The earlier checkout and review remain available as history.
 Run `node --test scripts/acceptance/generation.test.mjs` for this
-diagnostic. The native ballot driver also attempts to reuse the repaired
-assignment after restarting its supervisor. That run is outstanding.
+diagnostic. It attempts nomination and acceptance with all four stale
+records. It also changes one binding at a time after a valid nomination.
+Each rejection left the acceptance table empty. The native ballot driver
+restarts the supervisor, attempts to reuse two older choices, and requires
+a signed review and one saved acceptance for a fresh fifth worker.
+That run is outstanding.
 
 The managed live drivers require two existing, authenticated
 [profiles](enforcement.md#isolated-installation-and-upgrade). Each driver

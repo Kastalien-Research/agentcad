@@ -26,7 +26,7 @@ test("I05/I06 a correct Git tree needs a current assignment before measurement a
   bindRequest(project, request);
   const workers = new Map();
   let gate = runner(project, workers);
-  const prior = { pin: gate.pin, sourceId: gate.sourceId, base, id: "prior", writeScopes: ["text"] };
+  const prior = { pin: gate.pin, sourceId: gate.sourceId, base, id: "prior", readScopes: ["text"], writeScopes: ["text"] };
   workers.set(prior.id, prior);
   assert.ok(gate.ready(prior));
   writeFileSync(join(cwd, "text"), "correct");
@@ -54,19 +54,40 @@ test("I05/I06 a correct Git tree needs a current assignment before measurement a
   workers.set(current.id, current);
   assert.ok(gate.ready(current));
   gate.measure(current, { head });
-  assert.deepEqual((await gate.rank()).choices.map(c => c.candidate.id), ["current"]);
-  for (const change of [{ base: head }, { pin: prior.pin }, { sourceId: "other" }, { writeScopes: ["different"] }]) {
+  const db = new DatabaseSync(join(state, "acceptance.sqlite"), { readOnly: true });
+  t.after(() => db.close());
+  const noWrite = () => assert.deepEqual(db.prepare("SELECT receipt FROM acceptances").all(), []);
+  const [good] = (await gate.rank()).choices;
+  assert.equal(good.candidate.id, "current");
+  const unexpected = () => assert.fail("An invalid binding reached the independent authorization step.");
+  for (const [w, reason] of [[prior, /Different plan/], [stale[1], /Different source/],
+    [stale[2], /Different base/], [unbound, /No current admission/]]) {
+    const invalid = { pin: gate.pin, candidate: { ...good.candidate, id: w.id } };
+    assert.deepEqual((await gate.rank()).choices, [good]);
+    assert.equal(gate.nominate(invalid).selected, null);
+    assert.throws(() => gate.accept(invalid, unexpected), reason);
+    noWrite();
+  }
+  // Also invalidate a previously legitimate nomination immediately before
+  // the write. Each case keeps the observed revision and attempt unchanged.
+  for (const [change, reason] of [[{ base: head }, /Different base/], [{ pin: prior.pin }, /Different plan/],
+    [{ sourceId: "other" }, /Different source/], [{ writeScopes: ["different"] }, /Different scope/],
+    [{ readScopes: ["more"] }, /No current admission/]]) {
     const saved = { ...current };
+    assert.deepEqual((await gate.rank()).choices, [good]);
+    assert.deepEqual(gate.nominate(good).selected, good);
     Object.assign(current, change);
+    assert.throws(() => gate.accept(good, unexpected), reason);
+    noWrite();
     assert.equal(gate.evidence(current), null);
     assert.deepEqual((await gate.rank()).eligible, []);
     Object.assign(current, saved);
   }
+  assert.deepEqual((await gate.rank()).choices, [good]);
+  assert.deepEqual(gate.nominate(good).selected, good);
   workers.set(current.id, structuredClone(current));
+  assert.throws(() => gate.accept(good, unexpected), /No current admission/);
   assert.deepEqual((await gate.rank()).eligible, []);
-  const db = new DatabaseSync(join(state, "acceptance.sqlite"), { readOnly: true });
-  try {
-    assert.deepEqual(db.prepare("SELECT worker FROM attempts WHERE pin=?").all(gate.pin).map(r => r.worker), ["current"]);
-    assert.deepEqual(db.prepare("SELECT receipt FROM acceptances").all(), []);
-  } finally { db.close(); }
+  assert.deepEqual(db.prepare("SELECT worker FROM attempts WHERE pin=?").all(gate.pin).map(r => r.worker), ["current"]);
+  noWrite();
 });
