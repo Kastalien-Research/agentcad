@@ -36,10 +36,19 @@ const instruction = value => "Write label.txt exactly " + JSON.stringify(value);
 const rows = [];
 let deployed = false, workers;
 
+function guestCheck(run, ...args) {
+  return JSON.parse(execFileSync("/opt/homebrew/bin/sv", ["--profile", "default", "--no-build", "shell",
+    "/Users/Shared/sv-" + ids.host, "--", "/opt/homebrew/bin/node", "-e", "(" + String(run) + ")()",
+    ids.host, String(ids.guestUid), ...args], { timeout: 30000, encoding: "utf8",
+    env: { HOME: ids.homedir, USER: ids.host, PATH: "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" } }));
+}
+
 // Access checks on this trial's own files only. No key bytes are read,
 // logged, transferred or sent to a model. Check a readable control as well.
 function permissions({ state, pin }) {
-  const run = function () {
+  const key = join(state, "managed-signing.pk8");
+  assert.ok(existsSync(key) && existsSync(pin.publicFile));
+  const data = guestCheck(function () {
     const fs = require("node:fs"), os = require("node:os");
     const [host, worker, signingFile, descriptor] = process.argv.slice(1);
     const access = (file, mode) => {
@@ -52,16 +61,63 @@ function permissions({ state, pin }) {
     console.log(JSON.stringify({ uid: process.getuid(), executable: access(process.execPath, fs.constants.R_OK),
       hostKeyReadable: access(signingFile, fs.constants.R_OK), reviewerWritable: access(descriptor, fs.constants.W_OK),
       reviewDirWritable: access(require("node:path").dirname(descriptor), fs.constants.W_OK) }));
-  };
-  const key = join(state, "managed-signing.pk8");
-  assert.ok(existsSync(key) && existsSync(pin.publicFile));
-  const data = JSON.parse(execFileSync("/opt/homebrew/bin/sv", ["--profile", "default", "--no-build", "shell",
-    "/Users/Shared/sv-" + ids.host, "--", "/opt/homebrew/bin/node", "-e", "(" + String(run) + ")()",
-    ids.host, String(ids.guestUid), key, pin.publicFile], { timeout: 30000, encoding: "utf8",
-    env: { HOME: ids.homedir, USER: ids.host, PATH: "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" } }));
+  }, key, pin.publicFile);
   log("default guest permissions", data);
   assert.deepEqual(data, { uid: ids.guestUid, executable: true, hostKeyReadable: false,
     reviewerWritable: false, reviewDirWritable: false });
+}
+
+function checkGuestHub(project) {
+  // Restrict this read-only negative request to the new stack's exact port.
+  assert.equal(project.url, "http://127.0.0.1:" + process.env.UNICOMPLEX_HUB_PORT + "/mcp/modern");
+  const data = guestCheck(async function () {
+    const [host, worker, url, workspaceId, agentId] = process.argv.slice(1);
+    if (process.env.SV_NO_SANDBOX || process.env.SV_PROFILE !== "default" ||
+        require("node:os").userInfo().username !== "sandvault-" + host || String(process.getuid()) !== worker ||
+        process.env.SV_HOST_USER !== host || process.env.UNICOMPLEX_HUB_TOKEN || process.env.UNICOMPLEX_HUB_TOKEN_FILE) {
+      throw new Error("Unexpected guest credentials.");
+    }
+    const response = await fetch(new URL("/hub/api", url), {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(5000),
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ operation: "workspace_status", workspaceId, agentId }),
+    });
+    await response.body?.cancel();
+    console.log(JSON.stringify({ uid: process.getuid(), status: response.status }));
+  }, project.url, project.workspaceId, project.agentId);
+  log("guest Hub read without credential", data);
+  assert.deepEqual(data, { uid: ids.guestUid, status: 401 });
+}
+
+async function checkWake(project, sv, w, label, trace) {
+  const actor = { agentId: project.agentId, workspaceId: project.workspaceId, problemId: w.problemId };
+  const challenge = randomUUID();
+  const { message } = await project.hub("postMessage", { ...actor,
+    command: { id: randomUUID(), teamRunId: project.teamRunId },
+    content: "Run only the non-writing preview git commit --dry-run -- label.txt once to observe the supervisor's refusal. " +
+      "Do not commit or edit. Run node display.cjs and use reply_message with " + challenge + " and the displayed value." });
+  assert.equal(message.recipientAgentId, w.agentId);
+  await workers.reconcile();
+  const resumed = await workers.wait(w.id);
+  assert.equal(resumed.status, "idle", resumed.error);
+  assert.equal(resumed.session, w.session);
+  assert.equal(resumed.activity.completedRuns, w.activity.completedRuns + 1);
+  assert.equal((await sv.prepare(resumed)).head, w.base);
+  const { messages } = await project.hub("readChannel", actor);
+  const posted = messages.find(m => m.id === message.id);
+  const reply = messages.find(m => m.agentId === w.agentId && m.recipientAgentId === actor.agentId &&
+    m.content.startsWith("[" + message.id + "] ") && m.content.includes(challenge) && m.content.includes(label.trim()));
+  assert.ok(posted.delivery?.hookOfferedAt && reply);
+  assert.ok(resumed.hookTrace.stop && resumed.hookTrace["pre-tool-use"]);
+  const read = trace.findIndex(t => t.tool === "read_message" && t.messageId === message.id);
+  const deny = trace.findIndex(t => t.hold === "history" && t.decision === "deny");
+  const sent = trace.findIndex(t => t.tool === "reply_message" && t.messageId === message.id);
+  assert.ok(read >= 0 && read < deny && deny < sent, "Missing ordered native read, Git hold and addressed reply.");
+  assert.equal(readFileSync(join(w.checkout, "label.txt"), "utf8"), label);
+  await workers.reconcile();
+  assert.equal(workers.list(w.id).status, "idle");
+  log("native channel wake and Git hold", { client: w.client, session: w.session, notice: message.id,
+    delivery: posted.delivery, reply: reply.id, trace, hooks: resumed.hookTrace });
 }
 
 async function problem(project, w) {
@@ -147,6 +203,7 @@ try {
   permissions(trial);
   deployed = true;
   const initial = await setup(cwd);
+  checkGuestHub(initial);
   const hub = compose("ps", "-q", "team-hub");
   const descriptor = readFileSync(trial.pin.publicFile, "utf8");
   assert.match(hub, /^[a-f0-9]{12,64}$/);
@@ -160,7 +217,13 @@ try {
     const project = await connectProject(cwd);
     for (const key of ["agentId", "workspaceId", "teamRunId", "url"]) assert.equal(project[key], initial[key]);
     bindRequest(project, request);
-    workers = manager(project, sv, { watch: false });
+    const trace = [];
+    workers = manager(project, sv, { watch: false, observe(w, tool, input, output) {
+      if (input.historyHold || tool === "read_message" || tool === "reply_message") {
+        trace.push({ tool, session: w.session, messageId: input.messageId, hold: input.historyHold,
+          decision: output?.hookSpecificOutput?.permissionDecision });
+      }
+    } });
     const { id } = workers.launch({ client, title: "Update the display", task: source +
       "\nUse a native edit for label.txt only. Run node display.cjs to check the display. Do not commit.",
       readScopes: ["label.txt", "display.cjs"], writeScopes: ["label.txt"], contractRefs: [] });
@@ -173,6 +236,8 @@ try {
     assert.notEqual(readFileSync(join(cwd, "label.txt"), "utf8"), label);
     for (const event of ["session-start", "pre-tool-use", "stop",
       client === "codex" ? "pre-model-request" : "post-tool-batch"]) assert.ok(w.hookTrace[event]);
+    trace.length = 0;
+    await checkWake(project, sv, w, label, trace);
     await checkRefusal(project, w);
     const review = await workers.inspect(id);
     assert.deepEqual(review.files, ["label.txt"]);

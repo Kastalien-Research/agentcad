@@ -357,7 +357,7 @@ in a private evidence directory. Protect the directory from other users.
 
 | Command | Observe |
 | --- | --- |
-| `node scripts/enforcement/live-continuity.mjs /private/evidence` | Sequential Codex and Claude workers, default guest access checks, refused host submissions for each worker, two measured display outputs, independently signed results, a verifier restart and unchanged Hub ID |
+| `node scripts/enforcement/live-continuity.mjs /private/evidence` | Sequential Codex and Claude workers, guest file permissions and unauthorized Hub read, channel-only wake-ups in the original sessions, denials of a non-writing Git preview, refused host submissions for each worker, two measured display outputs, independently signed results, a verifier restart and unchanged Hub ID |
 | `node scripts/enforcement/live-impact.mjs` | Both native senders and recipients, saved cursor on queue failure, sender warning, retry, two denied edits, sender clearance and corrected disk contents |
 | `node scripts/enforcement/live-upgrade.mjs` | One open Claude process across an upgrade, enrollment identity, normal edits, refused hook edits and private reads |
 | `node scripts/enforcement/live-ordinary.mjs` | Git denial, native denial, app bytes, independent review, trailer, commit and signed readback |

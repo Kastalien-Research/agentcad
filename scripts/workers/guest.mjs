@@ -10,7 +10,7 @@ import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import { changePaths } from "../../packages/decision-wiki/src/core/targets.ts";
 import { inScope, path, serve, workerTools } from "./protocol.mjs";
-import { installWorkerHistory, protectWorkerHistory } from "./history.mjs";
+import { historyReasons, installWorkerHistory, protectWorkerHistory } from "./history.mjs";
 import { checkAuth, observeClaude } from "./clients.mjs";
 
 const [mode, first, second, third, fourth, fifth] = process.argv.slice(2);
@@ -39,7 +39,14 @@ async function hook(root, event) {
     const input = { event, session_id: raw.session_id, turn_id: raw.turn_id, tool_use_id: raw.tool_use_id,
       source: raw.session_start_kind ?? raw.source };
     if (event === "pre-tool-use") {
-      protectWorkerHistory(raw);
+      try { protectWorkerHistory(raw); }
+      catch (error) {
+        // Only the category crosses accounts. A missing or compromised
+        // supervisor response can never turn a local refusal into a permit.
+        const historyHold = error.message === historyReasons.restore ? "restore" : "history";
+        try { await request("hook", { ...input, historyHold }); } catch { /* still deny locally */ }
+        return send(deny(error));
+      }
       // Self paths are filtered using the authoritative host wiki config.
       const paths = { decisionsDir: "", wikiDir: "", stateDir: "" };
       input.paths = changePaths({ root, config: { paths } }, raw);
