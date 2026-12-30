@@ -39,7 +39,7 @@ type ThoughtStore = ThoughtStoreForWorkspace & {
  * (agent_registered); the event stream delivers those to every client.
  */
 export interface HubEvent {
-  type: 'problem_created' | 'problem_status_changed' | 'message_posted' | 'proposal_created' | 'proposal_merged' | 'consensus_marked' | 'workspace_created' | 'agent_registered' | 'workspace_joined' | 'problem_claimed' | 'proposal_reviewed' | 'decision_recorded' | 'decision_superseded' | 'assumption_recorded' | 'assumption_challenged' | 'outcome_recorded' | 'work_intent_declared' | 'work_change_recorded' | 'impact_detected' | 'impact_responded' | 'impact_acknowledged' | 'notice_delivery_recorded';
+  type: 'problem_created' | 'problem_status_changed' | 'message_posted' | 'proposal_created' | 'proposal_merged' | 'consensus_marked' | 'workspace_created' | 'agent_registered' | 'workspace_joined' | 'problem_claimed' | 'proposal_reviewed' | 'decision_recorded' | 'decision_superseded' | 'assumption_recorded' | 'assumption_challenged' | 'outcome_recorded' | 'work_intent_declared' | 'work_change_recorded' | 'impact_detected' | 'impact_responded' | 'impact_withdrawn' | 'impact_acknowledged' | 'notice_delivery_recorded';
   workspaceId: string;
   data: Record<string, unknown>;
 }

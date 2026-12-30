@@ -133,9 +133,14 @@ export async function watch(db, client, scope, binding, cursor, teamRunId, emit)
           throw new Error("Unconfirmed channel position.");
         }
         if (impactId && !row) {
-          const result = await client.data("listImpacts", { ...scope, targetAgentId: scope.agentId, status: "acknowledged" });
+          // An old cursor can point at a detection that was withdrawn
+          // before delivery. The separate addressed message carries its
+          // withdrawal. Never pin the cursor to the obsolete detection.
+          const result = await client.data("listImpacts", { ...scope, targetAgentId: scope.agentId });
           row = result.impacts.find(r => r.impactId === impactId && r.targetAgentId === scope.agentId);
           if (!row) throw new Error("Missing committed impact.");
+          if (row.status === "withdrawn" && row.withdrawnAt && row.withdrawnBy) return;
+          if (row.status !== "acknowledged") throw new Error("Unconfirmed impact position.");
           if (!row.clearedBy || row.severity !== "blocking") return;
         }
         if (row.delivery?.queuedAt && !row.clearedBy) return;

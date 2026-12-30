@@ -68,11 +68,14 @@ if (process.stdin.isTTY && process.stdout.isTTY) {
     if (busy || !line) return;
     busy = true;
     try {
-      if (line === "bind") {
+      if (line === "exit") {
+        stop();
+      } else if (line === "bind") {
         authority.bind();
         console.log("Confirmed workspace", authority.policy.workspaceId);
-      } else if (/^clear imp:\S+$/.test(line)) {
-        await clearAbandoned(authority, line.slice(6), prompt);
+      } else if (/^(clear|withdraw) imp:\S+$/.test(line)) {
+        const [action, impactId] = line.split(" ");
+        await clearAbandoned(authority, impactId, prompt, action);
       }
     } catch (error) { console.error("Operator request held.", error.message); }
     finally { busy = false; }

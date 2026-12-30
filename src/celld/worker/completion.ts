@@ -37,8 +37,11 @@ export async function verifyCompletion(command: HubCommandV1): Promise<boolean |
     if (claim.workspaceId !== command.workspaceId || claim.agentId !== command.actor.agentId ||
         !claim.teamRunId || claim.teamRunId !== command.context.teamRunId) return 'review identity mismatch';
     if (command.operation === 'acknowledge_impact') {
-      return claim.version === 'uc.operator-clearance/2' && update.disposition === 'cleared' &&
-        claim.commandId === command.commandId && typeof update.note === 'string' && !!update.note.trim();
+      const action = (claim.version === 'uc.operator-clearance/2' && update.disposition === 'cleared' &&
+        typeof update.respondedAt === 'string') ||
+        (claim.version === 'uc.operator-withdrawal/1' && update.disposition === 'withdrawn' &&
+          typeof update.detectedAt === 'string' && update.respondedAt === undefined);
+      return action && claim.commandId === command.commandId && typeof update.note === 'string' && !!update.note.trim();
     }
     const output = claim.update?.output;
     if (!output) return 'missing reviewed output';

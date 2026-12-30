@@ -1027,7 +1027,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
         blockingReports: { type: "boolean", description: "Also list open blocking impacts raised by the calling agent, including recipient responses." },
         problemId: { type: "string", description: "Restrict channel notifications to a worker's assignment." },
         agentId: { type: "string", description: "Durable ID of the calling workspace member" },
-        status: { type: "string", enum: ["pending", "acknowledged"], description: "Filter by acknowledgement status" },
+        status: { type: "string", enum: ["pending", "acknowledged", "withdrawn"], description: "Filter by impact status" },
       },
       required: ["workspaceId"],
     },
@@ -1061,7 +1061,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
   {
     name: "acknowledge_impact",
     title: "Acknowledge Impact",
-    description: "The recipient responds with accepted or not_applicable. Blocking impacts stay pending until the original sender submits cleared with a note. Requires celld.",
+    description: "The recipient responds with accepted or not_applicable. The sender may withdraw an unanswered blocking impact with a reason. After a response, only clearance can lift the hold. Requires celld.",
     category: "coordination",
     stage: 2,
     inputSchema: {
@@ -1070,7 +1070,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         impactId: { type: "string", description: "Impact to acknowledge, from list_impacts or read_workspace_events" },
         agentId: CALLER_AGENT_SCHEMA,
-        disposition: { type: "string", enum: ["accepted", "not_applicable", "cleared"], description: "'accepted' if the change affects this work; 'not_applicable' if the match was a false positive" },
+        disposition: { type: "string", enum: ["accepted", "not_applicable", "cleared", "withdrawn"], description: "Recipients respond with accepted or not_applicable. The sender uses withdrawn before a response or cleared after reviewing it, with a note." },
         note: { type: "string", description: "Optional context for the reader" },
         command: COMMAND_METADATA_SCHEMA,
       },

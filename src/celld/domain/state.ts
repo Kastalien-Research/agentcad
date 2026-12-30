@@ -95,7 +95,7 @@ export interface ImpactV1 {
   targetNativeTaskId?: string;
   targetIntentGeneration: number;
   severity: ImpactSeverity;
-  status: 'pending' | 'acknowledged';
+  status: 'pending' | 'acknowledged' | 'withdrawn';
   matchingReasons: ImpactMatchingReason[];
   disposition?: 'accepted' | 'not_applicable';
   note?: string;
@@ -104,6 +104,9 @@ export interface ImpactV1 {
   clearedBy?: string;
   clearanceNote?: string;
   acknowledgedAt?: string;
+  withdrawnAt?: string;
+  withdrawnBy?: string;
+  withdrawalNote?: string;
 }
 
 export interface WorkChangeV1 {
@@ -180,6 +183,7 @@ export const CELL_EVENT_TYPES = [
   'work_change_recorded',
   'impact_detected',
   'impact_responded',
+  'impact_withdrawn',
   'impact_acknowledged',
 ] as const;
 

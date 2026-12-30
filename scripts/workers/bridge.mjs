@@ -79,6 +79,14 @@ export function wakeKeys(w, { impacts, messages, reports, clearances }) {
 
 export const outstanding = ({ impacts, reports }) => [...impacts, ...reports].map(i => i.impactId);
 
+export function requireNoHolds({ impacts, reports }) {
+  if (!impacts.length && !reports.length) return;
+  const describe = (i, direction) => ({ direction, impactId: i.impactId, recipient: i.targetAgentId,
+    problemId: i.targetProblemId, response: i.respondedAt ? "answered" : "unanswered" });
+  const rows = [...reports.map(i => describe(i, "outgoing")), ...impacts.map(i => describe(i, "incoming"))];
+  throw new Error("Reconcile pending impacts before finishing. " + JSON.stringify(rows));
+}
+
 export async function pending(hub, w) {
   return (await workerInbox(hub, w)).impacts;
 }
@@ -213,12 +221,24 @@ export function createBridge(hub, w, save) {
     }
     const { impacts: inbox, reports } = await workerInbox(hub, w);
     if (name === "inbox") return inbox;
+    if (name === "list_reports") return reports;
     const { impactId } = args;
-    if (name === "read_response" || name === "clear_response") {
-      const report = reports.find(i => i.impactId === impactId && i.respondedAt);
-      if (!report) throw new Error("No open response to this worker's report.");
+    if (name === "read_response" || name === "clear_response" || name === "withdraw_report") {
+      const withdraw = name === "withdraw_report";
+      const report = reports.find(i => i.impactId === impactId && !!i.respondedAt !== withdraw);
+      if (!report) throw new Error(withdraw ? "No unanswered blocking report by this worker." :
+        "No open response to this worker's report.");
       const change = await origin(hub, w, report.changeId);
       if (change.agentId !== w.agentId) throw new Error("This worker did not send the report.");
+      if (withdraw) {
+        const result = await mutate(hub, w, "acknowledgeImpact", { ...args, disposition: "withdrawn" });
+        const saved = await hub("listImpacts", { ...scope(w), targetAgentId: report.targetAgentId, status: "withdrawn" });
+        if (!saved.impacts.some(i => i.impactId === impactId && i.status === "withdrawn" &&
+            i.withdrawnBy === w.agentId && i.withdrawalNote === args.note && !i.respondedAt && !i.clearedBy)) {
+          throw new Error("Withdrawal could not be verified.");
+        }
+        return result;
+      }
       // Derive the channel from the committed impact, never from guest
       // input. Do not return other conversations in that channel.
       const messages = (await channel({ problemId: report.targetProblemId, discussionImpactId: impactId })).filter(m =>
