@@ -13,7 +13,7 @@
  *               ├── manifest.json
  *               ├── 001.json      # ThoughtNode files
  *               ├── 002.json
- *               └── branches/
+ *               └── branches/   (read-only v1 archives)
  *                   └── {branch-id}/
  *                       ├── 001.json
  *                       └── 002.json
@@ -23,6 +23,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
 import { randomUUID } from 'crypto';
+import { formatSession } from './session-archive.js';
 import { LinkedThoughtStore } from './storage.js';
 import type {
   ThoughtboxStorage,
@@ -33,6 +34,7 @@ import type {
   CreateRunParams,
   SessionFilter,
   ThoughtData,
+  NewThought,
   IntegrityValidationResult,
   ThoughtNode,
   SessionExport,
@@ -63,12 +65,18 @@ export class StorageNotScopedError extends Error {
 // FileSystemStorage Implementation
 // =============================================================================
 
+// One Hub process hosts multiple MCP connections, each with its own
+// FileSystemStorage. Serialize the complete read-modify-write per manifest
+// across those instances, including run and session updates.
+const manifestWrites = new Map<string, Promise<unknown>>();
+
 export class FileSystemStorage implements ThoughtboxStorage {
   private basePath: string;
   private partitionGranularity: TimePartitionGranularity;
   private project: string | null = null;
   private config: Config | null = null;
   private sessions: Map<string, Session> = new Map();
+  private observedManifest = new WeakMap<Session, string>();
   private runs: Map<string, Run> = new Map();
   private linkedStore: LinkedThoughtStore = new LinkedThoughtStore();
   private initialized = false;
@@ -171,20 +179,32 @@ export class FileSystemStorage implements ThoughtboxStorage {
     return path.join(sessionDir, 'audit-manifest.json');
   }
 
-  private getThoughtPath(sessionDir: string, thoughtNumber: number, branchId?: string): string {
-    const filename = `${String(thoughtNumber).padStart(3, '0')}.json`;
-    if (branchId) {
-      return path.join(sessionDir, 'branches', branchId, filename);
-    }
-    return path.join(sessionDir, filename);
+  private getThoughtPath(sessionDir: string, thoughtNumber: number): string {
+    return path.join(sessionDir, `${String(thoughtNumber).padStart(3, '0')}.json`);
   }
 
   // ===========================================================================
   // Atomic Write Helper
   // ===========================================================================
 
+  private async withManifest<T>(
+    session: Session,
+    change: (manifest: SessionManifest, file: string) => Promise<T>,
+  ): Promise<T> {
+    const file = path.resolve(this.getManifestPath(this.getSessionDir(session.id, session.partitionPath)));
+    const update = async () => change(JSON.parse(await fs.readFile(file, 'utf8')), file);
+    const previous = manifestWrites.get(file) ?? Promise.resolve();
+    const pending = previous.then(update, update);
+    manifestWrites.set(file, pending);
+    try {
+      return await pending;
+    } finally {
+      if (manifestWrites.get(file) === pending) manifestWrites.delete(file);
+    }
+  }
+
   private async atomicWriteJson(filePath: string, data: unknown): Promise<void> {
-    const tmpPath = `${filePath}.tmp`;
+    const tmpPath = `${filePath}.${randomUUID()}.tmp`;
     const content = JSON.stringify(data, null, 2);
     await fs.writeFile(tmpPath, content, 'utf-8');
     await fs.rename(tmpPath, filePath); // Atomic on POSIX
@@ -394,13 +414,14 @@ export class FileSystemStorage implements ThoughtboxStorage {
         });
       }
 
+      const nodes: ThoughtNode[] = [];
       // Load main chain thoughts
       for (const thoughtFile of manifest.thoughtFiles) {
         const thoughtPath = path.join(sessionDir, thoughtFile);
         try {
           const nodeData = await fs.readFile(thoughtPath, 'utf-8');
           const node: ThoughtNode = JSON.parse(nodeData);
-          this.linkedStore.loadNode(node);
+          nodes.push(node);
         } catch (error) {
           console.error(`Failed to load thought file ${thoughtPath}:`, error);
         }
@@ -413,16 +434,13 @@ export class FileSystemStorage implements ThoughtboxStorage {
           try {
             const nodeData = await fs.readFile(thoughtPath, 'utf-8');
             const node: ThoughtNode = JSON.parse(nodeData);
-            this.linkedStore.loadNode(node);
+            nodes.push(node);
           } catch (error) {
             console.error(`Failed to load branch thought file ${thoughtPath}:`, error);
           }
         }
       }
-
-      // Rebuild indexes after loading
-      this.linkedStore.rebuildIndexes();
-
+      this.linkedStore.loadNodes(sessionId, nodes);
     } catch (error) {
       console.error(`Failed to load session ${sessionId}:`, error);
     }
@@ -532,7 +550,6 @@ export class FileSystemStorage implements ThoughtboxStorage {
     // Create session directory
     const sessionDir = this.getSessionDir(id, partitionPath || undefined);
     await fs.mkdir(sessionDir, { recursive: true });
-    await fs.mkdir(path.join(sessionDir, 'branches'), { recursive: true });
 
     // Create manifest
     const manifest: SessionManifest = {
@@ -559,35 +576,26 @@ export class FileSystemStorage implements ThoughtboxStorage {
   }
 
   async getSession(id: string): Promise<Session | null> {
-    return this.sessions.get(id) || null;
+    const session = this.sessions.get(id);
+    if (!session) return null;
+    await this.refreshHistory(session);
+    return session;
   }
 
   async updateSession(id: string, attrs: Partial<Session>): Promise<Session> {
     const existing = this.sessions.get(id);
     if (!existing) throw new Error(`Session ${id} not found`);
 
-    const updated = { ...existing, ...attrs, updatedAt: new Date() };
-    this.sessions.set(id, updated);
-
-    // Update manifest
-    const sessionDir = this.getSessionDir(id, existing.partitionPath);
-    const manifestPath = this.getManifestPath(sessionDir);
-
-    try {
-      const manifestData = await fs.readFile(manifestPath, 'utf-8');
-      const manifest: SessionManifest = JSON.parse(manifestData);
-
-      manifest.metadata.title = updated.title;
-      manifest.metadata.description = updated.description;
-      manifest.metadata.tags = updated.tags;
-      manifest.metadata.updatedAt = updated.updatedAt.toISOString();
-
-      await this.atomicWriteJson(manifestPath, manifest);
-    } catch (error) {
-      console.error(`Failed to update manifest for session ${id}:`, error);
-    }
-
-    return updated;
+    return this.withManifest(existing, async (manifest, file) => {
+      const updatedAt = new Date();
+      // A reader touching lastAccessedAt must not undo another client's edits.
+      if (attrs.title !== undefined) manifest.metadata.title = attrs.title;
+      if ('description' in attrs) manifest.metadata.description = attrs.description;
+      if (attrs.tags !== undefined) manifest.metadata.tags = attrs.tags;
+      manifest.metadata.updatedAt = updatedAt.toISOString();
+      await this.atomicWriteJson(file, manifest);
+      return Object.assign(existing, attrs, { updatedAt });
+    });
   }
 
   async deleteSession(id: string): Promise<void> {
@@ -675,22 +683,8 @@ export class FileSystemStorage implements ThoughtboxStorage {
       otelSessionId: params.otelSessionId,
       startedAt: params.startedAt || new Date(),
     };
+    await this.persistRun(run);
     this.runs.set(run.id, run);
-
-    const sessionDir = this.getSessionDir(params.sessionId, session.partitionPath);
-    const manifestPath = this.getManifestPath(sessionDir);
-    const manifestData = await fs.readFile(manifestPath, 'utf-8');
-    const manifest: SessionManifest = JSON.parse(manifestData);
-    manifest.runs = manifest.runs || [];
-    manifest.runs.push({
-      id: run.id,
-      sessionId: run.sessionId,
-      otelSessionId: run.otelSessionId,
-      startedAt: run.startedAt.toISOString(),
-      endedAt: run.endedAt?.toISOString(),
-    });
-    await this.atomicWriteJson(manifestPath, manifest);
-
     return run;
   }
 
@@ -730,154 +724,130 @@ export class FileSystemStorage implements ThoughtboxStorage {
     const session = this.sessions.get(run.sessionId);
     if (!session) return;
 
-    const sessionDir = this.getSessionDir(run.sessionId, session.partitionPath);
-    const manifestPath = this.getManifestPath(sessionDir);
-    const manifestData = await fs.readFile(manifestPath, 'utf-8');
-    const manifest: SessionManifest = JSON.parse(manifestData);
-    manifest.runs = manifest.runs || [];
-    const index = manifest.runs.findIndex((candidate) => candidate.id === run.id);
-    const serialized = {
-      id: run.id,
-      sessionId: run.sessionId,
-      otelSessionId: run.otelSessionId,
-      startedAt: run.startedAt.toISOString(),
-      endedAt: run.endedAt?.toISOString(),
-    };
-    if (index >= 0) {
-      manifest.runs[index] = serialized;
-    } else {
-      manifest.runs.push(serialized);
-    }
-    await this.atomicWriteJson(manifestPath, manifest);
+    await this.withManifest(session, async (manifest, file) => {
+      const runs = manifest.runs ??= [];
+      const index = runs.findIndex(candidate => candidate.id === run.id);
+      const serialized = {
+        id: run.id,
+        sessionId: run.sessionId,
+        otelSessionId: run.otelSessionId,
+        startedAt: run.startedAt.toISOString(),
+        endedAt: run.endedAt?.toISOString(),
+      };
+      if (index >= 0) runs[index] = serialized;
+      else runs.push(serialized);
+      await this.atomicWriteJson(file, manifest);
+    });
   }
 
   // ===========================================================================
   // Thought Operations
   // ===========================================================================
 
-  async saveThought(sessionId: string, thought: ThoughtData): Promise<void> {
+  /**
+   * A client and the Hub can have separate indexes over one directory.
+   * Check for a replaced manifest before a read or append. An unchanged
+   * history costs one stat, independent of the number of thoughts.
+   */
+  private async refreshHistory(session: Session): Promise<void> {
+    const dir = this.getSessionDir(session.id, session.partitionPath);
+    const manifestPath = this.getManifestPath(dir);
+    const { ino, size, mtimeNs } = await fs.stat(manifestPath, { bigint: true });
+    const version = `${ino}:${size}:${mtimeNs}`;
+    if (this.observedManifest.get(session) === version) return;
+
+    const manifest: SessionManifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+    await this.indexAppends(session, manifest, dir);
+    this.observedManifest.set(session, version);
+  }
+
+  private async indexAppends(session: Session, manifest: SessionManifest, dir: string): Promise<void> {
+    if (manifest.thoughtFiles.length > session.thoughtCount) {
+      const nodes: ThoughtNode[] = [];
+      for (const file of manifest.thoughtFiles) {
+        if (this.linkedStore.getThoughtByNumber(session.id, Number.parseInt(file, 10))) continue;
+        const node: ThoughtNode = JSON.parse(await fs.readFile(path.join(dir, file), 'utf8'));
+        nodes.push(node);
+      }
+      this.linkedStore.loadNodes(session.id, nodes);
+      session.thoughtCount = manifest.thoughtFiles.length;
+      session.updatedAt = new Date(manifest.metadata.updatedAt);
+    }
+  }
+
+  async getAppendPosition(sessionId: string) {
+    const session = await this.getSession(sessionId);
+    if (!session) throw new Error(`Session ${sessionId} not found`);
+    return this.linkedStore.getAppendPosition(session);
+  }
+
+  async saveThought(sessionId: string, thought: NewThought): Promise<void> {
     const session = this.sessions.get(sessionId);
     if (!session) throw new Error(`Session ${sessionId} not found`);
+    await this.withManifest(session, async (manifest, manifestPath) => {
+      const dir = path.dirname(manifestPath);
+      await this.indexAppends(session, manifest, dir);
+      const node = this.linkedStore.createNode(sessionId, {
+        ...thought,
+        timestamp: thought.timestamp || new Date().toISOString(),
+      });
 
-    // Enrich thought with timestamp
-    const enrichedThought: ThoughtData = {
-      ...thought,
-      timestamp: thought.timestamp || new Date().toISOString(),
-    };
+      const file = this.getThoughtPath(dir, thought.thoughtNumber);
+      await this.publishThought(file, node);
+      manifest.thoughtFiles.push(path.basename(file));
+      manifest.thoughtFiles.sort();
+      manifest.metadata.updatedAt = new Date().toISOString();
+      try {
+        await this.atomicWriteJson(manifestPath, manifest);
+      } catch (error) {
+        // This writer exclusively created the file. A failed manifest write
+        // must leave the number available for a retry.
+        await fs.unlink(file);
+        throw error;
+      }
+      this.linkedStore.loadNodes(sessionId, [node]);
+      session.thoughtCount = manifest.thoughtFiles.length;
+      session.updatedAt = new Date(manifest.metadata.updatedAt);
+    });
+  }
 
-    // Add to linked store (memory)
-    const node = this.linkedStore.addNode(sessionId, enrichedThought);
-
-    // Write thought file to disk (atomic)
-    const sessionDir = this.getSessionDir(sessionId, session.partitionPath);
-    const thoughtPath = this.getThoughtPath(sessionDir, thought.thoughtNumber);
-    await this.atomicWriteJson(thoughtPath, node);
-
-    // Update manifest
-    await this.updateManifestThought(sessionId, thought.thoughtNumber);
+  /** Publish a complete file while refusing to replace an existing node. */
+  private async publishThought(file: string, node: ThoughtNode): Promise<void> {
+    const tmp = file + '.' + randomUUID() + '.tmp';
+    await fs.writeFile(tmp, JSON.stringify(node, null, 2), 'utf8');
+    try {
+      await fs.link(tmp, file);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+        throw new Error(`Thought ${node.id} already exists. Use a new thought number.`);
+      }
+      throw error;
+    } finally {
+      await fs.unlink(tmp);
+    }
   }
 
   async getThoughts(sessionId: string): Promise<ThoughtData[]> {
+    if (!await this.getSession(sessionId)) return [];
     const nodes = this.linkedStore.getMainChainNodes(sessionId);
     return nodes.map(node => node.data);
   }
 
   async getAllThoughts(sessionId: string): Promise<ThoughtData[]> {
+    if (!await this.getSession(sessionId)) return [];
     const nodes = this.linkedStore.getSessionNodes(sessionId);
     return nodes.map(node => node.data);
   }
 
-  async getBranchIds(sessionId: string): Promise<string[]> {
-    return this.linkedStore.getBranchIds(sessionId);
-  }
-
   async getThought(sessionId: string, thoughtNumber: number): Promise<ThoughtData | null> {
+    if (!await this.getSession(sessionId)) return null;
     const node = this.linkedStore.getThoughtByNumber(sessionId, thoughtNumber);
     return node ? node.data : null;
   }
 
-  async saveBranchThought(sessionId: string, branchId: string, thought: ThoughtData): Promise<void> {
-    const session = this.sessions.get(sessionId);
-    if (!session) throw new Error(`Session ${sessionId} not found`);
-
-    // Enrich thought with timestamp and branchId
-    const enrichedThought: ThoughtData = {
-      ...thought,
-      branchId,
-      timestamp: thought.timestamp || new Date().toISOString(),
-    };
-
-    // Add to linked store (memory)
-    const node = this.linkedStore.addNode(sessionId, enrichedThought);
-
-    // Create branch directory if needed
-    const sessionDir = this.getSessionDir(sessionId, session.partitionPath);
-    const branchDir = path.join(sessionDir, 'branches', branchId);
-    await fs.mkdir(branchDir, { recursive: true });
-
-    // Write thought file to disk (atomic)
-    const thoughtPath = this.getThoughtPath(sessionDir, thought.thoughtNumber, branchId);
-    await this.atomicWriteJson(thoughtPath, node);
-
-    // Update manifest
-    await this.updateManifestBranchThought(sessionId, branchId, thought.thoughtNumber);
-  }
-
-  async getBranch(sessionId: string, branchId: string): Promise<ThoughtData[]> {
-    const nodes = this.linkedStore.getBranchNodes(sessionId, branchId);
-    return nodes.map(node => node.data);
-  }
-
-  private async updateManifestThought(sessionId: string, thoughtNumber: number): Promise<void> {
-    const session = this.sessions.get(sessionId);
-    if (!session) return;
-
-    const sessionDir = this.getSessionDir(sessionId, session.partitionPath);
-    const manifestPath = this.getManifestPath(sessionDir);
-
-    try {
-      const manifestData = await fs.readFile(manifestPath, 'utf-8');
-      const manifest: SessionManifest = JSON.parse(manifestData);
-
-      const filename = `${String(thoughtNumber).padStart(3, '0')}.json`;
-      if (!manifest.thoughtFiles.includes(filename)) {
-        manifest.thoughtFiles.push(filename);
-        manifest.thoughtFiles.sort();
-      }
-      manifest.metadata.updatedAt = new Date().toISOString();
-
-      await this.atomicWriteJson(manifestPath, manifest);
-    } catch (error) {
-      console.error(`Failed to update manifest for thought ${thoughtNumber}:`, error);
-    }
-  }
-
-  private async updateManifestBranchThought(sessionId: string, branchId: string, thoughtNumber: number): Promise<void> {
-    const session = this.sessions.get(sessionId);
-    if (!session) return;
-
-    const sessionDir = this.getSessionDir(sessionId, session.partitionPath);
-    const manifestPath = this.getManifestPath(sessionDir);
-
-    try {
-      const manifestData = await fs.readFile(manifestPath, 'utf-8');
-      const manifest: SessionManifest = JSON.parse(manifestData);
-
-      if (!manifest.branchFiles[branchId]) {
-        manifest.branchFiles[branchId] = [];
-      }
-
-      const filename = `${String(thoughtNumber).padStart(3, '0')}.json`;
-      if (!manifest.branchFiles[branchId].includes(filename)) {
-        manifest.branchFiles[branchId].push(filename);
-        manifest.branchFiles[branchId].sort();
-      }
-      manifest.metadata.updatedAt = new Date().toISOString();
-
-      await this.atomicWriteJson(manifestPath, manifest);
-    } catch (error) {
-      console.error(`Failed to update manifest for branch thought ${branchId}:${thoughtNumber}:`, error);
-    }
+  async getRevisionHistory(sessionId: string, thoughtNumber: number): Promise<ThoughtNode[]> {
+    if (!await this.getSession(sessionId)) throw new Error(`Session ${sessionId} not found`);
+    return this.linkedStore.getRevisionHistory(sessionId, thoughtNumber);
   }
 
   // ===========================================================================
@@ -888,68 +858,7 @@ export class FileSystemStorage implements ThoughtboxStorage {
     const session = await this.getSession(sessionId);
     if (!session) throw new Error(`Session ${sessionId} not found`);
 
-    const thoughts = await this.getThoughts(sessionId);
-    const branchIds = this.linkedStore.getBranchIds(sessionId);
-
-    if (format === 'json') {
-      const branchData: Record<string, ThoughtData[]> = {};
-      for (const branchId of branchIds) {
-        branchData[branchId] = await this.getBranch(sessionId, branchId);
-      }
-      return JSON.stringify({ session, thoughts, branches: branchData }, null, 2);
-    }
-
-    // Markdown format
-    const lines: string[] = [
-      `# ${session.title}`,
-      '',
-      session.description ? `> ${session.description}` : '',
-      session.description ? '' : '',
-      `**Tags:** ${session.tags.length > 0 ? session.tags.join(', ') : 'none'}`,
-      `**Created:** ${session.createdAt.toISOString()}`,
-      `**Updated:** ${session.updatedAt.toISOString()}`,
-      '',
-      '---',
-      '',
-      '## Reasoning Chain',
-      '',
-    ];
-
-    for (const thought of thoughts) {
-      lines.push(`### Thought ${thought.thoughtNumber}/${thought.totalThoughts}`);
-      if (thought.isRevision) {
-        lines.push(`*Revision of thought ${thought.revisesThought}*`);
-      }
-      if (thought.branchFromThought) {
-        lines.push(`*Branch "${thought.branchId}" from thought ${thought.branchFromThought}*`);
-      }
-      lines.push('');
-      lines.push(thought.thought);
-      lines.push('');
-    }
-
-    // Add branches
-    if (branchIds.length > 0) {
-      lines.push('---');
-      lines.push('');
-      lines.push('## Branches');
-      lines.push('');
-
-      for (const branchId of branchIds) {
-        const branchThoughts = await this.getBranch(sessionId, branchId);
-        lines.push(`### Branch: ${branchId}`);
-        lines.push('');
-
-        for (const thought of branchThoughts) {
-          lines.push(`#### Thought ${thought.thoughtNumber}/${thought.totalThoughts}`);
-          lines.push('');
-          lines.push(thought.thought);
-          lines.push('');
-        }
-      }
-    }
-
-    return lines.join('\n');
+    return formatSession(session, await this.getAllThoughts(sessionId), format);
   }
 
   async toLinkedExport(sessionId: string): Promise<SessionExport> {

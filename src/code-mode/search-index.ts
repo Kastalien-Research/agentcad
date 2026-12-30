@@ -116,10 +116,9 @@ export const CATALOG_ANNOTATIONS: Record<string, CatalogAnnotation> = {
     commonMistakes: [
       "defaulting to thoughtType 'reasoning' for findings a teammate will need to query later",
       "forgetting to complete sessions (nextThoughtNeeded stays true)",
-      "reusing thoughtNumber within the same branch (must be unique per session+branch)",
+      "reusing a thoughtNumber in one session (omit it to append automatically)",
       "sending a typed thoughtType with only thought/nextThoughtNeeded/thoughtType — the three base required fields are not sufficient for any typed form",
       "submitting decision_frame without exactly one selected:true option",
-      "passing branchId without branchFromThought",
     ],
     relatedOps: ["session.session_resume", "session.session_query_thoughts"],
   },
@@ -200,7 +199,7 @@ export const CATALOG_ANNOTATIONS: Record<string, CatalogAnnotation> = {
   },
   "hub.create_proposal": {
     whenToUse:
-      "Proposing a solution to a problem. Requires sourceBranch — the thought branch holding the work — alongside workspaceId, title, and description. problemId is optional but links the proposal to the problem it resolves.",
+      "Proposing a solution to a problem. Supply sourceBranch (the work label or Git branch name), workspaceId, title and description. problemId is optional but links the proposal to the problem it resolves.",
     commonMistakes: [
       "omitting sourceBranch (it is required, not inferred from the claim)",
       "passing 'branch' or 'branchId' instead of 'sourceBranch'",

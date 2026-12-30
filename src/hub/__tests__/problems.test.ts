@@ -20,7 +20,7 @@ describe('Problems', () => {
     thoughtStore = createInMemoryThoughtStore();
     identity = createIdentityManager(storage);
     workspace = createWorkspaceManager(storage, thoughtStore);
-    problems = createProblemsManager(storage, thoughtStore);
+    problems = createProblemsManager(storage);
 
     const alice = await identity.register({ name: 'alice' });
     aliceId = alice.agentId;
@@ -33,17 +33,6 @@ describe('Problems', () => {
     });
     workspaceId = ws.workspaceId;
     await workspace.joinWorkspace(bobId, { workspaceId });
-
-    // Add 5 thoughts to main chain for branch point tests
-    for (let i = 1; i <= 5; i++) {
-      await thoughtStore.saveThought(ws.mainSessionId, {
-        thought: `thought ${i}`,
-        thoughtNumber: i,
-        totalThoughts: 5,
-        nextThoughtNeeded: i < 5,
-        timestamp: new Date().toISOString(),
-      });
-    }
   });
 
   // T-PR-1: Create problem (coordinator)
@@ -78,8 +67,7 @@ describe('Problems', () => {
     ).rejects.toThrow('Only coordinator can create problems');
   });
 
-  // T-PR-3: Claim problem assigns agent and creates branch point
-  it('claim problem assigns agent and records branch point', async () => {
+  it('claims work by label without opening a reasoning branch', async () => {
     const { problemId } = await problems.createProblem(aliceId, {
       workspaceId,
       title: 'Test',
@@ -95,7 +83,8 @@ describe('Problems', () => {
     expect(result.problem.assignedTo).toBe(bobId);
     expect(result.problem.status).toBe('in-progress');
     expect(result.problem.branchId).toBe('caching-analysis');
-    expect(result.branchFromThought).toBe(5);
+    expect(result.branchFromThought).toBe(0);
+    expect(result.problem.branchFromThought).toBe(0);
   });
 
   // T-PR-4: Claim already-claimed problem fails

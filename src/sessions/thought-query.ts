@@ -36,7 +36,7 @@ export interface ThoughtQueryArgs {
   end?: number;
   /** Find thoughts whose text references S{n} */
   referencesThought?: number;
-  /** Revision history for thought n (original + its revisions) */
+  /** Main thought n and its direct revisions */
   revisionsOf?: number;
 }
 
@@ -161,41 +161,13 @@ export class ThoughtQuery {
   }
 
   /**
-   * Get complete revision history for a thought
+   * Return one main thought and its direct revisions
    */
   private async getRevisionHistory(
     sessionId: string,
     thoughtNumber: number
   ): Promise<ThoughtQueryResult> {
-    const linkedExport = await this.storage.toLinkedExport(sessionId);
-
-    // Find original thought
-    const original = linkedExport.nodes.find(
-      (n) => n.data.thoughtNumber === thoughtNumber
-    );
-
-    if (!original) {
-      throw new Error(
-        `Thought ${thoughtNumber} not found in session ${sessionId}`
-      );
-    }
-
-    const revisions: ThoughtNode[] = [original];
-
-    // Find all revisions of this thought
-    // Revisions have revisesNode pointing to what they revise
-    for (const node of linkedExport.nodes) {
-      if (node.revisesNode === original.id) {
-        revisions.push(node);
-      }
-    }
-
-    // Sort by timestamp
-    revisions.sort(
-      (a, b) =>
-        new Date(a.data.timestamp).getTime() -
-        new Date(b.data.timestamp).getTime()
-    );
+    const revisions = await this.storage.getRevisionHistory(sessionId, thoughtNumber);
 
     return {
       sessionId,

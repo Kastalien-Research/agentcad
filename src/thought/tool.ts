@@ -66,16 +66,14 @@ export const thoughtToolInputSchema = z.object({
   thought: z.string().describe("Your current thinking process, insights, or analysis"),
   
   // Base properties
-  thoughtNumber: z.number().optional().describe("Optional explicit thought number. Useful to restart a thought track by sending 1."),
+  thoughtNumber: z.number().int().positive().optional().describe("Unique thought number. Omit to append after the highest number."),
   totalThoughts: z.number().optional().describe("Estimated total thoughts needed. Optional."),
   nextThoughtNeeded: z.boolean().describe("Whether another thought is needed to complete the reasoning step"),
   
-  // Branching/Revision properties
+  // Revision properties
   isRevision: z.boolean().optional().describe("Whether this thought revises a previous one"),
-  revisesThought: z.number().optional().describe("The thought number being revised (if isRevision is true)"),
-  branchFromThought: z.number().optional().describe("The thought number this branch originates from"),
-  branchId: z.string().optional().describe("A unique identifier for this new reasoning branch"),
-  needsMoreThoughts: z.boolean().optional().describe("Whether more thoughts are needed in this branch/revision"),
+  revisesThought: z.number().int().positive().optional().describe("The thought number being revised (if isRevision is true)"),
+  needsMoreThoughts: z.boolean().optional().describe("Whether more thoughts are needed"),
   includeGuide: z.boolean().optional().describe("Whether to include the reasoning guide in the response"),
   
   // Session details (for initialization)
@@ -106,13 +104,13 @@ export const thoughtToolInputSchema = z.object({
   // Multi-agent attribution
   agentId: z.string().optional().describe("ID of the agent submitting this thought"),
   agentName: z.string().optional().describe("Name of the agent submitting this thought"),
-});
+}).strict();
 
 export type ThoughtToolInput = z.infer<typeof thoughtToolInputSchema>;
 
 export const THOUGHT_TOOL = {
   name: "thoughtbox_thought",
-  description: "Advanced reasoning tracking tool. Submit thoughts, track state changes, audit decisions, and build branches or revisions.",
+  description: "Advanced reasoning tracking tool. Submit thoughts, track state changes, audit decisions, and record revisions.",
   inputSchema: thoughtToolInputSchema,
   annotations: {
     readOnlyHint: false,

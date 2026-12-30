@@ -22,7 +22,7 @@ export type {
   // Linked node types
   ThoughtNodeId,
   ThoughtNode,
-  ThoughtIndexes,
+  NewThought,
   SessionExport,
   ExportOptions,
   AuditManifest,

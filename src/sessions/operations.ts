@@ -72,7 +72,7 @@ export const SESSION_OPERATIONS: OperationDefinition[] = [
   {
     name: "session_get",
     title: "Get Session",
-    description: "Retrieve full details of a specific reasoning session, including all thoughts, branches, and metadata.",
+    description: "Retrieve full details of a specific reasoning session, including thoughts, archived branches and metadata.",
     category: "session-retrieval",
     inputSchema: {
       type: "object",
@@ -179,7 +179,7 @@ export const SESSION_OPERATIONS: OperationDefinition[] = [
         },
         revisionsOf: {
           type: "number",
-          description: "Get revision history for thought n (original + revisions)",
+          description: "Get main thought n and its direct revisions, ordered by timestamp",
         },
       },
       required: ["sessionId"],
@@ -222,7 +222,7 @@ export const SESSION_OPERATIONS: OperationDefinition[] = [
   {
     name: "session_analyze",
     title: "Analyze Session",
-    description: "Analyze the structure and quality metrics of a reasoning session. Returns objective metrics (linearity, revision rate, branch depth, convergence) - qualitative analysis is done client-side using the session-analysis-guide resource.",
+    description: "Analyze the structure and quality metrics of a reasoning session. Returns objective metrics (linearity, revision rate, archived branch count, convergence) - qualitative analysis is done client-side using the session-analysis-guide resource.",
     category: "session-analysis",
     inputSchema: {
       type: "object",

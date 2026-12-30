@@ -8,7 +8,7 @@ This guide shows you how to use the Thoughtbox tool flexibly to solve complex pr
 
 ## Core Concept
 
-**The tool is a thinking workspace, not a methodology.** Thought numbers are logical positions (like chapter numbers), not chronological order. You can jump, branch, revise, and synthesize freely.
+Use a unique number for each thought in the session. Omit the number to append after the highest one. To correct an earlier entry, submit a new thought that refers to it.
 
 ### Basic Parameters
 - \`thought\`: Your reasoning step
@@ -19,9 +19,6 @@ This guide shows you how to use the Thoughtbox tool flexibly to solve complex pr
 ### Extension Parameters
 - \`isRevision\`: Updating a previous thought?
 - \`revisesThought\`: Which thought to revise
-- \`branchFromThought\`: Branch starting point
-- \`branchId\`: Branch identifier
-- \`includeGuide\`: Request this guide on-demand
 
 ---
 
@@ -67,35 +64,17 @@ Thought 1: Starting point - "Current system: 1k req/s, 500ms latency"
 
 ---
 
-### 3. Branching (Parallel Exploration)
+### 3. Comparing alternatives
 
-**When to use:** Comparing alternatives, exploring multiple approaches, A/B scenarios
+Give each option its own finding in the same session. A short label and
+a shared criterion make the comparison easy to follow.
 
-**How it works:** Create separate branches from a common thought
-
-**Parameters:**
-\`\`\`javascript
-branchFromThought: 5
-branchId: "approach-a"  // vs "approach-b"
-\`\`\`
-
-**Example:**
-\`\`\`
-Thought 5: "Need to choose database"
-
-Branch A (thought 6):
-branchId: "sql-database"
-thought: "Use PostgreSQL - ACID, relations, mature tooling"
-
-Branch B (thought 6):
-branchId: "nosql-database"
-thought: "Use MongoDB - flexible schema, horizontal scaling"
-
-Later (thought 15):
-thought: "Synthesis: Use PostgreSQL for transactions, MongoDB for analytics"
-\`\`\`
-
-**Key:** Explore branches independently, then create a synthesis thought.
+| Thought | Type | Content |
+| --- | --- | --- |
+| 5 | question | Which database meets the checkout requirements? |
+| 6 | finding | PostgreSQL can enforce the required relationships. |
+| 7 | finding | A document store would need additional application checks. |
+| 8 | synthesis | Choose PostgreSQL because checkout requires those relationships. |
 
 ---
 
@@ -169,7 +148,7 @@ Most complex problems benefit from multiple patterns:
 
 **Example: Architecture Decision**
 1. Forward thinking (thoughts 1-10): Explore current system
-2. Branching (thoughts 11-20): Compare 3 architecture options
+2. Compare three architecture options in thoughts 11–20
 3. Backward thinking (thoughts 21-25): Work back from requirements
 4. First principles (thoughts 26-30): Break down to fundamentals
 5. Synthesis (thought 31): Make final decision
@@ -193,18 +172,18 @@ Thought 16: totalThoughts: 40  // Adjusted upward
 
 - **Explore a new problem** → Forward thinking (1→N)
 - **Plan a project** → Backward thinking (N→1)
-- **Compare options** → Branching + synthesis
+- **Compare options** → Findings + synthesis
 - **Fix an error** → Revision
 - **Challenge assumptions** → First principles
 - **Coordinate reasoning with tool actions** → Interleaved thinking
-- **Design architecture** → Backward + branching + synthesis
+- **Design architecture** → Backward + comparison + synthesis
 
 ---
 
 ## Best Practices
 
 ### 0. One Thought Per Tool Call
-Submit one \`tb.thought()\`, \`tb.ulysses()\`, or \`tb.theseus()\` per \`thoughtbox_execute\` call. Each response contains guidance (patterns, session state, protocol state) that should inform your next operation. Batching multiple state-mutating calls bypasses this feedback loop and produces lower-quality reasoning. Read-only operations (\`tb.session.*\`, \`tb.knowledge.*\`, \`tb.observability()\`, \`tb.branch.*\`) may be freely chained.
+Submit one \`tb.thought()\` per \`thoughtbox_execute\` call. Read the returned number before referencing that entry in a later call.
 
 ### 1. Start with Problem Statement
 Your thought 1 should clearly define what you're trying to solve.
@@ -212,7 +191,7 @@ Your thought 1 should clearly define what you're trying to solve.
 ### 2. Use Backward Thinking for Goals
 If you know the destination, work backward to find the path.
 
-### 3. Branch Early for Alternatives
+### 3. Compare alternatives early
 Don't commit to one approach before exploring alternatives.
 
 ### 4. Revise Without Shame
@@ -230,7 +209,7 @@ Every 20-30 thoughts, step back and assess your approach.
 
 ❌ **Sequential rigidity**: Don't force yourself to go 1→2→3 if jumping makes sense
 
-❌ **Over-branching**: More than 4-5 branches becomes hard to synthesize
+❌ Comparing options against different criteria makes the final choice hard to justify.
 
 ❌ **Revision abuse**: Constant revision without forward progress is wheel-spinning
 
@@ -242,21 +221,7 @@ Every 20-30 thoughts, step back and assess your approach.
 
 ## Requesting This Guide
 
-You can request this guide at any time:
-
-\`\`\`javascript
-{
-  thoughtNumber: 25,
-  totalThoughts: 50,
-  thought: "Need to review patterns",
-  includeGuide: true,  // Request guide on-demand
-  nextThoughtNeeded: true
-}
-\`\`\`
-
-The guide is also automatically provided:
-- At thought 1 (start of reasoning)
-- At the final thought (for reflection)
+Read the MCP resource \`thoughtbox://patterns-cookbook\` to retrieve the current guide.
 
 ---
 

@@ -14,12 +14,9 @@ import type {
 } from './hub-types.js';
 import { proposalHasApproval, statusAfterReview } from './hub-types.js';
 import { clearCurrentWorkOn } from './current-work.js';
-import type { ThoughtData } from '../persistence/types.js';
+import type { ThoughtboxStorage, NewThought } from '../persistence/types.js';
 
-export interface ThoughtStoreForProposals {
-  getThoughtCount(sessionId: string): Promise<number>;
-  saveThought(sessionId: string, thought: ThoughtData): Promise<void>;
-}
+export type ThoughtStoreForProposals = Pick<ThoughtboxStorage, 'getAppendPosition' | 'saveThought'>;
 
 export interface ProposalsManager {
   createProposal(
@@ -120,11 +117,12 @@ export function createProposalsManager(
       // Verify at least one approval
       if (!proposalHasApproval(proposal.reviews)) throw new Error('Proposal has no approvals');
 
-      // Create merge thought on main chain
-      const currentCount = await thoughtStore.getThoughtCount(workspace.mainSessionId);
-      const mergeThoughtNumber = currentCount + 1;
-
-      const mergeThought: ThoughtData = {
+      // The source label identifies work. A merge appends only the supplied message.
+      const { nextThoughtNumber: mergeThoughtNumber } = await thoughtStore.getAppendPosition(workspace.mainSessionId);
+      const agentInfo = await storage.getAgent(agentId);
+      const mergeThought: NewThought = {
+        agentId,
+        agentName: agentInfo?.name,
         thought: mergeMessage,
         thoughtNumber: mergeThoughtNumber,
         totalThoughts: mergeThoughtNumber,
@@ -132,11 +130,6 @@ export function createProposalsManager(
         timestamp: new Date().toISOString(),
         thoughtType: 'action_report',
       };
-
-      // Add agent attribution
-      (mergeThought as any).agentId = agentId;
-      const agentInfo = await storage.getAgent(agentId);
-      if (agentInfo) (mergeThought as any).agentName = agentInfo.name;
 
       await thoughtStore.saveThought(workspace.mainSessionId, mergeThought);
 

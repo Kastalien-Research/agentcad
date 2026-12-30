@@ -19,7 +19,7 @@ describe('Sub-problems', () => {
     thoughtStore = createInMemoryThoughtStore();
     const identity = createIdentityManager(storage);
     const workspace = createWorkspaceManager(storage, thoughtStore);
-    problems = createProblemsManager(storage, thoughtStore);
+    problems = createProblemsManager(storage);
 
     const alice = await identity.register({ name: 'alice' });
     aliceId = alice.agentId;
@@ -32,17 +32,6 @@ describe('Sub-problems', () => {
     });
     workspaceId = ws.workspaceId;
     await workspace.joinWorkspace(bobId, { workspaceId });
-
-    // Seed 5 thoughts
-    for (let i = 1; i <= 5; i++) {
-      await thoughtStore.saveThought(ws.mainSessionId, {
-        thought: `thought ${i}`,
-        thoughtNumber: i,
-        totalThoughts: 5,
-        nextThoughtNeeded: i < 5,
-        timestamp: new Date().toISOString(),
-      });
-    }
 
     // Create parent problem
     const parent = await problems.createProblem(aliceId, {

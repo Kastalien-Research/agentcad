@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createHubHandler } from '../hub-handler.js';
 import { createInMemoryHubStorage, createInMemoryThoughtStore } from './test-helpers.js';
-import { tagThought } from '../attribution.js';
 import type { HubStorage } from '../hub-types.js';
 
 describe('Integration — Full Multi-Agent Workflow', () => {
@@ -32,6 +31,7 @@ describe('Integration — Full Multi-Agent Workflow', () => {
 
     // Step 3 — Alice writes initial reasoning
     await thoughtStore.saveThought(ws.mainSessionId, {
+      thoughtType: 'finding',
       thought: 'Problem: evaluate caching strategy',
       thoughtNumber: 1,
       totalThoughts: 2,
@@ -39,6 +39,7 @@ describe('Integration — Full Multi-Agent Workflow', () => {
       timestamp: new Date().toISOString(),
     });
     await thoughtStore.saveThought(ws.mainSessionId, {
+      thoughtType: 'finding',
       thought: 'Decomposing into sub-problems',
       thoughtNumber: 2,
       totalThoughts: 2,
@@ -62,30 +63,15 @@ describe('Integration — Full Multi-Agent Workflow', () => {
       branchId: 'redis-analysis',
     }) as any;
     expect(claim.problem.status).toBe('in-progress');
-    expect(claim.branchFromThought).toBe(2);
+    expect(claim.branchId).toBe('redis-analysis');
+    expect(claim.branchFromThought).toBe(0);
 
-    // Step 6 — Bob reasons on branch
-    const branchThoughts = [
-      'Redis supports data structures...',
-      'Memcached is simpler but...',
-      'Conclusion: Redis for this use case',
-    ];
-    for (let i = 0; i < branchThoughts.length; i++) {
-      const thought = tagThought(
-        {
-          thought: branchThoughts[i],
-          thoughtNumber: i + 1,
-          totalThoughts: 3,
-          nextThoughtNeeded: i < 2,
-          branchId: 'redis-analysis',
-          branchFromThought: 2,
-          timestamp: new Date().toISOString(),
-        },
-        bob.agentId,
-        'bob',
-      );
-      await thoughtStore.saveBranchThought(ws.mainSessionId, 'redis-analysis', thought);
-    }
+    // Step 6 — Bob shares the comparison in the problem channel.
+    await handler.handle(bob.agentId, 'post_message', {
+      workspaceId: ws.workspaceId,
+      problemId: problem.problemId,
+      content: 'Redis supports the data structures we need.',
+    });
 
     // Step 7 — Bob creates proposal
     const proposal = await handler.handle(bob.agentId, 'create_proposal', {
@@ -117,15 +103,15 @@ describe('Integration — Full Multi-Agent Workflow', () => {
     expect(mergeResult.mergeThoughtNumber).toBe(3);
     const mergeThought = await thoughtStore.getThought(ws.mainSessionId, 3);
     expect(mergeThought!.thought).toBe('Accepted: Redis for caching layer');
-    expect((mergeThought as any).agentId).toBe(alice.agentId);
+    expect(mergeThought).toMatchObject({ agentId: alice.agentId, agentName: 'alice' });
 
     // Step 10 — Verify state
     const resolvedProblem = await storage.getProblem(ws.workspaceId, problem.problemId);
     expect(resolvedProblem!.status).toBe('resolved');
     const mergedProposal = await storage.getProposal(ws.workspaceId, proposal.proposalId);
     expect(mergedProposal!.status).toBe('merged');
-    const branch = await thoughtStore.getBranch(ws.mainSessionId, 'redis-analysis');
-    expect(branch).toHaveLength(3);
+    expect(mergedProposal!.sourceBranch).toBe(claim.branchId);
+    expect(await thoughtStore.getThoughts(ws.mainSessionId)).toHaveLength(3);
 
     // Step 11 — Alice marks consensus, bob endorses
     const marker = await handler.handle(alice.agentId, 'mark_consensus', {

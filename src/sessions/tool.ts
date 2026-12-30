@@ -16,7 +16,7 @@ export const sessionToolInputSchema = z.object({
   start: z.number().optional().describe("query_thoughts: inclusive range start"),
   end: z.number().optional().describe("query_thoughts: inclusive range end"),
   referencesThought: z.number().optional().describe("query_thoughts: find thoughts referencing S{n}"),
-  revisionsOf: z.number().optional().describe("query_thoughts: revision history for thought n"),
+  revisionsOf: z.number().optional().describe("query_thoughts: main thought n and its direct revisions"),
   format: z.enum(["markdown", "cipher", "json"]).optional().describe("Export format"),
   includeMetadata: z.boolean().optional().describe("Include metadata in export"),
   resolveAnchors: z.boolean().optional().describe("Resolve cross-session anchors in export"),

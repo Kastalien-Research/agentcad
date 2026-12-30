@@ -78,7 +78,7 @@ interface TB {
    * The required strings must be non-empty: "" is rejected for
    * actionResult.tool, actionResult.target, progressData.task and
    * receiptData.toolName.
-   * branchId additionally requires branchFromThought.
+   * Each thought uses a unique number in its session. Omit it for automatic numbering.
    */
   thought(input: {
     thought: string;
@@ -88,8 +88,6 @@ interface TB {
     totalThoughts?: number;
     isRevision?: boolean;
     revisesThought?: number;
-    branchFromThought?: number;
-    branchId?: string;
     needsMoreThoughts?: boolean;
     includeGuide?: boolean;
     sessionTitle?: string;
@@ -118,7 +116,7 @@ interface TB {
     get(args: { sessionId: string }): Promise<unknown>;
     resume(sessionId: string): Promise<unknown>;
     resume(args: { sessionId: string }): Promise<unknown>;
-    /** Structured thought-graph queries: exactly one of type | start+end | referencesThought | revisionsOf. */
+    /** Choose type, start+end, referencesThought or revisionsOf. A number identifies a main thought and its direct revisions. */
     queryThoughts(args: { sessionId: string; type?: string; start?: number; end?: number; referencesThought?: number; revisionsOf?: number }): Promise<unknown>;
   };
 

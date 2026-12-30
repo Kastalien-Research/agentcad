@@ -18,7 +18,8 @@ import type {
   DecisionRecord,
   OutcomeRecord,
 } from '../decision-types.js';
-import type { ThoughtData } from '../../persistence/types.js';
+import { InMemoryStorage } from '../../persistence/storage.js';
+import { createThoughtStoreAdapter } from '../thought-store-adapter.js';
 
 /**
  * Creates an in-memory HubStorage implementation for tests.
@@ -177,44 +178,12 @@ export function createInMemoryHubStorage(): HubStorage {
   };
 }
 
-/**
- * Creates a minimal in-memory thought store for tests.
- * Used when tests need to verify thought persistence alongside hub operations.
- */
+/** Use the real ledger for Hub tests, with two extra readers for assertions. */
 export function createInMemoryThoughtStore() {
-  const thoughts: Map<string, Map<number, ThoughtData>> = new Map();
-  const branches: Map<string, Map<string, Map<number, ThoughtData>>> = new Map();
-
+  const storage = new InMemoryStorage();
   return {
-    async createSession(sessionId: string) {
-      thoughts.set(sessionId, new Map());
-      branches.set(sessionId, new Map());
-    },
-    async saveThought(sessionId: string, thought: ThoughtData) {
-      if (!thoughts.has(sessionId)) thoughts.set(sessionId, new Map());
-      thoughts.get(sessionId)!.set(thought.thoughtNumber, { ...thought });
-    },
-    async getThought(sessionId: string, thoughtNumber: number) {
-      return thoughts.get(sessionId)?.get(thoughtNumber) ?? null;
-    },
-    async getThoughts(sessionId: string) {
-      const session = thoughts.get(sessionId);
-      if (!session) return [];
-      return [...session.values()].sort((a, b) => a.thoughtNumber - b.thoughtNumber);
-    },
-    async saveBranchThought(sessionId: string, branchId: string, thought: ThoughtData) {
-      if (!branches.has(sessionId)) branches.set(sessionId, new Map());
-      const sessionBranches = branches.get(sessionId)!;
-      if (!sessionBranches.has(branchId)) sessionBranches.set(branchId, new Map());
-      sessionBranches.get(branchId)!.set(thought.thoughtNumber, { ...thought });
-    },
-    async getBranch(sessionId: string, branchId: string) {
-      const branch = branches.get(sessionId)?.get(branchId);
-      if (!branch) return [];
-      return [...branch.values()].sort((a, b) => a.thoughtNumber - b.thoughtNumber);
-    },
-    async getThoughtCount(sessionId: string) {
-      return thoughts.get(sessionId)?.size ?? 0;
-    },
+    ...createThoughtStoreAdapter(storage),
+    getThought: storage.getThought.bind(storage),
+    getThoughts: storage.getThoughts.bind(storage),
   };
 }

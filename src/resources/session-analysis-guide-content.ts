@@ -28,7 +28,7 @@ Scan through the thoughts looking for:
 2. **Decisions**: Which thoughts resolved uncertainty or chose between options?
 3. **Insights**: Where did synthesis or "aha moments" occur?
 4. **Revisions**: What corrections were made? (Check \`isRevision\` field)
-5. **Branch Points**: Where did exploration diverge? (Check \`branchFromThought\` field)
+5. **Alternatives** — Which explanations were tested? Which observation separated them?
 
 ## Step 3: Assess Significance
 
@@ -56,9 +56,9 @@ Use the structural metrics to guide your analysis:
 | Metric | Interpretation |
 |--------|----------------|
 | High \`revisionRate\` | Look for anti-patterns - what needed correction |
-| Low \`linearityScore\` | Look for branch exploration patterns |
+| Low \`linearityScore\` | Check revisions and archived alternatives |
 | \`isComplete\` = true | Session reached natural conclusion |
-| \`hasConvergence\` = true | Branching resolved to a decision |
+| \`hasConvergence\` = true | The main history continued after an archived alternative |
 
 ## Key Moment Detection Heuristics
 

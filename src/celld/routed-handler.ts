@@ -229,8 +229,7 @@ export function createRoutedHubHandler(options: RoutedHubHandlerOptions): HubHan
     return {
       ...(result.result ?? {}),
       workspaceId,
-      // Compatibility with thought-tool callers: celld workspaces carry a
-      // synthetic main session; thought-branch integration is deferred.
+      // This compatibility ID does not allocate a ledger session.
       mainSessionId: `celld:${workspaceId}`,
       coordination: coordinationOf(result, command.commandId),
     };

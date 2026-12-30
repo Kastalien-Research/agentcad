@@ -282,7 +282,7 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
   {
     name: "claim_problem",
     title: "Claim Problem",
-    description: "Claim a problem to work on. Auto-generates a branch name if not provided. Sets status to in-progress.",
+    description: "Claim a problem to work on. Generates a work label if omitted. Sets status to in-progress.",
     category: "problems",
     stage: 2,
     inputSchema: {
@@ -290,7 +290,7 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID" },
         problemId: { type: "string", description: "Problem ID to claim" },
-        branchId: { type: "string", description: "Optional thought branch name (auto-generated if omitted)" },
+        branchId: { type: "string", description: "Work label, such as the Git branch name. Defaults to an agent/problem label." },
         command: COMMAND_METADATA_SCHEMA,
       },
       required: ["workspaceId", "problemId"],
@@ -455,7 +455,7 @@ const PROPOSAL_OPERATIONS: OperationDefinition[] = [
   {
     name: "create_proposal",
     title: "Create Proposal",
-    description: "Propose a solution to a problem. References a thought branch containing the work.",
+    description: "Propose a solution to a problem. Identify the work by its source label.",
     category: "proposals",
     stage: 2,
     inputSchema: {
@@ -464,7 +464,7 @@ const PROPOSAL_OPERATIONS: OperationDefinition[] = [
         workspaceId: { type: "string", description: "Workspace ID" },
         title: { type: "string", description: "Proposal title" },
         description: { type: "string", description: "Proposal description and approach" },
-        sourceBranch: { type: "string", description: "Thought branch containing the work" },
+        sourceBranch: { type: "string", description: "Work label or Git branch name for the proposal" },
         problemId: { type: "string", description: "Optional problem this proposal solves" },
       },
       required: ["workspaceId", "title", "description", "sourceBranch"],
@@ -557,7 +557,7 @@ const CONSENSUS_OPERATIONS: OperationDefinition[] = [
         name: { type: "string", description: "Consensus decision name" },
         description: { type: "string", description: "What was decided" },
         thoughtRef: { type: "number", description: "Thought number supporting this decision" },
-        branchId: { type: "string", description: "Optional branch containing supporting reasoning" },
+        branchId: { type: "string", description: "Optional identifier for a thought in an archived branch" },
       },
       required: ["workspaceId", "name", "description", "thoughtRef"],
     },
@@ -969,7 +969,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
         writeScopes: { type: "array", items: { type: "string" }, description: "Slash-separated paths this work will write" },
         contractRefs: { type: "array", items: { type: "string" }, description: "Contract identifiers this work depends on (matched by exact string equality)" },
         assumptionIds: { type: "array", items: { type: "string" }, description: "Decision-ledger assumption ids this work rests on (matched by exact string equality)" },
-        branchId: { type: "string", description: "Optional thought branch containing the work" },
+        branchId: { type: "string", description: "Optional work label or Git branch name" },
         leaseUntil: { type: "string", description: "ISO 8601 timestamp after which this intent is treated as expired for impact matching" },
         command: COMMAND_METADATA_SCHEMA,
       },

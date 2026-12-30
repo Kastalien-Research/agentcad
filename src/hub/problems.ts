@@ -8,10 +8,6 @@ import { randomUUID } from 'node:crypto';
 import type { HubStorage, Problem, ProblemStatus, Channel, Comment } from './hub-types.js';
 import { clearCurrentWorkOn, isTerminalProblemStatus } from './current-work.js';
 
-export interface ThoughtStoreForProblems {
-  getThoughtCount(sessionId: string): Promise<number>;
-}
-
 export interface ProblemsManager {
   createProblem(
     agentId: string,
@@ -21,7 +17,7 @@ export interface ProblemsManager {
   claimProblem(
     agentId: string,
     args: { workspaceId: string; problemId: string; branchId: string },
-  ): Promise<{ problem: Problem; branchId: string; branchFromThought: number }>;
+  ): Promise<{ problem: Problem; branchId: string; branchFromThought: 0 }>;
 
   updateProblem(
     agentId: string,
@@ -56,10 +52,7 @@ export interface ProblemsManager {
   ): Promise<{ problemId: string; channelId: string }>;
 }
 
-export function createProblemsManager(
-  storage: HubStorage,
-  thoughtStore: ThoughtStoreForProblems,
-): ProblemsManager {
+export function createProblemsManager(storage: HubStorage): ProblemsManager {
   return {
     async createProblem(agentId, { workspaceId, title, description }) {
       // Verify coordinator role
@@ -114,16 +107,14 @@ export function createProblemsManager(
         throw new Error(`Problem already claimed by ${assignedName}`);
       }
 
-      // Determine branch point from main chain
       const workspace = await storage.getWorkspace(workspaceId);
       if (!workspace) throw new Error(`Workspace not found: ${workspaceId}`);
-
-      const branchFromThought = await thoughtStore.getThoughtCount(workspace.mainSessionId);
 
       problem.assignedTo = agentId;
       problem.status = 'in-progress';
       problem.branchId = branchId;
-      problem.branchFromThought = branchFromThought;
+      // Retain the celld v1 wire placeholder. Claims only label work.
+      problem.branchFromThought = 0;
       problem.updatedAt = new Date().toISOString();
 
       await storage.saveProblem(problem);
@@ -135,7 +126,7 @@ export function createProblemsManager(
         await storage.saveWorkspace(workspace);
       }
 
-      return { problem, branchId, branchFromThought };
+      return { problem, branchId, branchFromThought: 0 };
     },
 
     async updateProblem(agentId, { workspaceId, problemId, status, resolution, comment }) {

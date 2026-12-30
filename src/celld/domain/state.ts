@@ -25,6 +25,7 @@ export interface CellProblem {
   assignedTo?: string;
   status: CellProblemStatus;
   branchId?: string;
+  /** Reserved v1 placeholder retained for replay and client compatibility. */
   branchFromThought: 0;
   resolution?: string;
   /** Structured completion payload (e.g. the canary's { paymentMethodIdType, sourceImpactId }). */
