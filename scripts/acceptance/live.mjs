@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +13,9 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { setup } from "../workers/host.mjs";
 
+const { bavail, bsize } = statfsSync(tmpdir());
+assert.ok(bavail * bsize > 8 * 1024 ** 3, "Insufficient space for disposable Hub");
+for (const key of Object.keys(process.env)) if (/^(?:UNICOMPLEX_|AGENTCAD_)/.test(key)) delete process.env[key];
 const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-acceptance-")));
 const cwd = join(root, "caption");
 const name = "uc-accept-" + randomUUID().slice(0, 10);
@@ -34,7 +37,10 @@ const request = join(root, "original");
 const spec = { client: "codex", title: "Museum caption", task: source,
   readScopes: ["exhibits"], writeScopes: [file], contractRefs: [] };
 const supervisor = join(import.meta.dirname, "../supervisor.mjs");
-const client = new Client({ name: "independent-reader", version: "1" });
+const readerClient = () => new Client({ name: "independent-reader", version: "1" });
+let client = readerClient();
+const connect = () => client.connect(new StdioClientTransport({ command: process.execPath,
+  args: [supervisor, "serve", cwd, "--request", request], env: process.env }));
 async function call(name, args = {}, error = false) {
   const reply = await client.callTool({ name, arguments: args }, undefined, { timeout: 300000 });
   assert.equal(!!reply.isError, error, name + " " + reply.content[0].text);
@@ -46,7 +52,7 @@ try {
   writeFileSync(join(cwd, file), "Placeholder\n");
   writeFileSync(request, source, { mode: 0o600 });
   const git = (...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=trial@example.invalid",
-    "-c", "commit.gpgSign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd });
+    "-c", "commit.gpgSign=false", ...args], { cwd });
   git("init", "-q", "-b", "fixture");
   git("add", file);
   git("commit", "-qm", "Initial");
@@ -67,8 +73,7 @@ try {
   assert.deepEqual(gap.blocked, ["line-2"]);
   console.log("I12 unverified clause", gap.blocked);
 
-  await client.connect(new StdioClientTransport({ command: process.execPath,
-    args: [supervisor, "serve", cwd, "--request", request], env: process.env }));
+  await connect();
   const { pin, preflight } = await call("managed_outcome");
   assert.equal(preflight, "READY");
   db = new DatabaseSync(join(project.state, "acceptance.sqlite"));
@@ -149,6 +154,42 @@ try {
   console.log("Verified reviewed assignment", completed.id, signed.reviewDigest, signed.evidenceDigest);
   await assert.rejects(attemptClose(worker.agentId, { status: "open" }), /immutable/i);
   assert.equal(db.prepare("SELECT count(*) AS n FROM acceptances").get().n, 0);
+  const denied = async (label, selection = next) => {
+    await call("accept_outcome", selection, true);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM acceptances").get().n, 0);
+    console.log("I09 refused", label);
+  };
+  await denied("changed pin", { ...next, pin: randomUUID() });
+  for (const [field, value] of Object.entries({ id: investigation, attempt: choice.candidate.attempt,
+    revision: git("rev-parse", "HEAD").toString().trim(), start: next.candidate.start + 1 })) {
+    await denied("changed " + field, { ...next, candidate: { ...next.candidate, [field]: value } });
+  }
+  // Revoke only the disposable supervisor's credential. Restore the same
+  // file for the positive case, without disclosing or recreating it.
+  const key = join(root, "key");
+  renameSync(key, key + ".held");
+  try { await denied("revoked host authority"); } finally { renameSync(key + ".held", key); }
+  writeFileSync(request, source + "\nRequire another independent observation.");
+  try { await denied("amended source"); } finally { writeFileSync(request, source); }
+  const row = db.prepare("SELECT * FROM trials WHERE attempt=?").get(next.candidate.attempt);
+  const conflict = JSON.parse(row.evidence);
+  Object.assign(conflict.observation, { value: "FAIL", reason: "mismatch", trial: randomUUID() });
+  const inserted = db.prepare("INSERT INTO trials VALUES (?,?,?)")
+    .run(pin, row.attempt, JSON.stringify(conflict));
+  try {
+    await denied("conflicting unissued final observation");
+    assert.deepEqual((await call("managed_outcome")).eligible, []);
+  } finally {
+    assert.equal(db.prepare("DELETE FROM trials WHERE rowid=?").run(inserted.lastInsertRowid).changes, 1);
+  }
+  const journal = new DatabaseSync(join(project.state, "direct-use.sqlite"));
+  try {
+    const original = journal.prepare("SELECT record FROM output_reviews WHERE id=?").get(completed.output.reviewId);
+    const replace = journal.prepare("UPDATE output_reviews SET record=? WHERE id=?");
+    assert.equal(replace.run("{}", completed.output.reviewId).changes, 1);
+    try { await denied("invalidated review"); }
+    finally { assert.equal(replace.run(original.record, completed.output.reviewId).changes, 1); }
+  } finally { journal.close(); }
   const race = await Promise.all([0, 1].map(() =>
     client.callTool({ name: "accept_outcome", arguments: next }, undefined, { timeout: 300000 })));
   assert.equal(race.filter(result => !result.isError).length, 1);
@@ -162,6 +203,17 @@ try {
   assert.equal(proof.observation.trial, receipt.evidence[0].trial);
   assert.equal(proof.actual.slice(1).join(""), text);
   console.log("I10/I12 accepted once", JSON.stringify(receipt), worker.guest, worker.activity);
+  await client.close();
+  db.close();
+  db = new DatabaseSync(join(project.state, "acceptance.sqlite"), { readOnly: true });
+  client = readerClient();
+  await connect();
+  const reopened = await call("managed_outcome");
+  assert.notEqual(reopened.pin, pin);
+  assert.deepEqual(reopened.eligible, []);
+  await call("accept_outcome", next, true);
+  assert.deepEqual(db.prepare("SELECT receipt FROM acceptances").all().map(r => JSON.parse(r.receipt)), [receipt]);
+  console.log("I09 restarted with a new pin and verified one unchanged acceptance", reopened.pin);
 } finally {
   db?.close();
   await client.close();
