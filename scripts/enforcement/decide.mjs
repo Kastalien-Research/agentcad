@@ -8,6 +8,7 @@ import { connectHub } from "../../plugins/unicomplex-impact/hub.mjs";
 import { digest } from "../acceptance/files.mjs";
 import { proposal } from "../acceptance/proposals.mjs";
 import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
+import { acceptanceFor } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { commitId, currentMain, delta, oid, ownerBase, publishedReviews, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
 import { exercise, measureManaged } from "./observer.mjs";
 import { settingsId, checkSettings } from "./review-proof.mjs";
@@ -34,7 +35,9 @@ const action = z.discriminatedUnion("method", [
   z.strictObject({ method: z.literal("finish"), reviewId: z.string().uuid(), revision: oid,
     commit: z.string().max(90000).optional() }),
   z.strictObject({ method: z.literal("permit"), reviewId: z.string().uuid(), action: z.enum(["commit", "push"]),
-    head: oid, tree: oid, worktree: z.string().min(1).max(4096), session: id, host: family, agentId: id }),
+    head: oid, tree: oid, worktree: z.string().min(1).max(4096), session: id,
+    host: z.enum(["claude", "codex", "supervisor"]), agentId: id,
+    targetId: z.string().regex(/^[0-9a-f]{64}$/).optional() }),
 ]);
 const hold = () => { throw new Error("Independent verification held the assignment."); };
 const identity = r => ({ workspaceId: r.workspaceId, agentId: r.agentId });
@@ -193,6 +196,9 @@ export function decisions(authority) {
             claim.workspaceId !== policy.workspaceId || claim.teamRunId !== policy.teamRunId) hold();
         if (r.kind === "managed") {
           checkSettings(policy, r);
+          const receipt = acceptanceFor(authority.workerState(), claim, stored.signature, r);
+          if (q.host !== "supervisor" || q.session !== r.teamRunId || !q.targetId ||
+              q.targetId !== receipt.approval.targetId) hold();
           if (q.agentId !== r.supervisor || q.agentId !== policy.supervisor ||
               (await hub.attention(identity({ ...r, agentId: q.agentId }))).some(i => i.severity === "blocking")) hold();
         }

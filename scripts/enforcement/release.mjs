@@ -12,6 +12,8 @@ import { managedPolicy } from "./authority.mjs";
 import { authority } from "./key.mjs";
 import { checkSettings, livePolicy, reviewedResult } from "./review-proof.mjs";
 import { exercise } from "./observer.mjs";
+import { destination } from "../../plugins/unicomplex-impact/accepted.mjs";
+import { applyAccepted, publishAccepted } from "./publication.mjs";
 
 const unverified = () => { throw new Error("UNVERIFIED. Re-run the live assignment and obtain independent review for this exact output."); };
 
@@ -128,7 +130,12 @@ export function releaseHook(project, gate, journal) {
     const { inspection, claim } = reviewedResult(project, problem);
     if (digest(inspection) !== digest(r) || r.manifestId !== gate.measurementPlan().manifestId ||
         r.worker !== w.id || r.problemId !== w.problemId || r.report.revision !== w.reviewed) unverified();
+    // A local acceptance is meaningful even if publication is unavailable.
+    // Never infer a destination later from a new remote or a renamed ref.
+    let targetId;
+    try { targetId = destination(project.cwd).targetId; } catch { /* local result only */ }
     return { worker: w.id, revision: w.reviewed, pin: r.pin, attempt: r.attempt, reviewId: r.id,
+      ...(targetId && { targetId }),
       sourceId: r.sourceId, manifestId: r.manifestId, tree: r.tree, base: r.base,
       signature: problem.completion.signature, evidenceDigest: claim.evidenceDigest };
   }
@@ -148,5 +155,6 @@ export function releaseHook(project, gate, journal) {
     return { ...update, completion: envelope };
   }
   return { inspect, seal, publication, requireCurrent, recover, approval, close: service.close,
+    apply: () => applyAccepted(project), publish: args => publishAccepted(project, service, args),
     invalidate: id => verified.delete(id) };
 }

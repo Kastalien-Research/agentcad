@@ -21,7 +21,8 @@ function compare({ expected, actual }) {
   return { value: "FAIL", reason: equal(actual, expected.slice(0, actual.length)) ? "missing" : "mismatch" };
 }
 
-function valid({ source, checks, scope }) {
+function valid({ source, checks, scope, absentDeletes }) {
+  if (absentDeletes?.length) return false;
   if (!source?.trim() || !checks.length || !scope.length || !scope.every(s => path.safeParse(s).success)) return false;
   const covered = Array.from({ length: source.length }, () => false);
   for (const c of checks) {
@@ -117,9 +118,9 @@ export function runner(project, workers) {
     if (digest(source) !== args[2]) return null;
     const base = revision(project.cwd);
     const request = fileRequest(source);
-    for (const check of request.checks) {
-      if (check.method === "git-delete" && readTree(project.cwd, base, check.path) === null) return null;
-    }
+    const absent = request.checks.filter(c => c.method === "git-delete" &&
+      readTree(project.cwd, base, c.path) === null).map(c => c.path);
+    if (absent.length) request.absentDeletes = absent;
     return bindWorkload(project.cwd, { ...request, base });
   };
   const resolve = () => {
@@ -147,7 +148,7 @@ export function runner(project, workers) {
       const last = db.prepare("SELECT manifest FROM plans WHERE source=? ORDER BY rowid DESC LIMIT 1")
         .get(digest(initial.source));
       const prior = last && JSON.parse(last.manifest);
-      if (prior?.proposal && prior.base === initial.base) {
+      if (prior?.proposal) {
         try {
           const checks = proposal.shape.checks.parse(prior.proposal);
           manifest = resolveProposal(project.cwd, initial, checks);
@@ -204,7 +205,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
   const inventory = json(checks.map(c => [c.id, c.span, c.path, c.destination, c.window, c.population, c.expected]));
   const previous = db.prepare("SELECT inventory FROM plans WHERE source=? AND inventory IS NOT NULL LIMIT 1").get(identity);
   const complete = !!manifest && valid(manifest) && (!previous || previous.inventory === inventory);
-  const provenance = json({ workspace: project.workspaceId, team: project.teamRunId,
+  const provenance = json({ workspace: project.workspaceId, team: project.teamRunId, checkout: project.cwd,
     evaluator: digest(String(evaluate)), collector: digest(String(collect)),
     cut: complete ? 3 * checks.length + 1 : 1 });
   db.exec("CREATE TABLE IF NOT EXISTS generations(pin TEXT PRIMARY KEY, provenance TEXT)");

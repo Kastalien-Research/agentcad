@@ -266,6 +266,28 @@ Both reviewer criteria must be strong and cite the packet. The cell checks
 the signed update independently. A worker resolution is separate from a
 product acceptance.
 
+### Managed publication
+
+Use a clean feature branch with one matching fetch and push URL for
+`origin`. At acceptance the host records a digest of the checkout path,
+branch and URL. A local acceptance without a destination cannot authorize
+a later push to a newly configured remote.
+
+The host orchestrator calls `apply_accepted` to fast-forward the clean
+branch to the reviewed child, and `publish_accepted` with a PR title and
+body. Workers have neither tool. Neither tool accepts a revision, remote,
+branch, command or merge option. A changed request, missing review, pending
+blocking report, changed checks, ambiguous receipt or missing hook holds
+delivery. A fresh supervisor can check the accepted revision after a
+restart without accepting it again. The original signed assignment and
+the later measured attempt have separate identities.
+
+Publication reads the default branch from origin. It pushes the precise
+commit through the installed pre-push check. It uses GitHub CLI to find or
+open the same-repository PR and returns its verified link and branch.
+Retrying after a partial failure repeats the reads. If the remote already
+has this commit it skips the push. No merge is requested.
+
 ## Blocking handoffs
 
 A channel post in an active problem addresses its assignee by default.

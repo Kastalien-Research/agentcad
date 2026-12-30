@@ -44,6 +44,15 @@ consumed at most once, even across multiple supervisor restarts.
 The stored receipt includes the new selection, fresh trial IDs and the
 original signed approval binding.
 
+The Git diagnostic `node --test scripts/acceptance/publication.test.mjs`
+used two temporary repositories. It checked a default branch, a detached
+HEAD, a dirty tree, a changed URL, tag exclusion, a matching remote and a
+refused push with the installed hook. The read-only PR lookup found both
+open drafts using the installed GitHub CLI. The two-commit continuity
+driver now restarts after finish, acceptance and application, checks the
+local bare origin, and repeats the push request. That signed run and the
+creation of a real PR by this path are still outstanding.
+
 The managed live drivers require two existing, authenticated
 [profiles](enforcement.md#isolated-installation-and-upgrade). Each driver
 acquires the same single-trial lock, creates a fresh project and private

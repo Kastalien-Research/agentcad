@@ -204,6 +204,7 @@ export async function openAuthority(state) {
   }
   try {
     if (policy.workspaceId && policy.teamRunId && policy.hub) bind();
-    return { ...reviewer, policy: issued, bind, socket, check, token: () => credentialPin };
+    return { ...reviewer, policy: issued, bind, socket, check, token: () => credentialPin,
+      workerState: () => linked && join(dirname(linked.pauseFile), "workers") };
   } catch (error) { reviewer.close(); throw error; }
 }

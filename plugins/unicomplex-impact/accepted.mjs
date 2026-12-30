@@ -1,0 +1,99 @@
+// Data-only checks shared by the managed supervisor, Git and the verifier.
+// The caller authenticates the original signed completion and inspection.
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { isDeepStrictEqual as equal } from "node:util";
+
+const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+export const destinationId = (cwd, ref, url) => hash([cwd, ref, url]);
+export function destination(cwd) {
+  const git = (...args) => execFileSync("/usr/bin/git", args, { cwd, encoding: "utf8",
+    timeout: 4000, stdio: ["ignore", "pipe", "pipe"] }).trimEnd();
+  const ref = git("symbolic-ref", "--quiet", "HEAD");
+  const url = git("remote", "get-url", "--all", "origin");
+  if (!/^refs\/heads\/[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(ref) ||
+      !url || /[\r\n]/.test(url) || git("remote", "get-url", "--push", "--all", "origin") !== url) {
+    throw new Error("Use one matching fetch and push destination on a named branch.");
+  }
+  return { ref, branch: ref.slice(11), url, targetId: destinationId(cwd, ref, url) };
+}
+function requireFact(value, reason) {
+  if (!value) throw new Error("Publication held. " + reason);
+}
+
+function matchesCurrentPlan(saved, current, out, id) {
+  if (!current || !saved || hash(saved) !== id) return false;
+  if (equal(saved, current)) return true;
+  // Applying the accepted child can change the checkout's base and make
+  // a required deletion inapplicable to a second implementation. It cannot
+  // authorize a sibling, a changed evaluator or a different requirement.
+  if (current.base !== out.revision) return false;
+  const { absentDeletes, ...now } = current;
+  const deleted = saved.checks.filter(c => c.method === "git-delete").map(c => c.path);
+  return equal(absentDeletes ?? [], deleted) && equal({ ...now, base: saved.base }, saved);
+}
+
+export function acceptanceFor(state, claim, signature, inspection) {
+  const out = claim.update.output;
+  const db = new DatabaseSync(join(state, "acceptance.sqlite"), { readOnly: true });
+  try {
+    const row = db.prepare("SELECT receipt FROM acceptances WHERE attempt=?").get(out.attempt);
+    requireFact(row, "This signed assignment has not been accepted.");
+    const receipt = JSON.parse(row.receipt);
+    const { actor, approval: a, selected, evidence } = receipt;
+    const c = selected?.candidate;
+    requireFact(a && actor === claim.supervisor && a.attempt === out.attempt && a.pin === out.pin &&
+      a.reviewId === out.reviewId && a.worker === out.worker && a.tree === out.tree &&
+      a.revision === out.revision && a.signature === signature && a.evidenceDigest === claim.evidenceDigest &&
+      c?.id === out.worker && c.revision === out.revision, "Acceptance and signed result differ.");
+    if (inspection) requireFact(a.manifestId === inspection.manifestId && a.sourceId === inspection.sourceId &&
+      a.base === inspection.base && a.reviewId === inspection.id, "Review and acceptance differ.");
+    const plan = db.prepare("SELECT * FROM plans WHERE pin=?").get(selected.pin);
+    const active = db.prepare("SELECT * FROM plans ORDER BY rowid DESC LIMIT 1").get();
+    requireFact(plan && active && plan.source === a.sourceId && active.source === a.sourceId, "Request changed.");
+    const saved = JSON.parse(plan.manifest);
+    const latest = JSON.parse(active.manifest);
+    requireFact(saved?.base === a.base && [a.base, out.revision].includes(latest?.base), "Base changed.");
+    requireFact(matchesCurrentPlan(saved, latest, out, a.manifestId), "Checks changed.");
+    const provenance = pin => JSON.parse(db.prepare("SELECT provenance FROM generations WHERE pin=?").get(pin).provenance);
+    const origin = provenance(plan.pin);
+    const current = provenance(active.pin);
+    requireFact(origin.workspace === claim.workspaceId && origin.team === claim.teamRunId &&
+      current.workspace === origin.workspace && current.team === origin.team && current.checkout === origin.checkout &&
+      current.evaluator === origin.evaluator && current.collector === origin.collector, "Evaluator or project changed.");
+    const attempt = db.prepare("SELECT binding,seal FROM attempts WHERE worker=? AND pin=? ORDER BY rowid DESC LIMIT 1")
+      .get(c.id, selected.pin);
+    const trials = db.prepare("SELECT evidence FROM trials WHERE pin=? AND attempt IS ? ORDER BY rowid");
+    const facts = (id, pin = selected.pin) => trials.all(pin, id).map(v => JSON.parse(v.evidence));
+    const calibrated = p => {
+      const controls = facts(null, p.pin);
+      return p.controls === hash(controls) && controls.length === saved.checks.length * 3 &&
+        saved.checks.every(c => ["good", "bad", "substitution"].every(role => {
+          const test = controls.find(row => row.check === c.id && row.role === role);
+          if (!test?.weakPassed || !equal(test.expected, c.expected)) return false;
+          const o = test.observation;
+          if (o.by !== "runner" || o.basis !== "external") return false;
+          if (role === "good") return o.value === "PASS" && o.reason === null && equal(test.actual, c.expected);
+          if (o.value !== "FAIL") return false;
+          return role === "bad" ? o.reason === (c.negativeCode ?? "missing") &&
+            equal(test.actual, c.expected.slice(0, c.omit)) :
+            o.reason === "mismatch" && test.actual.length === c.expected.length && !equal(test.actual, c.expected);
+        }));
+    };
+    requireFact(plan.inventory && calibrated(plan), "Acceptance controls changed.");
+    // A deletion already applied to HEAD cannot qualify as another
+    // implementation. In that case the original controls still bind it.
+    if (!latest.absentDeletes?.length) requireFact(active.inventory === plan.inventory && calibrated(active),
+      "Current controls failed or were withdrawn.");
+    const measured = facts(c.attempt);
+    requireFact(attempt && equal(JSON.parse(attempt.binding), c) && attempt.seal === hash(measured.map(hash)) &&
+      measured.length > 0 && measured.length === saved.checks.length &&
+      measured.every((m, i) => m.check === saved.checks[i].id && m.observation.value === "PASS" &&
+        m.observation.basis === "external" && m.observation.by === "runner" && equal(m.actual, saved.checks[i].expected)) &&
+      equal(measured.map(m => ({ check: m.check, trial: m.observation.trial })), evidence),
+    "Required observations changed or were withdrawn.");
+    return receipt;
+  } finally { db.close(); }
+}

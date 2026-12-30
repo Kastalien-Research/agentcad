@@ -34,7 +34,7 @@ export function actionFor(event, input) {
 // Port of quality-diversity/.claude/hooks/pre_tool_use.sh,
 // is_claude_dir_modification. Protect direct file tools, both sides of
 // moves, patch headers and literal shell changes across both hosts.
-const controls = /(?:^|\/)(?:\.(?:codex|claude)(?:$|\/(?:hooks(?:\.json)?|settings[^/]*|config\.toml|plugins)(?:\/|$))|\.git\/(?:hooks|config|unicomplex-id|unicomplex-used)(?:\/|$)|(?:\.agents\/plugins|\.claude-plugin)\/marketplace\.json$|plugins\/unicomplex-impact(?:\/|$)|scripts\/enforcement\/(?:authority|verifier|seals|service|review-session|review-guest|reviewer|decide|observer|snapshot|release|key|install-git|clear-abandoned|operator|owner-auth|direct-files)(?:\.mjs$|\/|$)|src\/celld\/worker\/(?:completion\.ts|review-key\.json)$)/i;
+const controls = /(?:^|\/)(?:\.(?:codex|claude)(?:$|\/(?:hooks(?:\.json)?|settings[^/]*|config\.toml|plugins)(?:\/|$))|\.git\/(?:hooks|config|unicomplex-id|unicomplex-used)(?:\/|$)|(?:\.agents\/plugins|\.claude-plugin)\/marketplace\.json$|plugins\/unicomplex-impact(?:\/|$)|scripts\/enforcement\/(?:authority|verifier|seals|service|review-session|review-guest|reviewer|review-proof|publication|decide|observer|snapshot|release|key|install-git|clear-abandoned|operator|owner-auth|direct-files)(?:\.mjs$|\/|$)|src\/celld\/worker\/(?:completion\.ts|review-key\.json)$)/i;
 
 function guardedPath(cwd, file, privatePath) {
   if (!file) return false;
@@ -97,7 +97,7 @@ export function privateAccess(input, project) {
   if (input.tool_name === "Bash") {
     const text = (args.command ?? "").replace(/["'\\]/g, "");
     if (roots.some(root => text.includes(root)) ||
-        /\b(?:UNICOMPLEX_(?:HUB_TOKEN(?:_FILE)?|STATE_DIR)|AGENTCAD_STATE_DIR|direct_use|local_observations|host\.pem|project\.sqlite|direct-use\.sqlite|reviews\.sqlite|review\.sock|managed-signing\.pk8)\b/i.test(text)) return true;
+        /\b(?:UNICOMPLEX_(?:HUB_TOKEN(?:_FILE)?|STATE_DIR)|AGENTCAD_STATE_DIR|direct_use|local_observations|host\.pem|project\.sqlite|direct-use\.sqlite|acceptance\.sqlite|reviews\.sqlite|review\.sock|managed-signing\.pk8)\b/i.test(text)) return true;
     return text.split(/[\s<>|;&=(),]+/).some(word => word.includes("/") && restricted(word));
   }
   if (input.tool_name === "apply_patch") {

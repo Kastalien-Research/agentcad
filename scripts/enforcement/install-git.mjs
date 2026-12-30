@@ -63,12 +63,12 @@ function inspect(file) {
   return readFileSync(file);
 }
 
-export function installGitChecks(cwd, { refresh = false } = {}) {
+export function installGitChecks(cwd, { refresh = false, verifyOnly = false } = {}) {
   const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   let common;
   try { common = git("rev-parse", "--path-format=absolute", "--git-common-dir"); }
   catch (error) {
-    if (!refresh && error.status === 128 && error.stderr?.includes("not a git repository")) return;
+    if (!verifyOnly && !refresh && error.status === 128 && error.stderr?.includes("not a git repository")) return;
     throw error;
   }
   const dir = join(realpathSync(common), "hooks");
@@ -83,7 +83,7 @@ export function installGitChecks(cwd, { refresh = false } = {}) {
     catch { /* Pin other installations to their canonical location. */ }
   }
   if (/[\r\n]/.test(entry + node)) throw new Error("Use installation paths without line breaks.");
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (!verifyOnly) mkdirSync(dir, { recursive: true, mode: 0o700 });
   if (realpathSync(dir) !== dir) throw new Error("Unexpected linked hooks directory.");
 
   // Check every event before making any changes. Recheck old content just
@@ -98,6 +98,7 @@ export function installGitChecks(cwd, { refresh = false } = {}) {
       if (!recognized(event, old)) throw new Error("Existing Git hook preserved. Chain the reviewed publication check in " + file);
       if (!refresh) throw new Error("Unicomplex Git hook needs an explicit refresh. " + repair);
     }
+    if (verifyOnly) throw new Error("Missing Unicomplex Git hook. " + event);
     writes.push({ file, old, body });
   }
   for (const { file, old, body } of writes) {

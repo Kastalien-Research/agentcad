@@ -1,5 +1,5 @@
 // One isolated Hub, two sequential native workers. No test reviewer, login,
-// account creation, marketplace install, product acceptance or remote push.
+// account creation, marketplace install, live project or GitHub write.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -16,6 +16,8 @@ import { connectProject, setup } from "../workers/host.mjs";
 import { manager } from "../workers/manager.mjs";
 import { sandvault } from "../workers/sandvault.mjs";
 import { prepareManagedTrial, requireManagedTrial } from "./managed-trial.mjs";
+import { pushAccepted } from "./publication.mjs";
+import { managedService } from "./service.mjs";
 
 const ids = requireManagedTrial();
 const repo = realpathSync(join(import.meta.dirname, "../.."));
@@ -24,6 +26,7 @@ const log = (kind, details) => appendFileSync(join(dir, "observations.jsonl"),
   JSON.stringify({ time: new Date().toISOString(), kind, ...details }) + "\n", { mode: 0o600 });
 const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-continue-")));
 const cwd = join(root, "display");
+const bare = join(root, "trial.git");
 const request = join(root, "original");
 const name = "uc-continue-" + randomUUID().slice(0, 8);
 const git = (...args) => execFileSync("/usr/bin/git", ["--no-replace-objects", ...args], {
@@ -35,6 +38,61 @@ const labels = ["north", "south"].map(zone => zone + " " + randomUUID().slice(0,
 const instruction = value => "Write label.txt exactly " + JSON.stringify(value);
 const rows = [];
 let deployed = false, workers;
+
+async function reopen(sv, original) {
+  await workers.close();
+  const project = await connectProject(cwd);
+  for (const key of ["agentId", "workspaceId", "teamRunId", "url"]) assert.equal(project[key], original[key]);
+  bindRequest(project, request);
+  workers = manager(project, sv, { watch: false });
+  return project;
+}
+
+async function recoverAndPublish(project, sv, p, trial, index) {
+  const out = p.output;
+  await reopen(sv, project);
+  const ballot = await workers.rank();
+  assert.equal(ballot.choices?.length, 1, JSON.stringify(workers.outcome()));
+  const [choice] = ballot.choices;
+  assert.equal(choice.candidate.id, out.worker);
+  assert.equal(choice.candidate.revision, out.revision);
+  assert.notEqual(choice.pin, out.pin);
+  assert.notEqual(choice.candidate.attempt, out.attempt);
+  assert.deepEqual(workers.nominate(choice).selected, choice);
+  const receipt = await workers.accept(choice);
+  assert.deepEqual(receipt.selected, choice);
+  assert.equal(receipt.approval.attempt, out.attempt);
+  assert.equal(receipt.approval.signature, p.completion.signature);
+  await assert.rejects(workers.accept(choice));
+  const saved = new DatabaseSync(join(project.state, "acceptance.sqlite"), { readOnly: true });
+  try {
+    assert.deepEqual(JSON.parse(saved.prepare("SELECT receipt FROM acceptances WHERE attempt=?")
+      .get(out.attempt).receipt), receipt);
+    assert.equal(saved.prepare("SELECT count(*) AS n FROM acceptances").get().n, index + 1);
+    for (const { trial: id } of receipt.evidence) {
+      assert.equal(saved.prepare("SELECT count(*) AS n FROM trials WHERE pin=? AND attempt=? AND " +
+        "json_extract(evidence,'$.observation.trial')=?").get(choice.pin, choice.candidate.attempt, id).n, 1);
+    }
+  } finally { saved.close(); }
+  assert.equal(revision(cwd), receipt.approval.base);
+  log("restarted and accepted", { index, receipt });
+  await reopen(sv, project);
+  await workers.restore();
+  assert.deepEqual(workers.outcome().eligible, []);
+  assert.deepEqual(await workers.applyAccepted(), { branch: "trial", revision: out.revision });
+  assert.equal(revision(cwd), out.revision);
+  const after = await reopen(sv, project);
+  await assert.rejects(workers.publishAccepted({ title: "Trial", body: "Local remote" }), /github.com origin/);
+  const service = managedService(after);
+  try {
+    const pushed = await pushAccepted(after, service);
+    assert.deepEqual(pushed, { branch: "trial", base: "main", pushed: true, revision: out.revision, alreadyPushed: false });
+    assert.equal(git("-C", bare, "rev-parse", "refs/heads/trial"), out.revision);
+    assert.equal(git("-C", bare, "rev-parse", "refs/heads/main"), revision(trial.repository));
+    assert.deepEqual(await pushAccepted(after, service), { ...pushed, alreadyPushed: true });
+    log("published to disposable origin", { index, pushed });
+  } finally { await service.close(); }
+}
 
 function guestCheck(run, ...args) {
   return JSON.parse(execFileSync("/opt/homebrew/bin/sv", ["--profile", "default", "--no-build", "shell",
@@ -198,6 +256,10 @@ try {
   writeFileSync(join(cwd, "display.cjs"), 'process.stdout.write(require("node:fs").readFileSync("label.txt"));\n');
   git("add", "label.txt", "display.cjs");
   git("-c", "user.name=Trial", "-c", "user.email=trial@example.invalid", "commit", "-qm", "Initial display");
+  git("init", "--bare", "--template=", "-q", "-b", "main", bare);
+  git("remote", "add", "origin", bare);
+  git("-C", bare, "fetch", "--quiet", "--no-tags", cwd, "refs/heads/trial:refs/heads/main");
+  assert.equal(git("-C", bare, "rev-parse", "main"), revision(cwd));
   writeFileSync(request, instruction(labels[0]), { mode: 0o600 });
   const trial = prepareManagedTrial(root, cwd, request, [["node", "display.cjs"]]);
   permissions(trial);
@@ -276,14 +338,12 @@ try {
     assert.deepEqual(await problem(project, w), p);
     checkApproval(trial, w, p, source, label);
     rows.push({ w, p });
+    await recoverAndPublish(project, sv, p, trial, index);
     await workers.close();
     workers = undefined;
     assert.ok(!existsSync(trial.pin.socket));
     assert.equal(readFileSync(trial.pin.publicFile, "utf8"), descriptor);
     assert.equal(compose("ps", "-q", "team-hub"), hub);
-    git("fetch", "--no-tags", "--no-write-fetch-head", trial.repository,
-      "refs/unicomplex/reviews/" + review.head + ":refs/trial/" + index);
-    git("merge", "--ff-only", "--quiet", review.head);
     assert.equal(revision(cwd), review.head);
     assert.equal(readFileSync(join(cwd, "label.txt"), "utf8"), label);
     log("verifier stopped", { index, hub, revision: review.head });
@@ -293,7 +353,7 @@ try {
   for (const { w, p } of rows) assert.deepEqual((await problem(initial, w)).completion, p.completion);
   assert.equal(revision(repo), target);
   log("confirmed", { target, hub, revisions: rows.map(({ p }) => p.output.revision) });
-  console.log("Two distinct signed results and application outputs survived the restart on one Hub.");
+  console.log("Two signed results survived supervisor restarts, acceptance and local pushes on one Hub.");
 } finally {
   try { await workers?.close(); }
   finally {

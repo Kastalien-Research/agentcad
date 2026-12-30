@@ -137,6 +137,7 @@ export async function hostSigner({ clientUid, guestUid, verifierUid, families, m
         q.agentId === r.agentId && q.session === r.session && q.host === r.host);
       return seal({ version: "uc.permit/2", id: q.id, action: q.action, session: q.session, host: q.host,
         agent: q.agentId, tree: r.tree, head: q.head, worktree: q.worktree, reviewId: r.id,
+        ...(r.kind === "managed" && { targetId: q.targetId }),
         workspace: r.workspaceId, team: r.teamRunId, expires: now + 5000 });
     }
     requireMatch(q.method === "finish" && now < r.at + 900000 && !review.revision &&

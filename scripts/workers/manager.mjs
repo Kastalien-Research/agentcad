@@ -83,7 +83,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     if (!w) throw new Error("Unknown worker in this checkout.");
     return w;
   };
-  let closing = false;
+  let closing = false, publishing;
   function held(w) {
     if (!w.writeScopes.length || gate.ready(w)) return false;
     w.status = "held";
@@ -142,7 +142,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   }
 
   function start(w, message) {
-    if (closing || active.has(w.id) || ["finished", "finishing", "reviewing"].includes(w.status)) {
+    if (closing || publishing || active.has(w.id) || ["finished", "finishing", "reviewing"].includes(w.status)) {
       throw new Error("Worker is busy or already finished.");
     }
     if (w.reviewed) w.lastSnapshot = w.reviewed;
@@ -220,11 +220,11 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   let polling;
   async function poll() {
     for (const w of workers.values()) {
-      if (closing || !["idle", "attention"].includes(w.status)) continue;
+      if (closing || publishing || !["idle", "attention"].includes(w.status)) continue;
       try {
         const inbox = await workerInbox(hub, w);
         const ids = [...outstanding(inbox), ...inbox.messages.map(m => m.messageId)];
-        if (closing || !["idle", "attention"].includes(w.status)) continue;
+        if (closing || publishing || !["idle", "attention"].includes(w.status)) continue;
         if (w.pollError || JSON.stringify(w.pending) !== JSON.stringify(ids)) {
           w.pending = ids;
           if (!ids.length && !w.decisionRequest) w.status = "idle";
@@ -248,6 +248,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   if (watch) void reconcile();
 
   async function inspect(id) {
+    if (publishing) throw new Error("Publication in progress.");
     const w = get(id);
     if (!["idle", "attention", "stopped", "interrupted"].includes(w.status) || !w.checkout || !w.generation) {
       throw new Error("Wait for a bound worker to stop before reviewing.");
@@ -273,6 +274,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   }
 
   async function finish(id, head) {
+    if (publishing) throw new Error("Publication in progress.");
     const w = get(id);
     if (active.has(id) || !w.reviewed || w.reviewed !== head || ["reviewing", "finishing", "finished"].includes(w.status)) {
       if (w.generation && w.status === "attention") requireNoHolds(await workerInbox(hub, w));
@@ -386,6 +388,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     return result;
   }
   async function accept(selected) {
+    if (publishing) throw new Error("Publication in progress.");
     const w = get(selected.candidate.id);
     const evaluated = evaluations.get(w.id);
     await project.verify();
@@ -414,7 +417,15 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       return release.approval(evaluated, confirmed);
     });
   }
+  function publish(action) {
+    if (!project.managed || !project.sourceArgs || closing || publishing || active.size || recovery ||
+        [...workers.values()].some(w => ["reviewing", "finishing"].includes(w.status))) {
+      throw new Error("Use an idle managed supervisor with its original request.");
+    }
+    return publishing = action().finally(() => { publishing = undefined; });
+  }
   return {
+    applyAccepted: () => publish(release.apply), publishAccepted: args => publish(() => release.publish(args)),
     outcome, restore, propose: gate.propose, rank: async () => { await restore(); return gate.rank(); },
     nominate: gate.nominate, accept, readImpact,
     launch, wait, stop, inspect, finish, reconcile, list, check,
@@ -424,7 +435,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       closing = true;
       clearInterval(interval);
       for (const { controller } of active.values()) controller.abort(new Error("Supervisor disconnected."));
-      await Promise.all([polling, recovery, ...[...active.values()].map(run => run.done)]);
+      await Promise.allSettled([polling, recovery, publishing, ...[...active.values()].map(run => run.done)]);
       await release.close();
       gate.close();
       journal.close();

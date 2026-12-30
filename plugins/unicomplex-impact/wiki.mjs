@@ -12,7 +12,7 @@ import { actionFor, awaitingSender, hold, pendingHold, privateAccess, protectsHo
 const require = createRequire(import.meta.url);
 const config = ".claude/decision-wiki.json";
 const covered = /^(?:Edit|Write|MultiEdit|NotebookEdit|apply_patch|Bash|Read|Grep|Glob|.*__(?:create_pull_request|merge_pull_request|push_files|create_or_update_file|delete_file|create_commit|write_file|edit_file|move_file|apply_patch|replace_file_content|create_file))$/;
-const coordination = /^(?:mcp__)?(?:unicomplex_supervisor__(?:launch_worker|worker_status|worker_activity|resume_worker|stop_worker|review_worker|finish_worker|worker_inbox|worker_read_impact|worker_reply|managed_outcome|propose_checks|rank_outcome|nominate_outcome|accept_outcome)|unicomplex__thoughtbox_(?:execute|search))$/;
+const coordination = /^(?:mcp__)?(?:unicomplex_supervisor__(?:launch_worker|worker_status|worker_activity|resume_worker|stop_worker|review_worker|finish_worker|worker_inbox|worker_read_impact|worker_reply|managed_outcome|propose_checks|rank_outcome|nominate_outcome|accept_outcome|apply_accepted|publish_accepted)|unicomplex__thoughtbox_(?:execute|search))$/;
 
 export function openWiki(cwd) {
   const project = projectLocation(cwd);
@@ -57,7 +57,7 @@ export async function hostHook(host, event, input) {
       if (!coordination.test(input.tool_name)) {
         return hold(event, "Host tools are limited to Unicomplex coordination. Delegate this work to a SandVault worker.");
       }
-      if (!/__(launch_worker|resume_worker|review_worker|finish_worker|accept_outcome)$/.test(input.tool_name)) return;
+      if (!/__(launch_worker|resume_worker|review_worker|finish_worker|accept_outcome|apply_accepted|publish_accepted)$/.test(input.tool_name)) return;
     } else if (event === "pre-tool-use") {
       const target = protectedTarget(project, { ...input, cwd });
       if (target === "managed") return hold(event, "This target belongs to a managed Unicomplex project. Delegate work through its SandVault supervisor.");

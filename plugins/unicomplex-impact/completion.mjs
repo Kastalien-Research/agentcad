@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 import { ask, candidate, commitBytes, verifier } from "./verifier.mjs";
 import { invocation } from "./exercise.mjs";
 import { hookActor, projectLocation } from "./project.mjs";
+import { acceptanceFor, destination, destinationId } from "./accepted.mjs";
 
 const missing = "UNVERIFIED. Claim one Hub assignment, declare its intent, stage only that change and run the actual application with UC_DIRECT_USE=1 in Bash. Its output goes to the independent reviewer. Then run git commit -m separately.";
 const hash = v => createHash("sha256").update(JSON.stringify(v)).digest("hex");
@@ -128,15 +129,9 @@ function published(problem, actor, project, pub, tree, head) {
       claim.update.problemId !== problem.id || !claim.directUse || !claim.approved ||
       out.tree !== tree || out.attempt !== problem.output?.attempt) return false;
   if (claim.agentId === actor.agentId) return out.kind === "commit" && out.revision === head;
-  if (claim.supervisor !== actor.agentId || !out.pin) return false;
-  const db = new DatabaseSync(join(project.state, project.id, "workers/acceptance.sqlite"), { readOnly: true });
-  try {
-    const row = db.prepare("SELECT receipt FROM acceptances ORDER BY rowid DESC LIMIT 1").get();
-    if (!row || db.prepare("SELECT pin FROM plans ORDER BY rowid DESC LIMIT 1").get()?.pin !== out.pin) return false;
-    const { selected, actor: supervisor } = JSON.parse(row.receipt);
-    return supervisor === actor.agentId && selected.pin === out.pin && selected.candidate.id === out.worker &&
-      selected.candidate.attempt === out.attempt && selected.candidate.revision === out.revision;
-  } finally { db.close(); }
+  if (claim.supervisor !== actor.agentId || !out.pin || out.revision !== head) return false;
+  const receipt = acceptanceFor(join(project.state, project.id, "workers"), claim, signature);
+  return receipt.approval.targetId === destination(project.worktree).targetId;
 }
 
 // Only forms for which the checked tree is the object being published.
@@ -262,14 +257,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href && process.arg
 
 // The native review hook authorizes a single exact Git action. Git itself
 // consumes the signed permit, including when invoked from a shell script.
-async function permit(project, input, actor, host, action, tree, head, authority, reviewId) {
+export async function permit(project, input, actor, host, action, tree, head, authority, reviewId, targetId) {
   if (action !== "commit" && action !== "push") return;
   if ((await actor.pending()).some(i => i.severity === "blocking")) throw new Error(missing);
   const reply = await ask(authority, { method: "permit", reviewId, action, tree, head, host, session: input.session_id,
-    agentId: actor.agentId, worktree: project.worktree });
+    agentId: actor.agentId, worktree: project.worktree, ...(targetId && { targetId }) });
   const r = reply.record;
   if (r.action !== action || r.tree !== tree || r.head !== head || r.reviewId !== reviewId ||
-      r.session !== input.session_id || r.host !== host || r.expires <= Date.now()) throw new Error(missing);
+      r.session !== input.session_id || r.host !== host || r.targetId !== targetId || r.expires <= Date.now()) throw new Error(missing);
   const db = journal(project);
   try { record(db, reply); } finally { db.close(); }
 }
@@ -308,7 +303,7 @@ export function manualTerminal(direct = false) {
 }
 
 async function gitCheck(event) {
-  if (manualTerminal()) {
+  if (!process.env.UNICOMPLEX_SUPERVISOR && manualTerminal()) {
     console.error("Unicomplex manual terminal. No task approval or completion recorded.");
     return;
   }
@@ -332,6 +327,10 @@ async function gitCheck(event) {
     if (!permit) throw new Error(missing);
     const [r] = history(db, pub, permit.session, tree);
     if (r?.version !== "uc.permit/2" || r.action !== action || r.head !== head || r.expires <= Date.now() || r.worktree !== cwd) throw new Error(missing);
+    if (r.host === "supervisor" && (action !== "push" || process.argv[3] !== "origin" ||
+        !r.targetId || r.targetId !== destinationId(cwd, git(cwd, "symbolic-ref", "HEAD"), process.argv[4]))) {
+      throw new Error("The current branch or push destination differs from the acceptance.");
+    }
     const actor = hookActor(r.host, cwd, r.session);
     if (r.workspace !== actor.workspaceId || r.agent !== actor.agentId || r.team !== actor.teamRunId ||
         !/^[a-f0-9-]{36}$/.test(r.id)) throw new Error(missing);
