@@ -1,0 +1,132 @@
+:root {
+  --paper: #f7f6f1; --ink: #152e32; --sea: #006b60; --tint: #ddf1e9;
+  --rule: #c9d2ca; --mute: #526461; --alert: #9c3516; --lime: #c7fa88;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "Avenir Next", "Helvetica Neue", Helvetica, sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.52 var(--sans); font-variant-numeric: tabular-nums }
+.shell { width: min(1170px,92%); margin: auto }
+header, footer { color: white; background: var(--ink) }
+.wordmark, .wordmark b, .toolbar, .picker, label, .group, .legend { display: flex; align-items: center; gap: 12px }
+.wordmark { min-height: 67px; gap: 22px; font: 12px var(--mono) }
+.wordmark b { font: 700 21px var(--sans); letter-spacing: -.6px }
+.wordmark svg, .wordmark a { color: var(--lime) }
+.wordmark a { margin-left: auto; text-decoration: none }
+.wordmark a:hover { text-decoration: underline }
+p { margin: 0 0 .85em }
+h1, h2, h3 { margin: 0; font: 400 clamp(30px,3.7vw,48px)/1.1 var(--serif); letter-spacing: -.038em; text-wrap: balance }
+h1 { font-size: clamp(53px,6.8vw,93px); letter-spacing: -.058em; line-height: .99; margin: 16px 0 25px }
+h1 span { color: var(--sea) }
+h3 { font-size: 28px }
+.intro, .evidence, .model, .columns { display: grid; gap: clamp(20px,5vw,90px); grid-template-columns: 1.35fr 1fr }
+.intro { align-items: center; padding: clamp(32px,5vw,72px) 0 42px }
+.intro p:not(.tag), .scenario > p:not(.tag) { font-size: 18px; max-width: 62ch; line-height: 1.5 }
+.verdict { padding: 8px 0 8px clamp(24px,3vw,53px); border-left: 2px solid var(--sea) }
+.verdict h2 { margin: 16px 0; font-size: clamp(27px,3vw,41px) }
+p:last-child { margin-bottom: 0 }
+.tag { font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .105em; color: var(--sea) }
+.toolbar { border: 1px solid var(--rule); border-width: 1px 0; padding: 16px 0; justify-content: space-between; flex-wrap: wrap }
+button, select, input { color: inherit; font: 600 14px var(--sans); border: 1px solid #91a6a2; border-radius: 4px; background: #fff; padding: 10px 13px; min-height: 42px; max-width: 100% }
+button, select, input[type=range], summary { cursor: pointer }
+button:hover, select:hover { border-color: var(--sea); background: var(--tint) }
+:focus-visible { outline: 3px solid #c5611c; outline-offset: 3px }
+.group { gap: 0 }
+.group button { border-radius: 0; margin-left: -1px }
+.group button:first-child { border-radius: 4px 0 0 4px; margin-left: 0 }
+.group button:last-child { border-radius: 0 4px 4px 0 }
+.group button[aria-pressed=true] { background: var(--ink); color: white; border-color: var(--ink) }
+label { font-size: 14px; font-weight: 600 }
+section { border-bottom: 1px solid var(--rule); padding: 50px 0 }
+section > h2 { margin-bottom: 15px }
+.caption, .note { color: var(--mute); font-size: 14px; max-width: 94ch; margin-top: 15px }
+#bars { margin-top: 24px }
+.history { display: grid; grid-template-columns: 145px 1fr 180px; align-items: center; gap: 24px; padding: 22px 0; border-top: 1px solid var(--rule) }
+.history:last-child { border-bottom: 1px solid var(--rule) }
+.history small, .barline small, .meter small { display: block; color: var(--mute); font: 12px/1.65 var(--mono) }
+.barline { display: grid; grid-template-columns: 72px 1fr 90px 120px; gap: 14px; align-items: center; font-size: 14px }
+.barline + .barline { margin-top: 11px }
+.track { background: #e2e8e2; height: 22px }
+.track div { height: 100%; background: var(--ink); transition: width .25s }
+.barline.guided .track div { background: var(--sea); background-image: repeating-linear-gradient(125deg,transparent 0px 4px,#ffffff25 4px 6px) }
+.barline strong, .meter, td, th, output, .mono { font-family: var(--mono) }
+.barline strong { font-size: 16px; text-align: right }
+.meter { font-weight: 700; font-size: 24px; line-height: 1.25; border-left: 1px solid var(--rule); padding-left: 20px }
+.positive { color: var(--sea) }
+.negative { color: var(--alert) }
+.picker { margin: 23px 0; flex-wrap: wrap; gap: 8px }
+.picker label { flex-wrap: wrap }
+.evidence { align-items: center; gap: 35px; grid-template-columns: 1.1fr 1fr; margin-bottom: 24px }
+.graph { background-color: #ecf0e9; background-image: radial-gradient(#c9d3ce 1px,transparent 1px); background-size: 16px 16px; padding: 14px }
+.graph svg, .plot svg { width: 100%; height: auto; display: block; font-family: var(--sans) }
+.scroll { overflow-x: auto; max-height: 420px }
+.evidence > div, .columns > div, .model > div { min-width: 0 }
+.pairbox h3 { margin-bottom: 9px }
+table { border-collapse: collapse; width: 100%; font-size: 14px }
+td, th { text-align: right; font-size: 13px; padding: 10px 8px; white-space: nowrap; border-bottom: 1px solid var(--rule) }
+th { font-weight: 600; color: var(--mute); background: var(--paper); position: sticky; top: 0 }
+th:first-child, td:first-child { text-align: left; padding-left: 0 }
+tr:last-child td { border-bottom: 0 }
+tr:hover td { background-color: #0b6d5a09 }
+details { border-top: 1px solid var(--rule); margin-top: 16px; padding: 14px 0 0 }
+summary { font-size: 15px; font-weight: 600; color: var(--sea) }
+details[open] > summary { margin-bottom: 18px }
+.scenario { background-color: var(--ink); color: var(--paper); padding: clamp(26px,4vw,54px); margin: 48px 0 0; border: none; --rule: #587173 }
+.scenario .tag, .scenario output, .scenario summary { color: var(--lime) }
+.model { grid-template-columns: .8fr 1.25fr; margin-top: 38px; align-items: start }
+.settings label, .plot label { justify-content: space-between; margin: 0 0 15px; gap: 12px; min-height: 32px }
+.settings input:not([type=range]), .settings select { background: #233f41; width: 116px; min-height: 38px; padding: 7px; font-family: var(--mono) }
+input[type=range] { width: 100%; display: block; min-height: 22px; padding: 0; margin: 0 0 20px; accent-color: var(--lime) }
+.plot label { margin: 8px 0 0 }
+.plot select { color: var(--ink); min-width: 0 }
+.plot > label:first-child { margin: 0 0 15px }
+#scenarioResult { font-size: 14px; line-height: 1.7 }
+#scenarioResult strong { display: block; font: 24px var(--serif); margin-bottom: 9px }
+.columns { grid-template-columns: 1fr 1fr; margin: 25px 0 }
+#hash { overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; margin-top: 2em }
+#rates { overflow-x: auto }
+@media(max-width:920px){
+ .history { grid-template-columns: 1fr auto; gap: 14px 0 }
+ .history .bars { grid-row: 2; grid-column: 1/-1 }
+ .meter { grid-row: 1; grid-column: 2; border: 0; text-align: right }
+ .evidence, .model { grid-template-columns: 1fr }
+ .graph { max-width: 640px }
+ .model { gap: 14px }
+}
+@media(max-width:710px){
+ .wordmark { min-height: 56px }
+ .wordmark span { display: none }
+ .intro, .columns { grid-template-columns: 1fr }
+ .intro { padding-bottom: 28px }
+ .intro p:not(.tag), .scenario > p:not(.tag) { font-size: 16px }
+ .verdict { padding-left: 15px }
+ .group button, .toolbar select { font-size: 13px; padding: 8px 10px }
+ section { padding: 32px 0 }
+ .barline { grid-template-columns: 62px 1fr 85px; gap: 5px }
+ .barline small { grid-column: 2/-1; font-size: 11px; line-height: 1.25 }
+ .barline strong { font-size: 14px }
+ .history h3, .meter { font-size: 22px }
+ .picker label { display: block; width: 100% }
+ .picker select { width: 100%; margin-top: 6px; font-size: 13px }
+ .scenario { padding: 26px 17px; margin-top: 20px }
+ .graph { padding: 3px }
+ .pairbox td, .pairbox th { padding: 9px 3px; font-size: 12px }
+}
+@media print {
+ * { print-color-adjust: exact }
+ .shell { width: 100% }
+ .history, .pairbox, .graph, .scenario { break-inside: avoid }
+ button, input[type=range] { display:none }
+}
+@media(prefers-reduced-motion:reduce){ * { transition: none!important } }
+.scenario th { background-color: var(--ink); color: var(--lime) }
+.scenario td { color: white }
+.scenario table { margin-top: 10px }
+.scenario td, .scenario th { padding: 7px 3px }
+#requestTable .mono { overflow-wrap: anywhere }
+@media (max-width:500px) {
+ .scenario th, .scenario td { font-size: 11px }
+ .scenario td { white-space: normal; overflow-wrap: anywhere }
+}

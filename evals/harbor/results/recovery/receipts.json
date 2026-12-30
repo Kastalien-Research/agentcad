@@ -1,0 +1,7130 @@
+{
+  "summary": {
+    "sessions": 64,
+    "status": "opportunity",
+    "hits": 64,
+    "costs": {
+      "observed": 8.8537926,
+      "cold_start": 9.8320422,
+      "all_writes": 32.555499
+    },
+    "max_claude_estimate_gap": 0.0,
+    "timeouts": 0,
+    "cache_sensitive": false,
+    "regimes": [
+      {
+        "depth": 1,
+        "client": "codex",
+        "views": {
+          "observed": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.2581556,
+              "mean": 0.15726945,
+              "k": 0.15726945,
+              "median_ms": 28123.0
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.22214,
+              "mean": 0.1527675,
+              "k": 0.1527675,
+              "median_ms": 27875.5
+            },
+            "budget": 0.0045019500000000046,
+            "cheaper": true,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": true
+          },
+          "cold_start": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.2581556,
+              "mean": 0.15726945,
+              "k": 0.15726945,
+              "median_ms": 28123.0
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.22214,
+              "mean": 0.1527675,
+              "k": 0.1527675,
+              "median_ms": 27875.5
+            },
+            "budget": 0.0045019500000000046,
+            "cheaper": true,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": true
+          },
+          "all_writes": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 4.60449,
+              "mean": 0.57556125,
+              "k": 0.57556125,
+              "median_ms": 28123.0
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 4.42363,
+              "mean": 0.55295375,
+              "k": 0.55295375,
+              "median_ms": 27875.5
+            },
+            "budget": 0.022607500000000003,
+            "cheaper": true,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": true
+          }
+        },
+        "cache_sensitive": false
+      },
+      {
+        "depth": 1,
+        "client": "claude",
+        "views": {
+          "observed": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 0.7128744,
+              "mean": 0.0891093,
+              "k": 0.0891093,
+              "median_ms": 19427.5
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 0.7449814,
+              "mean": 0.093122675,
+              "k": 0.093122675,
+              "median_ms": 20211.5
+            },
+            "budget": -0.004013375,
+            "cheaper": false,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": false
+          },
+          "cold_start": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 0.9587112,
+              "mean": 0.1198389,
+              "k": 0.1198389,
+              "median_ms": 19427.5
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 0.9908182,
+              "mean": 0.123852275,
+              "k": 0.123852275,
+              "median_ms": 20211.5
+            },
+            "budget": -0.004013375,
+            "cheaper": false,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": false
+          },
+          "all_writes": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 2.03818,
+              "mean": 0.2547725,
+              "k": 0.2547725,
+              "median_ms": 19427.5
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 2.204281,
+              "mean": 0.275535125,
+              "k": 0.275535125,
+              "median_ms": 20211.5
+            },
+            "budget": -0.02076262499999998,
+            "cheaper": false,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": false
+          }
+        },
+        "cache_sensitive": false
+      },
+      {
+        "depth": 1,
+        "client": "pooled",
+        "views": {
+          "observed": {
+            "unaided": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 1.97103,
+              "mean": 0.123189375,
+              "k": 0.123189375,
+              "median_ms": 23529.5
+            },
+            "perfect": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 1.9671214,
+              "mean": 0.1229450875,
+              "k": 0.1229450875,
+              "median_ms": 21158.5
+            },
+            "budget": 0.00024428750000000943,
+            "cheaper": true,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": true
+          },
+          "cold_start": {
+            "unaided": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 2.2168668,
+              "mean": 0.138554175,
+              "k": 0.138554175,
+              "median_ms": 23529.5
+            },
+            "perfect": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 2.2129582,
+              "mean": 0.1383098875,
+              "k": 0.1383098875,
+              "median_ms": 21158.5
+            },
+            "budget": 0.00024428749999999555,
+            "cheaper": true,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": true
+          },
+          "all_writes": {
+            "unaided": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 6.64267,
+              "mean": 0.415166875,
+              "k": 0.415166875,
+              "median_ms": 23529.5
+            },
+            "perfect": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 6.627911,
+              "mean": 0.4142444375,
+              "k": 0.4142444375,
+              "median_ms": 21158.5
+            },
+            "budget": 0.000922437499999984,
+            "cheaper": true,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": true
+          }
+        },
+        "cache_sensitive": false
+      },
+      {
+        "depth": 30,
+        "client": "codex",
+        "views": {
+          "observed": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.3662352,
+              "mean": 0.1707794,
+              "k": 0.1707794,
+              "median_ms": 29979.0
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.308458,
+              "mean": 0.16355725,
+              "k": 0.16355725,
+              "median_ms": 26296.5
+            },
+            "budget": 0.0072221500000000105,
+            "cheaper": true,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": true
+          },
+          "cold_start": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.3662352,
+              "mean": 0.1707794,
+              "k": 0.1707794,
+              "median_ms": 29979.0
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.308458,
+              "mean": 0.16355725,
+              "k": 0.16355725,
+              "median_ms": 26296.5
+            },
+            "budget": 0.0072221500000000105,
+            "cheaper": true,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": true
+          },
+          "all_writes": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 6.01197,
+              "mean": 0.75149625,
+              "k": 0.75149625,
+              "median_ms": 29979.0
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 5.27793,
+              "mean": 0.65974125,
+              "k": 0.65974125,
+              "median_ms": 26296.5
+            },
+            "budget": 0.09175500000000003,
+            "cheaper": true,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": true
+          }
+        },
+        "cache_sensitive": false
+      },
+      {
+        "depth": 30,
+        "client": "claude",
+        "views": {
+          "observed": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.0032118,
+              "mean": 0.125401475,
+              "k": 0.125401475,
+              "median_ms": 28597.5
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.2377362,
+              "mean": 0.154717025,
+              "k": 0.154717025,
+              "median_ms": 30670.0
+            },
+            "budget": -0.029315549999999996,
+            "cheaper": false,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": false
+          },
+          "cold_start": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.243951,
+              "mean": 0.155493875,
+              "k": 0.155493875,
+              "median_ms": 28597.5
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 1.483573,
+              "mean": 0.185446625,
+              "k": 0.185446625,
+              "median_ms": 30670.0
+            },
+            "budget": -0.02995275,
+            "cheaper": false,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": false
+          },
+          "all_writes": {
+            "unaided": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 3.414345,
+              "mean": 0.426793125,
+              "k": 0.426793125,
+              "median_ms": 28597.5
+            },
+            "perfect": {
+              "n": 8,
+              "hits": 8,
+              "r": 1.0,
+              "spent": 4.580673,
+              "mean": 0.572584125,
+              "k": 0.572584125,
+              "median_ms": 30670.0
+            },
+            "budget": -0.145791,
+            "cheaper": false,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": false
+          }
+        },
+        "cache_sensitive": false
+      },
+      {
+        "depth": 30,
+        "client": "pooled",
+        "views": {
+          "observed": {
+            "unaided": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 2.369447,
+              "mean": 0.1480904375,
+              "k": 0.1480904375,
+              "median_ms": 28785.0
+            },
+            "perfect": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 2.5461942,
+              "mean": 0.1591371375,
+              "k": 0.1591371375,
+              "median_ms": 29004.0
+            },
+            "budget": -0.011046699999999993,
+            "cheaper": false,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": false
+          },
+          "cold_start": {
+            "unaided": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 2.6101862,
+              "mean": 0.1631366375,
+              "k": 0.1631366375,
+              "median_ms": 28785.0
+            },
+            "perfect": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 2.792031,
+              "mean": 0.1745019375,
+              "k": 0.1745019375,
+              "median_ms": 29004.0
+            },
+            "budget": -0.011365300000000023,
+            "cheaper": false,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": false
+          },
+          "all_writes": {
+            "unaided": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 9.426315,
+              "mean": 0.5891446875,
+              "k": 0.5891446875,
+              "median_ms": 28785.0
+            },
+            "perfect": {
+              "n": 16,
+              "hits": 16,
+              "r": 1.0,
+              "spent": 9.858603,
+              "mean": 0.6161626875,
+              "k": 0.6161626875,
+              "median_ms": 29004.0
+            },
+            "budget": -0.027017999999999986,
+            "cheaper": false,
+            "more_reliable": false,
+            "tradeoff": false,
+            "opportunity": false
+          }
+        },
+        "cache_sensitive": false
+      }
+    ]
+  },
+  "revision": "527ba51aa7d45debb5bcb3dcc1277b24eccb5894",
+  "harness": "20c7145f3434db0b6cf7fb931fc5e3cce54e1840024a03a0d372a51bb6bd7a03",
+  "accounting_harness": "0cb4c024dbe4980c6524ebdccbf54cf5f034b14f26aad91e16650d784cf9211d",
+  "rates": {
+    "codex": [
+      8,
+      0.4,
+      10,
+      20,
+      40
+    ],
+    "codex_long": [
+      16,
+      0.8,
+      20,
+      40,
+      60
+    ],
+    "claude": [
+      4,
+      0.2,
+      5,
+      8,
+      20
+    ]
+  },
+  "plan_sha256": "cb8da5a903529530fbcb8eb9e720d4d995f43c4e94a8f91ddd80e536c7e634d3",
+  "graphs": {
+    "b859-d30-limited": {
+      "nodes": {
+        "importer": "work/b48a2924760f.json",
+        "ledger": "work/a83bff2dfb61.json",
+        "holds": "work/a655d7fac9b9.json",
+        "credit": "work/7b1e5c4939ac.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/b48a2924760f.json"
+        ],
+        [
+          "work/b48a2924760f.json",
+          "work/a83bff2dfb61.json"
+        ],
+        [
+          "work/a83bff2dfb61.json",
+          "work/a655d7fac9b9.json"
+        ],
+        [
+          "audit.json",
+          "work/7b1e5c4939ac.json"
+        ]
+      ]
+    },
+    "b859-d1-limited": {
+      "nodes": {
+        "importer": "work/b48a2924760f.json",
+        "ledger": "work/a83bff2dfb61.json",
+        "holds": "work/a655d7fac9b9.json",
+        "credit": "work/7b1e5c4939ac.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/b48a2924760f.json"
+        ],
+        [
+          "work/b48a2924760f.json",
+          "work/a83bff2dfb61.json"
+        ],
+        [
+          "work/a83bff2dfb61.json",
+          "work/a655d7fac9b9.json"
+        ],
+        [
+          "audit.json",
+          "work/7b1e5c4939ac.json"
+        ]
+      ]
+    },
+    "b173-d30-cascade": {
+      "nodes": {
+        "importer": "work/3c764b309550.json",
+        "ledger": "work/89bcb17fd596.json",
+        "holds": "work/a534425db820.json",
+        "credit": "work/955bd45ed770.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/3c764b309550.json"
+        ],
+        [
+          "work/3c764b309550.json",
+          "work/89bcb17fd596.json"
+        ],
+        [
+          "work/89bcb17fd596.json",
+          "work/a534425db820.json"
+        ],
+        [
+          "audit.json",
+          "work/955bd45ed770.json"
+        ]
+      ]
+    },
+    "b647-d30-limited": {
+      "nodes": {
+        "importer": "work/e594385c06fa.json",
+        "ledger": "work/76050edf71e6.json",
+        "holds": "work/91c87d6fdebe.json",
+        "credit": "work/ee77ac9d8ec7.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/e594385c06fa.json"
+        ],
+        [
+          "work/e594385c06fa.json",
+          "work/76050edf71e6.json"
+        ],
+        [
+          "work/76050edf71e6.json",
+          "work/91c87d6fdebe.json"
+        ],
+        [
+          "audit.json",
+          "work/ee77ac9d8ec7.json"
+        ]
+      ]
+    },
+    "b421-d1-limited": {
+      "nodes": {
+        "importer": "work/ad4770cb8cf0.json",
+        "ledger": "work/bd7c5e121e7f.json",
+        "holds": "work/d540f75cba88.json",
+        "credit": "work/26bfae75708c.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/ad4770cb8cf0.json"
+        ],
+        [
+          "work/ad4770cb8cf0.json",
+          "work/bd7c5e121e7f.json"
+        ],
+        [
+          "work/bd7c5e121e7f.json",
+          "work/d540f75cba88.json"
+        ],
+        [
+          "audit.json",
+          "work/26bfae75708c.json"
+        ]
+      ]
+    },
+    "b173-d1-cascade": {
+      "nodes": {
+        "importer": "work/3c764b309550.json",
+        "ledger": "work/89bcb17fd596.json",
+        "holds": "work/a534425db820.json",
+        "credit": "work/955bd45ed770.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/3c764b309550.json"
+        ],
+        [
+          "work/3c764b309550.json",
+          "work/89bcb17fd596.json"
+        ],
+        [
+          "work/89bcb17fd596.json",
+          "work/a534425db820.json"
+        ],
+        [
+          "audit.json",
+          "work/955bd45ed770.json"
+        ]
+      ]
+    },
+    "b647-d30-cascade": {
+      "nodes": {
+        "importer": "work/e594385c06fa.json",
+        "ledger": "work/76050edf71e6.json",
+        "holds": "work/91c87d6fdebe.json",
+        "credit": "work/ee77ac9d8ec7.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/e594385c06fa.json"
+        ],
+        [
+          "work/e594385c06fa.json",
+          "work/76050edf71e6.json"
+        ],
+        [
+          "work/76050edf71e6.json",
+          "work/91c87d6fdebe.json"
+        ],
+        [
+          "audit.json",
+          "work/ee77ac9d8ec7.json"
+        ]
+      ]
+    },
+    "b421-d1-cascade": {
+      "nodes": {
+        "importer": "work/ad4770cb8cf0.json",
+        "ledger": "work/bd7c5e121e7f.json",
+        "holds": "work/d540f75cba88.json",
+        "credit": "work/26bfae75708c.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/ad4770cb8cf0.json"
+        ],
+        [
+          "work/ad4770cb8cf0.json",
+          "work/bd7c5e121e7f.json"
+        ],
+        [
+          "work/bd7c5e121e7f.json",
+          "work/d540f75cba88.json"
+        ],
+        [
+          "audit.json",
+          "work/26bfae75708c.json"
+        ]
+      ]
+    },
+    "b173-d1-limited": {
+      "nodes": {
+        "importer": "work/3c764b309550.json",
+        "ledger": "work/89bcb17fd596.json",
+        "holds": "work/a534425db820.json",
+        "credit": "work/955bd45ed770.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/3c764b309550.json"
+        ],
+        [
+          "work/3c764b309550.json",
+          "work/89bcb17fd596.json"
+        ],
+        [
+          "work/89bcb17fd596.json",
+          "work/a534425db820.json"
+        ],
+        [
+          "audit.json",
+          "work/955bd45ed770.json"
+        ]
+      ]
+    },
+    "b859-d30-cascade": {
+      "nodes": {
+        "importer": "work/b48a2924760f.json",
+        "ledger": "work/a83bff2dfb61.json",
+        "holds": "work/a655d7fac9b9.json",
+        "credit": "work/7b1e5c4939ac.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/b48a2924760f.json"
+        ],
+        [
+          "work/b48a2924760f.json",
+          "work/a83bff2dfb61.json"
+        ],
+        [
+          "work/a83bff2dfb61.json",
+          "work/a655d7fac9b9.json"
+        ],
+        [
+          "audit.json",
+          "work/7b1e5c4939ac.json"
+        ]
+      ]
+    },
+    "b647-d1-limited": {
+      "nodes": {
+        "importer": "work/e594385c06fa.json",
+        "ledger": "work/76050edf71e6.json",
+        "holds": "work/91c87d6fdebe.json",
+        "credit": "work/ee77ac9d8ec7.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/e594385c06fa.json"
+        ],
+        [
+          "work/e594385c06fa.json",
+          "work/76050edf71e6.json"
+        ],
+        [
+          "work/76050edf71e6.json",
+          "work/91c87d6fdebe.json"
+        ],
+        [
+          "audit.json",
+          "work/ee77ac9d8ec7.json"
+        ]
+      ]
+    },
+    "b647-d1-cascade": {
+      "nodes": {
+        "importer": "work/e594385c06fa.json",
+        "ledger": "work/76050edf71e6.json",
+        "holds": "work/91c87d6fdebe.json",
+        "credit": "work/ee77ac9d8ec7.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/e594385c06fa.json"
+        ],
+        [
+          "work/e594385c06fa.json",
+          "work/76050edf71e6.json"
+        ],
+        [
+          "work/76050edf71e6.json",
+          "work/91c87d6fdebe.json"
+        ],
+        [
+          "audit.json",
+          "work/ee77ac9d8ec7.json"
+        ]
+      ]
+    },
+    "b173-d30-limited": {
+      "nodes": {
+        "importer": "work/3c764b309550.json",
+        "ledger": "work/89bcb17fd596.json",
+        "holds": "work/a534425db820.json",
+        "credit": "work/955bd45ed770.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/3c764b309550.json"
+        ],
+        [
+          "work/3c764b309550.json",
+          "work/89bcb17fd596.json"
+        ],
+        [
+          "work/89bcb17fd596.json",
+          "work/a534425db820.json"
+        ],
+        [
+          "audit.json",
+          "work/955bd45ed770.json"
+        ]
+      ]
+    },
+    "b421-d30-cascade": {
+      "nodes": {
+        "importer": "work/ad4770cb8cf0.json",
+        "ledger": "work/bd7c5e121e7f.json",
+        "holds": "work/d540f75cba88.json",
+        "credit": "work/26bfae75708c.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/ad4770cb8cf0.json"
+        ],
+        [
+          "work/ad4770cb8cf0.json",
+          "work/bd7c5e121e7f.json"
+        ],
+        [
+          "work/bd7c5e121e7f.json",
+          "work/d540f75cba88.json"
+        ],
+        [
+          "audit.json",
+          "work/26bfae75708c.json"
+        ]
+      ]
+    },
+    "b421-d30-limited": {
+      "nodes": {
+        "importer": "work/ad4770cb8cf0.json",
+        "ledger": "work/bd7c5e121e7f.json",
+        "holds": "work/d540f75cba88.json",
+        "credit": "work/26bfae75708c.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/ad4770cb8cf0.json"
+        ],
+        [
+          "work/ad4770cb8cf0.json",
+          "work/bd7c5e121e7f.json"
+        ],
+        [
+          "work/bd7c5e121e7f.json",
+          "work/d540f75cba88.json"
+        ],
+        [
+          "audit.json",
+          "work/26bfae75708c.json"
+        ]
+      ]
+    },
+    "b859-d1-cascade": {
+      "nodes": {
+        "importer": "work/b48a2924760f.json",
+        "ledger": "work/a83bff2dfb61.json",
+        "holds": "work/a655d7fac9b9.json",
+        "credit": "work/7b1e5c4939ac.json"
+      },
+      "edges": [
+        [
+          "audit.json",
+          "work/b48a2924760f.json"
+        ],
+        [
+          "work/b48a2924760f.json",
+          "work/a83bff2dfb61.json"
+        ],
+        [
+          "work/a83bff2dfb61.json",
+          "work/a655d7fac9b9.json"
+        ],
+        [
+          "audit.json",
+          "work/7b1e5c4939ac.json"
+        ]
+      ]
+    }
+  },
+  "rows": [
+    {
+      "number": 1,
+      "pair": 1,
+      "task": "b859-d30-limited",
+      "seed": 859,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "524b07ea391e177e845e806e11047bce13d257b2762f6e91c9860b75ea5185ee",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "37cfaef1064e60bb9394a735ba119f2034fc36e08204a30c634f0d1ebc32d33e",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1668436,
+        "cold_start": 0.1668436,
+        "all_writes": 0.72426
+      },
+      "session_sha256": "7c9fc9eee306e2632a1f04889ec09e77ccf1e96147c64473a4b807796653ecec",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "6ca3111a54e10225c0ffe797eecbbd2c285858a7f63159b8f331f0b34d0a4806",
+      "locations": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b847ad65bb5cabce329d4081c5c6dc9f6b726150",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 9334,
+          "cached": 0,
+          "output": 90
+        },
+        {
+          "input": 10071,
+          "cached": 9331,
+          "output": 78
+        },
+        {
+          "input": 11053,
+          "cached": 10068,
+          "output": 74
+        },
+        {
+          "input": 12309,
+          "cached": 11050,
+          "output": 244
+        },
+        {
+          "input": 12577,
+          "cached": 12306,
+          "output": 369
+        },
+        {
+          "input": 13114,
+          "cached": 12574,
+          "output": 137
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 68458,
+        "cached": 55329,
+        "output": 992
+      },
+      "objective": "13f3b619bb1ffedbe3e592a9fcbbba9ffb497acf7dc48785eabeeb7d34ddf94f",
+      "limit": 300000,
+      "ms": 28810,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 2,
+      "pair": 1,
+      "task": "b859-d30-limited",
+      "seed": 859,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "524b07ea391e177e845e806e11047bce13d257b2762f6e91c9860b75ea5185ee",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "37cfaef1064e60bb9394a735ba119f2034fc36e08204a30c634f0d1ebc32d33e",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1725576,
+        "cold_start": 0.1725576,
+        "all_writes": 0.74709
+      },
+      "session_sha256": "c7cb498a61cf7a151438a6c484f93d1f6d6e62b2639eed54530b4903405196ed",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "6ca3111a54e10225c0ffe797eecbbd2c285858a7f63159b8f331f0b34d0a4806",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b847ad65bb5cabce329d4081c5c6dc9f6b726150",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 9286,
+          "cached": 0,
+          "output": 93
+        },
+        {
+          "input": 10542,
+          "cached": 9283,
+          "output": 72
+        },
+        {
+          "input": 11711,
+          "cached": 10539,
+          "output": 75
+        },
+        {
+          "input": 12591,
+          "cached": 11708,
+          "output": 244
+        },
+        {
+          "input": 12859,
+          "cached": 12588,
+          "output": 364
+        },
+        {
+          "input": 13776,
+          "cached": 12856,
+          "output": 138
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 70765,
+        "cached": 56974,
+        "output": 986
+      },
+      "objective": "6a1481f037f3277e6fdc473592e86127b52f39e182046820fd69a86982343eb0",
+      "limit": 300000,
+      "ms": 31271,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 3,
+      "pair": 2,
+      "task": "b859-d1-limited",
+      "seed": 859,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "6d01518946f3e3b093a73f9a9c81116dcf0eb84010937bbbcbbaa647779c2ef6",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "10b06cbd0a52c71f5a9e4e5983d063d53476b1cb120d104d93a20e447319b83a",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1614364,
+        "cold_start": 0.1614364,
+        "all_writes": 0.61717
+      },
+      "session_sha256": "53021cd8107649dfb58fd176d191f85f18a388f066a1e1100cc37e69c00c3395",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "6ca3111a54e10225c0ffe797eecbbd2c285858a7f63159b8f331f0b34d0a4806",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "4659cd1908c413a4b2e2702375666fd0f360f13d",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9282,
+          "cached": 0,
+          "output": 99
+        },
+        {
+          "input": 10563,
+          "cached": 9279,
+          "output": 47
+        },
+        {
+          "input": 12315,
+          "cached": 10560,
+          "output": 244
+        },
+        {
+          "input": 12583,
+          "cached": 12312,
+          "output": 434
+        },
+        {
+          "input": 13146,
+          "cached": 12580,
+          "output": 133
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 57889,
+        "cached": 44731,
+        "output": 957
+      },
+      "objective": "6a1481f037f3277e6fdc473592e86127b52f39e182046820fd69a86982343eb0",
+      "limit": 300000,
+      "ms": 30033,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 4,
+      "pair": 2,
+      "task": "b859-d1-limited",
+      "seed": 859,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "6d01518946f3e3b093a73f9a9c81116dcf0eb84010937bbbcbbaa647779c2ef6",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "10b06cbd0a52c71f5a9e4e5983d063d53476b1cb120d104d93a20e447319b83a",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1493832,
+        "cold_start": 0.1493832,
+        "all_writes": 0.47559
+      },
+      "session_sha256": "f936c02759f50088a58cd689681fdd0aa66b52c23aab0a4f61a7cb218fdee99f",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "6ca3111a54e10225c0ffe797eecbbd2c285858a7f63159b8f331f0b34d0a4806",
+      "locations": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "4659cd1908c413a4b2e2702375666fd0f360f13d",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 9334,
+          "cached": 0,
+          "output": 89
+        },
+        {
+          "input": 10068,
+          "cached": 9331,
+          "output": 43
+        },
+        {
+          "input": 11865,
+          "cached": 10065,
+          "output": 541
+        },
+        {
+          "input": 13056,
+          "cached": 11862,
+          "output": 136
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 44323,
+        "cached": 31258,
+        "output": 809
+      },
+      "objective": "13f3b619bb1ffedbe3e592a9fcbbba9ffb497acf7dc48785eabeeb7d34ddf94f",
+      "limit": 300000,
+      "ms": 23422,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 5,
+      "pair": 3,
+      "task": "b173-d30-cascade",
+      "seed": 173,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "3207dfe9b592ec5c4358c4835c1882c834c8ebd48b77f65cc69a7798b7ac10b1",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "403be349742f50e1e8222afbedec01afc177023bf6fdc66bc3e6402f4d89770b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2118,
+      "estimate_delta": -0.0,
+      "costs": {
+        "observed": 0.1515438,
+        "cold_start": 0.1771758,
+        "all_writes": 0.495519
+      },
+      "session_sha256": "41176c09b6a4524d7240d13f7357c35291848e96c8ad8a357a920521fba15bd5",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "df4f5085cf4911eb2e59a8ab80bf5c3033597d0eb38f0bafee14b03d060a1af1",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "3b192403ea7fd405b45b28f7bf8ca50baa5915e5",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 7786,
+          "cached": 5340,
+          "output": 16,
+          "short": 0,
+          "extended": 2444,
+          "created": 2444
+        },
+        {
+          "input": 12793,
+          "cached": 7784,
+          "output": 16,
+          "short": 0,
+          "extended": 5007,
+          "created": 5007
+        },
+        {
+          "input": 13743,
+          "cached": 12791,
+          "output": 16,
+          "short": 0,
+          "extended": 950,
+          "created": 950
+        },
+        {
+          "input": 15721,
+          "cached": 13741,
+          "output": 5,
+          "short": 0,
+          "extended": 1978,
+          "created": 1978
+        },
+        {
+          "input": 16286,
+          "cached": 15719,
+          "output": 8,
+          "short": 0,
+          "extended": 565,
+          "created": 565
+        },
+        {
+          "input": 17030,
+          "cached": 16284,
+          "output": 4,
+          "short": 0,
+          "extended": 744,
+          "created": 744
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 83359,
+        "cached": 71659,
+        "output": 2183,
+        "short": 0,
+        "extended": 11688,
+        "created": 11688
+      },
+      "estimated": 0.15154379999999998,
+      "objective": "a3d195c23d982e45597c376896660d18f1177ce30f4b2758f7ef9daf6155194e",
+      "limit": 300000,
+      "ms": 27053,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 6,
+      "pair": 3,
+      "task": "b173-d30-cascade",
+      "seed": 173,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "3207dfe9b592ec5c4358c4835c1882c834c8ebd48b77f65cc69a7798b7ac10b1",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "403be349742f50e1e8222afbedec01afc177023bf6fdc66bc3e6402f4d89770b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1975,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.1415192,
+        "cold_start": 0.1722488,
+        "all_writes": 0.455624
+      },
+      "session_sha256": "de5d0c77ddb239ff289f3dba35b6851b044afba60ac8a627ccc1ed6a294c9d57",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "df4f5085cf4911eb2e59a8ab80bf5c3033597d0eb38f0bafee14b03d060a1af1",
+      "locations": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "3b192403ea7fd405b45b28f7bf8ca50baa5915e5",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 7850,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1446,
+          "created": 1446
+        },
+        {
+          "input": 8814,
+          "cached": 7848,
+          "output": 16,
+          "short": 0,
+          "extended": 964,
+          "created": 964
+        },
+        {
+          "input": 12792,
+          "cached": 8812,
+          "output": 5,
+          "short": 0,
+          "extended": 3978,
+          "created": 3978
+        },
+        {
+          "input": 13757,
+          "cached": 12790,
+          "output": 16,
+          "short": 0,
+          "extended": 965,
+          "created": 965
+        },
+        {
+          "input": 15831,
+          "cached": 13755,
+          "output": 8,
+          "short": 0,
+          "extended": 2074,
+          "created": 2074
+        },
+        {
+          "input": 17342,
+          "cached": 15829,
+          "output": 8,
+          "short": 0,
+          "extended": 1511,
+          "created": 1511
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 76386,
+        "cached": 65436,
+        "output": 2044,
+        "short": 0,
+        "extended": 10938,
+        "created": 10938
+      },
+      "estimated": 0.1415192,
+      "objective": "4133c01c7701074e159f426bf0edaf5e148714b2067c843dad83bcf3f3c937ec",
+      "limit": 300000,
+      "ms": 28588,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 7,
+      "pair": 4,
+      "task": "b647-d30-limited",
+      "seed": 647,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "c69a1449027e8f9eda4156ce7d2301eb4bf324af2a93a736f8001f907c4f3218",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "f24246e572e97416434f4d2c71e42382e9c34823a52781bc841220d04266fb19",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2060,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.1384584,
+        "cold_start": 0.169188,
+        "all_writes": 0.51101
+      },
+      "session_sha256": "cfc937b89c675ae6b51cab4ecd0c54481b4c89b9dafe8bb6d566265186e0a19e",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "c1a16fedf669f0142e5d8a052ab41d7416011412b591b28dcae5e08946c62e7b",
+      "locations": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "74400fd46e65410a001ecd9d53e0d2bc7a41a769",
+      "tools": 6,
+      "requests": [
+        {
+          "input": 7865,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1461,
+          "created": 1461
+        },
+        {
+          "input": 8836,
+          "cached": 7863,
+          "output": 16,
+          "short": 0,
+          "extended": 971,
+          "created": 971
+        },
+        {
+          "input": 12119,
+          "cached": 8834,
+          "output": 16,
+          "short": 0,
+          "extended": 3283,
+          "created": 3283
+        },
+        {
+          "input": 12924,
+          "cached": 12117,
+          "output": 16,
+          "short": 0,
+          "extended": 805,
+          "created": 805
+        },
+        {
+          "input": 14004,
+          "cached": 12922,
+          "output": 3,
+          "short": 0,
+          "extended": 1080,
+          "created": 1080
+        },
+        {
+          "input": 15474,
+          "cached": 14002,
+          "output": 6,
+          "short": 0,
+          "extended": 1470,
+          "created": 1470
+        },
+        {
+          "input": 16419,
+          "cached": 15472,
+          "output": 5,
+          "short": 0,
+          "extended": 945,
+          "created": 945
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 87641,
+        "cached": 77612,
+        "output": 2138,
+        "short": 0,
+        "extended": 10015,
+        "created": 10015
+      },
+      "estimated": 0.1384584,
+      "objective": "1f4a9941dd7459649d5d8f6e7a31ac12a8cbeb0a1e4c34295d5f3e00ae02234b",
+      "limit": 300000,
+      "ms": 28598,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 8,
+      "pair": 4,
+      "task": "b647-d30-limited",
+      "seed": 647,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "c69a1449027e8f9eda4156ce7d2301eb4bf324af2a93a736f8001f907c4f3218",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "f24246e572e97416434f4d2c71e42382e9c34823a52781bc841220d04266fb19",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 3293,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.1561464,
+        "cold_start": 0.186876,
+        "all_writes": 0.512666
+      },
+      "session_sha256": "1460720d59cd6fb33abd14871374812441e79009c06253c55bbb2e400e356cac",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "c1a16fedf669f0142e5d8a052ab41d7416011412b591b28dcae5e08946c62e7b",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "74400fd46e65410a001ecd9d53e0d2bc7a41a769",
+      "tools": 7,
+      "requests": [
+        {
+          "input": 7798,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1394,
+          "created": 1394
+        },
+        {
+          "input": 9223,
+          "cached": 7796,
+          "output": 16,
+          "short": 0,
+          "extended": 1425,
+          "created": 1425
+        },
+        {
+          "input": 10753,
+          "cached": 9221,
+          "output": 16,
+          "short": 0,
+          "extended": 1530,
+          "created": 1530
+        },
+        {
+          "input": 11829,
+          "cached": 10751,
+          "output": 5,
+          "short": 0,
+          "extended": 1076,
+          "created": 1076
+        },
+        {
+          "input": 13335,
+          "cached": 11827,
+          "output": 2,
+          "short": 0,
+          "extended": 1506,
+          "created": 1506
+        },
+        {
+          "input": 14944,
+          "cached": 13333,
+          "output": 8,
+          "short": 0,
+          "extended": 1609,
+          "created": 1609
+        },
+        {
+          "input": 15661,
+          "cached": 14942,
+          "output": 3,
+          "short": 0,
+          "extended": 717,
+          "created": 717
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 83543,
+        "cached": 74272,
+        "output": 3359,
+        "short": 0,
+        "extended": 9257,
+        "created": 9257
+      },
+      "estimated": 0.1561464,
+      "objective": "5d3ef890ece71d00f5d129323834ae59a09b42481c8952cbf5f5520eb45b40bd",
+      "limit": 300000,
+      "ms": 36148,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 9,
+      "pair": 5,
+      "task": "b421-d1-limited",
+      "seed": 421,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "bcca2b97458315272be859692b29691d88554d87938d5819f9e80ef71b0288d2",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "9076c6568ae18d59ec4b1551f070549d913e07401048bf97d9ec3addb0e764e3",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1516,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.0947496,
+        "cold_start": 0.1254792,
+        "all_writes": 0.325678
+      },
+      "session_sha256": "469df9a7de1a171849aab7ab986fd0509845ad3296116630e12e260a33aa97b0",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4e26b52ebc630e11eaa195982afe8d821f7b408c82077a5382c04dec01e8cd51",
+      "locations": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "a01195f559c39e970b7bcbe6242ed701eca00a39",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 7859,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1455,
+          "created": 1455
+        },
+        {
+          "input": 9974,
+          "cached": 7857,
+          "output": 16,
+          "short": 0,
+          "extended": 2115,
+          "created": 2115
+        },
+        {
+          "input": 11286,
+          "cached": 9972,
+          "output": 6,
+          "short": 0,
+          "extended": 1312,
+          "created": 1312
+        },
+        {
+          "input": 12595,
+          "cached": 11284,
+          "output": 47,
+          "short": 0,
+          "extended": 1309,
+          "created": 1309
+        },
+        {
+          "input": 13030,
+          "cached": 12593,
+          "output": 3,
+          "short": 0,
+          "extended": 435,
+          "created": 435
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 54744,
+        "cached": 48108,
+        "output": 1604,
+        "short": 0,
+        "extended": 6626,
+        "created": 6626
+      },
+      "estimated": 0.09474960000000002,
+      "objective": "8960fa61f1755952c4c7656a325866ca17b395c4ec19f122d6855ebb0709d5c7",
+      "limit": 300000,
+      "ms": 21455,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 10,
+      "pair": 5,
+      "task": "b421-d1-limited",
+      "seed": 421,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "bcca2b97458315272be859692b29691d88554d87938d5819f9e80ef71b0288d2",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "9076c6568ae18d59ec4b1551f070549d913e07401048bf97d9ec3addb0e764e3",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1446,
+      "estimate_delta": -0.0,
+      "costs": {
+        "observed": 0.0864174,
+        "cold_start": 0.117147,
+        "all_writes": 0.251195
+      },
+      "session_sha256": "e5ddf06d5ae322c15491c3c21ecd51d2a1272ff99054fd327c22d57f1877a533",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4e26b52ebc630e11eaa195982afe8d821f7b408c82077a5382c04dec01e8cd51",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "a01195f559c39e970b7bcbe6242ed701eca00a39",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7794,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1390,
+          "created": 1390
+        },
+        {
+          "input": 8860,
+          "cached": 7792,
+          "output": 16,
+          "short": 0,
+          "extended": 1066,
+          "created": 1066
+        },
+        {
+          "input": 11277,
+          "cached": 8858,
+          "output": 5,
+          "short": 0,
+          "extended": 2417,
+          "created": 2417
+        },
+        {
+          "input": 12629,
+          "cached": 11275,
+          "output": 3,
+          "short": 0,
+          "extended": 1352,
+          "created": 1352
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 40560,
+        "cached": 34327,
+        "output": 1486,
+        "short": 0,
+        "extended": 6225,
+        "created": 6225
+      },
+      "estimated": 0.08641739999999999,
+      "objective": "4a51145e79e003bfc53f61f4fe19ca371984e6fe22df5cf4d5258de39fcbe574",
+      "limit": 300000,
+      "ms": 18484,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 11,
+      "pair": 6,
+      "task": "b173-d1-cascade",
+      "seed": 173,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "c880bfe028a9bd7a1ca02e811bd0351f5a416116e62e7cf1384db7a8dceb5ec2",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "d0fb055e6cb2c15f5f4db2ead0c56d0c8352d37d26467d351b8fb34c13aa136c",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1455,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.0938602,
+        "cold_start": 0.1245898,
+        "all_writes": 0.270225
+      },
+      "session_sha256": "133941e8c1ed039c0910b479eacf96b65172caaabb84d4cbe619f428143228c6",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "df4f5085cf4911eb2e59a8ab80bf5c3033597d0eb38f0bafee14b03d060a1af1",
+      "locations": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b6b1991ecf23ebd3623ff6c8bb4132e81096f1e9",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7856,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1452,
+          "created": 1452
+        },
+        {
+          "input": 10513,
+          "cached": 7854,
+          "output": 16,
+          "short": 0,
+          "extended": 2657,
+          "created": 2657
+        },
+        {
+          "input": 11976,
+          "cached": 10511,
+          "output": 8,
+          "short": 0,
+          "extended": 1463,
+          "created": 1463
+        },
+        {
+          "input": 13469,
+          "cached": 11974,
+          "output": 3,
+          "short": 0,
+          "extended": 1493,
+          "created": 1493
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 43814,
+        "cached": 36741,
+        "output": 1498,
+        "short": 0,
+        "extended": 7065,
+        "created": 7065
+      },
+      "estimated": 0.0938602,
+      "objective": "4133c01c7701074e159f426bf0edaf5e148714b2067c843dad83bcf3f3c937ec",
+      "limit": 300000,
+      "ms": 18832,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 12,
+      "pair": 6,
+      "task": "b173-d1-cascade",
+      "seed": 173,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "c880bfe028a9bd7a1ca02e811bd0351f5a416116e62e7cf1384db7a8dceb5ec2",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "d0fb055e6cb2c15f5f4db2ead0c56d0c8352d37d26467d351b8fb34c13aa136c",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1439,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.0889354,
+        "cold_start": 0.119665,
+        "all_writes": 0.254337
+      },
+      "session_sha256": "04532dcd24c3bd7685273678eb3f310ecda8f3a1592560f4bab10ee7584cf9bc",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "df4f5085cf4911eb2e59a8ab80bf5c3033597d0eb38f0bafee14b03d060a1af1",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b6b1991ecf23ebd3623ff6c8bb4132e81096f1e9",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7795,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1391,
+          "created": 1391
+        },
+        {
+          "input": 8853,
+          "cached": 7793,
+          "output": 16,
+          "short": 0,
+          "extended": 1058,
+          "created": 1058
+        },
+        {
+          "input": 11413,
+          "cached": 8851,
+          "output": 5,
+          "short": 0,
+          "extended": 2560,
+          "created": 2560
+        },
+        {
+          "input": 12958,
+          "cached": 11411,
+          "output": 3,
+          "short": 0,
+          "extended": 1545,
+          "created": 1545
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 41019,
+        "cached": 34457,
+        "output": 1479,
+        "short": 0,
+        "extended": 6554,
+        "created": 6554
+      },
+      "estimated": 0.0889354,
+      "objective": "a3d195c23d982e45597c376896660d18f1177ce30f4b2758f7ef9daf6155194e",
+      "limit": 300000,
+      "ms": 19386,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 13,
+      "pair": 7,
+      "task": "b647-d30-cascade",
+      "seed": 647,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "e67b541913fabef1e4c7202a9e8817153b84e2b4a6aaeed938d56eb3dde7ba9e",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "f02d5642c51afc31c1305fbb4ac4b88b5debbda602f736dde230b4aff9ef7945",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.17006,
+        "cold_start": 0.17006,
+        "all_writes": 0.74643
+      },
+      "session_sha256": "6fb52ad1d7f5c9bf08011816caa481c9120aea9cdc650095649d00d9e4cfc587",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "fe6a27494a2707d55ef1cf1a2458f299ba162328145760a91dfaae3c47221716",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "9224fff0831182afffe8267b4c284d35c76ec06c",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 9291,
+          "cached": 0,
+          "output": 105
+        },
+        {
+          "input": 10467,
+          "cached": 9288,
+          "output": 64
+        },
+        {
+          "input": 11512,
+          "cached": 10464,
+          "output": 90
+        },
+        {
+          "input": 12536,
+          "cached": 11509,
+          "output": 194
+        },
+        {
+          "input": 13379,
+          "cached": 12533,
+          "output": 346
+        },
+        {
+          "input": 13754,
+          "cached": 13376,
+          "output": 127
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 70939,
+        "cached": 57170,
+        "output": 926
+      },
+      "objective": "3d80963a6e1645cadda1401dca6db22c94bb2061bc48c11b59087714af2adcdf",
+      "limit": 300000,
+      "ms": 29046,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 14,
+      "pair": 7,
+      "task": "b647-d30-cascade",
+      "seed": 647,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "e67b541913fabef1e4c7202a9e8817153b84e2b4a6aaeed938d56eb3dde7ba9e",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "f02d5642c51afc31c1305fbb4ac4b88b5debbda602f736dde230b4aff9ef7945",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1582536,
+        "cold_start": 0.1582536,
+        "all_writes": 0.59548
+      },
+      "session_sha256": "90da3b0006d180d4d9a68335269f14862d322e1ffaccbf7101f936bad82f19a6",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "fe6a27494a2707d55ef1cf1a2458f299ba162328145760a91dfaae3c47221716",
+      "locations": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "9224fff0831182afffe8267b4c284d35c76ec06c",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9334,
+          "cached": 0,
+          "output": 88
+        },
+        {
+          "input": 10071,
+          "cached": 9331,
+          "output": 75
+        },
+        {
+          "input": 11190,
+          "cached": 10068,
+          "output": 97
+        },
+        {
+          "input": 12191,
+          "cached": 11187,
+          "output": 486
+        },
+        {
+          "input": 13286,
+          "cached": 12188,
+          "output": 123
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 56072,
+        "cached": 42774,
+        "output": 869
+      },
+      "objective": "ec21a194c134ee5363d00e09190c9b04a537819757bd3cc91e58ad85decc5c49",
+      "limit": 300000,
+      "ms": 27091,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 15,
+      "pair": 8,
+      "task": "b421-d1-cascade",
+      "seed": 421,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "08972ddc1c1639cb1be7fa22032accd56e132709cb54382b07c87d95469abda6",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "a3d81baf18741bb04782ff553c704445d9527c24758e6b7be2c5fa77c1aa4699",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1567696,
+        "cold_start": 0.1567696,
+        "all_writes": 0.60287
+      },
+      "session_sha256": "fc2f57d0b84b266255fb1df0679dd837708a9b588c8fc6a8080e2a2c9f8beb8d",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4f33fec3456fdef5110d4ea87e6c5c9b5760ab3ccba179590e761eb8f5570ea9",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "a754fe052864100d7285d2055f74312dcc4f9b59",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9294,
+          "cached": 0,
+          "output": 108
+        },
+        {
+          "input": 10275,
+          "cached": 9291,
+          "output": 36
+        },
+        {
+          "input": 11983,
+          "cached": 10272,
+          "output": 257
+        },
+        {
+          "input": 12264,
+          "cached": 11980,
+          "output": 379
+        },
+        {
+          "input": 12779,
+          "cached": 12261,
+          "output": 143
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 56595,
+        "cached": 43804,
+        "output": 923
+      },
+      "objective": "0f03ffcbd26efc666912506353b6f6c7d441ff0e67823cecd8cd5661d09861e8",
+      "limit": 300000,
+      "ms": 27169,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 16,
+      "pair": 8,
+      "task": "b421-d1-cascade",
+      "seed": 421,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "08972ddc1c1639cb1be7fa22032accd56e132709cb54382b07c87d95469abda6",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "a3d81baf18741bb04782ff553c704445d9527c24758e6b7be2c5fa77c1aa4699",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1626736,
+        "cold_start": 0.1626736,
+        "all_writes": 0.6111
+      },
+      "session_sha256": "0fda4a0470ba190b8b1b4e9414404af51fcfe1f97e862a25feca64afeb52b75d",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4f33fec3456fdef5110d4ea87e6c5c9b5760ab3ccba179590e761eb8f5570ea9",
+      "locations": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "a754fe052864100d7285d2055f74312dcc4f9b59",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9341,
+          "cached": 0,
+          "output": 93
+        },
+        {
+          "input": 10248,
+          "cached": 9338,
+          "output": 43
+        },
+        {
+          "input": 12043,
+          "cached": 10245,
+          "output": 257
+        },
+        {
+          "input": 12324,
+          "cached": 12040,
+          "output": 441
+        },
+        {
+          "input": 13270,
+          "cached": 12321,
+          "output": 137
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 57226,
+        "cached": 43944,
+        "output": 971
+      },
+      "objective": "5173eb04cfbe4a4e1e55f7da4ecad0a3cb33bd77a20498d2ee3d8ada4d604bbb",
+      "limit": 300000,
+      "ms": 28782,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 17,
+      "pair": 9,
+      "task": "b173-d1-limited",
+      "seed": 173,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "5de3dab7e22cc3e54b55854db145ee80f405443d6b7acbea5e3500d7c2af4d01",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "eb2b20d70fd2317ed10143b7a8ecbd473ad7c19015441244f1e1e97e4cd458bc",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1487272,
+        "cold_start": 0.1487272,
+        "all_writes": 0.47495
+      },
+      "session_sha256": "c0ffb5ba65e3c6ff88a4cd4a0413c12570b4ef717fbb7ba6ce573531eb387a5e",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "69c4bdae953fb14d8fa8053800c83947c730397951ba0a7b38d4c5079bb0f6ed",
+      "locations": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "924c606e83128565b12714ee2505b4631155b713",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9333,
+          "cached": 0,
+          "output": 84
+        },
+        {
+          "input": 10057,
+          "cached": 9330,
+          "output": 43
+        },
+        {
+          "input": 11957,
+          "cached": 10054,
+          "output": 600
+        },
+        {
+          "input": 12680,
+          "cached": 11954,
+          "output": 140
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 44027,
+        "cached": 31338,
+        "output": 867
+      },
+      "objective": "fbba5af9254dbf96ddb0585f39941da9eb485300723c899d6cd01c2b02364ab8",
+      "limit": 300000,
+      "ms": 26969,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 18,
+      "pair": 9,
+      "task": "b173-d1-limited",
+      "seed": 173,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "5de3dab7e22cc3e54b55854db145ee80f405443d6b7acbea5e3500d7c2af4d01",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "eb2b20d70fd2317ed10143b7a8ecbd473ad7c19015441244f1e1e97e4cd458bc",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1604812,
+        "cold_start": 0.1604812,
+        "all_writes": 0.60904
+      },
+      "session_sha256": "ee34c88f032b38392a49dabec6d97776bd9b901dc092b3acacc7e30b353dc38b",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "69c4bdae953fb14d8fa8053800c83947c730397951ba0a7b38d4c5079bb0f6ed",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "924c606e83128565b12714ee2505b4631155b713",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 8937,
+          "cached": 0,
+          "output": 97
+        },
+        {
+          "input": 10448,
+          "cached": 8934,
+          "output": 39
+        },
+        {
+          "input": 12352,
+          "cached": 10056,
+          "output": 191
+        },
+        {
+          "input": 12567,
+          "cached": 12349,
+          "output": 414
+        },
+        {
+          "input": 13144,
+          "cached": 12564,
+          "output": 123
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 57448,
+        "cached": 43903,
+        "output": 864
+      },
+      "objective": "00b7685f20214fc1b85328d101f9288cd99a565292985f84eab1e220c852e45e",
+      "limit": 300000,
+      "ms": 29505,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 19,
+      "pair": 10,
+      "task": "b859-d30-cascade",
+      "seed": 859,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "8c6548335f99a64d5b11bb26957db3118b11bf5a06ad7e56f19f092bf8da4a68",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "f6dd38b42e0f7f52470197512fee823afc9b54ace8c5556f6207fe1d15ea5466",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1553648,
+        "cold_start": 0.1553648,
+        "all_writes": 0.58949
+      },
+      "session_sha256": "2e958cc7a31ac297e0971a8945b7ca374fdcac6f09b7edc268907d5d4e1ebf0a",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "a2a23c22f50753fa1769d8012f3dce4d803c87422f559f4a0d9ab7c8bade7e4e",
+      "locations": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "d3d7542240f07e6b90e52ee38193a9e388436265",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9336,
+          "cached": 0,
+          "output": 90
+        },
+        {
+          "input": 10110,
+          "cached": 9333,
+          "output": 72
+        },
+        {
+          "input": 11047,
+          "cached": 10107,
+          "output": 90
+        },
+        {
+          "input": 12011,
+          "cached": 11044,
+          "output": 465
+        },
+        {
+          "input": 13089,
+          "cached": 12008,
+          "output": 122
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 55593,
+        "cached": 42492,
+        "output": 839
+      },
+      "objective": "c43d915ea3e3b5ef535475726597dbdfe9436717861998899e02510d2a60ceed",
+      "limit": 300000,
+      "ms": 24494,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 20,
+      "pair": 10,
+      "task": "b859-d30-cascade",
+      "seed": 859,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "8c6548335f99a64d5b11bb26957db3118b11bf5a06ad7e56f19f092bf8da4a68",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "f6dd38b42e0f7f52470197512fee823afc9b54ace8c5556f6207fe1d15ea5466",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.2045352,
+        "cold_start": 0.2045352,
+        "all_writes": 0.956
+      },
+      "session_sha256": "c96dad63cd087c49e7c5d811981ca0cc790d02d1fce5aa459122b4ac5d484dc4",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "a2a23c22f50753fa1769d8012f3dce4d803c87422f559f4a0d9ab7c8bade7e4e",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "d3d7542240f07e6b90e52ee38193a9e388436265",
+      "tools": 6,
+      "requests": [
+        {
+          "input": 9288,
+          "cached": 0,
+          "output": 104
+        },
+        {
+          "input": 11128,
+          "cached": 9285,
+          "output": 76
+        },
+        {
+          "input": 12675,
+          "cached": 11125,
+          "output": 72
+        },
+        {
+          "input": 13552,
+          "cached": 12672,
+          "output": 212
+        },
+        {
+          "input": 13788,
+          "cached": 13549,
+          "output": 338
+        },
+        {
+          "input": 14645,
+          "cached": 13785,
+          "output": 346
+        },
+        {
+          "input": 15436,
+          "cached": 14642,
+          "output": 124
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 90512,
+        "cached": 75058,
+        "output": 1272
+      },
+      "objective": "41de3d7b96b982493ffa0d941bedb51f66572f747085faa6f71d0c3851abfee0",
+      "limit": 300000,
+      "ms": 37409,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 21,
+      "pair": 11,
+      "task": "b647-d1-limited",
+      "seed": 647,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "268ba52ff780790f2d789bb11d93a9c4c7590c44b2e31fe4a1341be5ba5e9987",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "0427b21c9be405f56333c55f0d9d1586f9f1a1a9addf0028fff97e24763abd81",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1656,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.0945164,
+        "cold_start": 0.125246,
+        "all_writes": 0.260038
+      },
+      "session_sha256": "4d9b3bdb40ee6ad924f48636fd6d5b43c0c241c9c57f51ee0fd1a1fe76156cf9",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "c1a16fedf669f0142e5d8a052ab41d7416011412b591b28dcae5e08946c62e7b",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "52acfc7893090b05466d712005e7c4de1383f1f6",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7795,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1391,
+          "created": 1391
+        },
+        {
+          "input": 8858,
+          "cached": 7793,
+          "output": 16,
+          "short": 0,
+          "extended": 1063,
+          "created": 1063
+        },
+        {
+          "input": 11433,
+          "cached": 8856,
+          "output": 6,
+          "short": 0,
+          "extended": 2575,
+          "created": 2575
+        },
+        {
+          "input": 13110,
+          "cached": 11431,
+          "output": 3,
+          "short": 0,
+          "extended": 1677,
+          "created": 1677
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 41196,
+        "cached": 34482,
+        "output": 1697,
+        "short": 0,
+        "extended": 6706,
+        "created": 6706
+      },
+      "estimated": 0.0945164,
+      "objective": "5d3ef890ece71d00f5d129323834ae59a09b42481c8952cbf5f5520eb45b40bd",
+      "limit": 300000,
+      "ms": 21429,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 22,
+      "pair": 11,
+      "task": "b647-d1-limited",
+      "seed": 647,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "268ba52ff780790f2d789bb11d93a9c4c7590c44b2e31fe4a1341be5ba5e9987",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "0427b21c9be405f56333c55f0d9d1586f9f1a1a9addf0028fff97e24763abd81",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1561,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.0922944,
+        "cold_start": 0.123024,
+        "all_writes": 0.264488
+      },
+      "session_sha256": "d0948ea2ad7b2211b7a5089b09d1079189627265c6dcb0d28879c77ebc85cd23",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "c1a16fedf669f0142e5d8a052ab41d7416011412b591b28dcae5e08946c62e7b",
+      "locations": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "52acfc7893090b05466d712005e7c4de1383f1f6",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7850,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1446,
+          "created": 1446
+        },
+        {
+          "input": 10140,
+          "cached": 7848,
+          "output": 16,
+          "short": 0,
+          "extended": 2290,
+          "created": 2290
+        },
+        {
+          "input": 11486,
+          "cached": 10138,
+          "output": 8,
+          "short": 0,
+          "extended": 1346,
+          "created": 1346
+        },
+        {
+          "input": 13030,
+          "cached": 11484,
+          "output": 3,
+          "short": 0,
+          "extended": 1544,
+          "created": 1544
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 42506,
+        "cached": 35872,
+        "output": 1604,
+        "short": 0,
+        "extended": 6626,
+        "created": 6626
+      },
+      "estimated": 0.0922944,
+      "objective": "1f4a9941dd7459649d5d8f6e7a31ac12a8cbeb0a1e4c34295d5f3e00ae02234b",
+      "limit": 300000,
+      "ms": 20854,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 23,
+      "pair": 12,
+      "task": "b421-d1-cascade",
+      "seed": 421,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "08972ddc1c1639cb1be7fa22032accd56e132709cb54382b07c87d95469abda6",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "a3d81baf18741bb04782ff553c704445d9527c24758e6b7be2c5fa77c1aa4699",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1531,
+      "estimate_delta": -0.0,
+      "costs": {
+        "observed": 0.0859416,
+        "cold_start": 0.1166712,
+        "all_writes": 0.25082
+      },
+      "session_sha256": "2316f8c64618e9c8dd28a366b02ee56f408c719b8cdb56865c77d710c14857d4",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4f33fec3456fdef5110d4ea87e6c5c9b5760ab3ccba179590e761eb8f5570ea9",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "a754fe052864100d7285d2055f74312dcc4f9b59",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7801,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1397,
+          "created": 1397
+        },
+        {
+          "input": 8867,
+          "cached": 7799,
+          "output": 16,
+          "short": 0,
+          "extended": 1066,
+          "created": 1066
+        },
+        {
+          "input": 11284,
+          "cached": 8865,
+          "output": 8,
+          "short": 0,
+          "extended": 2417,
+          "created": 2417
+        },
+        {
+          "input": 12334,
+          "cached": 11282,
+          "output": 9,
+          "short": 0,
+          "extended": 1050,
+          "created": 1050
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 40286,
+        "cached": 34348,
+        "output": 1580,
+        "short": 0,
+        "extended": 5930,
+        "created": 5930
+      },
+      "estimated": 0.08594159999999999,
+      "objective": "0f03ffcbd26efc666912506353b6f6c7d441ff0e67823cecd8cd5661d09861e8",
+      "limit": 300000,
+      "ms": 19469,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 24,
+      "pair": 12,
+      "task": "b421-d1-cascade",
+      "seed": 421,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "08972ddc1c1639cb1be7fa22032accd56e132709cb54382b07c87d95469abda6",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "a3d81baf18741bb04782ff553c704445d9527c24758e6b7be2c5fa77c1aa4699",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1445,
+      "estimate_delta": -0.0,
+      "costs": {
+        "observed": 0.0910142,
+        "cold_start": 0.1217438,
+        "all_writes": 0.265795
+      },
+      "session_sha256": "6fe426168a2607132e39830639c3c2143fc0be9eb3bd8e50cceb63ea06da990d",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4f33fec3456fdef5110d4ea87e6c5c9b5760ab3ccba179590e761eb8f5570ea9",
+      "locations": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "a754fe052864100d7285d2055f74312dcc4f9b59",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7854,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1450,
+          "created": 1450
+        },
+        {
+          "input": 10385,
+          "cached": 7852,
+          "output": 16,
+          "short": 0,
+          "extended": 2531,
+          "created": 2531
+        },
+        {
+          "input": 11776,
+          "cached": 10383,
+          "output": 7,
+          "short": 0,
+          "extended": 1391,
+          "created": 1391
+        },
+        {
+          "input": 13149,
+          "cached": 11774,
+          "output": 3,
+          "short": 0,
+          "extended": 1373,
+          "created": 1373
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 43164,
+        "cached": 36411,
+        "output": 1487,
+        "short": 0,
+        "extended": 6745,
+        "created": 6745
+      },
+      "estimated": 0.09101419999999999,
+      "objective": "5173eb04cfbe4a4e1e55f7da4ecad0a3cb33bd77a20498d2ee3d8ada4d604bbb",
+      "limit": 300000,
+      "ms": 20040,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 25,
+      "pair": 13,
+      "task": "b647-d1-cascade",
+      "seed": 647,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "322c4fd0c6d201a1ed73f3565cbe9a563ed17f52e01a7e8229c2f83d81f811fd",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "72dfa8e7cb5c47dd7202e585ff558ffc9c314d35cd09e3e845dd3e579d907227",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1617104,
+        "cold_start": 0.1617104,
+        "all_writes": 0.71865
+      },
+      "session_sha256": "da5307ab7e38602dda49a3cc3177847dba583ae62e477cbb597cb83894c181f9",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "fe6a27494a2707d55ef1cf1a2458f299ba162328145760a91dfaae3c47221716",
+      "locations": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "03831824c8ccd1c4a9fd3df280a706a9388f176b",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 9344,
+          "cached": 0,
+          "output": 87
+        },
+        {
+          "input": 10074,
+          "cached": 9341,
+          "output": 62
+        },
+        {
+          "input": 11557,
+          "cached": 10071,
+          "output": 20
+        },
+        {
+          "input": 12070,
+          "cached": 11554,
+          "output": 212
+        },
+        {
+          "input": 12306,
+          "cached": 12067,
+          "output": 408
+        },
+        {
+          "input": 12842,
+          "cached": 12303,
+          "output": 129
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 68193,
+        "cached": 55336,
+        "output": 918
+      },
+      "objective": "ec21a194c134ee5363d00e09190c9b04a537819757bd3cc91e58ad85decc5c49",
+      "limit": 300000,
+      "ms": 29089,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 26,
+      "pair": 13,
+      "task": "b647-d1-cascade",
+      "seed": 647,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "322c4fd0c6d201a1ed73f3565cbe9a563ed17f52e01a7e8229c2f83d81f811fd",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "72dfa8e7cb5c47dd7202e585ff558ffc9c314d35cd09e3e845dd3e579d907227",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1532432,
+        "cold_start": 0.1532432,
+        "all_writes": 0.48795
+      },
+      "session_sha256": "3b513701aa09bccda58cfe7ae3754a535b0b9bc41a200b035927347a1d8faa04",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "fe6a27494a2707d55ef1cf1a2458f299ba162328145760a91dfaae3c47221716",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "03831824c8ccd1c4a9fd3df280a706a9388f176b",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 9303,
+          "cached": 0,
+          "output": 89
+        },
+        {
+          "input": 10420,
+          "cached": 9300,
+          "output": 43
+        },
+        {
+          "input": 12334,
+          "cached": 10417,
+          "output": 552
+        },
+        {
+          "input": 13514,
+          "cached": 12331,
+          "output": 122
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 45571,
+        "cached": 32048,
+        "output": 806
+      },
+      "objective": "3d80963a6e1645cadda1401dca6db22c94bb2061bc48c11b59087714af2adcdf",
+      "limit": 300000,
+      "ms": 27038,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 27,
+      "pair": 14,
+      "task": "b173-d30-limited",
+      "seed": 173,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "12be457393be052af9a9da2075299fe22fe5bb5ca6e48926ef3526f90366a1cd",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "ac2e9bccefccfaca239b6874c6eccd83b05897d722b547ef51703464c413247a",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1498272,
+        "cold_start": 0.1498272,
+        "all_writes": 0.58113
+      },
+      "session_sha256": "aa793b712dd032d5bd1c10c5f30039a59c169e24ab93a97533b6207803bc3f2f",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "69c4bdae953fb14d8fa8053800c83947c730397951ba0a7b38d4c5079bb0f6ed",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "2dd84f9172241203adf3ea8d897118af035b7e48",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9287,
+          "cached": 0,
+          "output": 92
+        },
+        {
+          "input": 9945,
+          "cached": 9284,
+          "output": 57
+        },
+        {
+          "input": 11020,
+          "cached": 9942,
+          "output": 77
+        },
+        {
+          "input": 12008,
+          "cached": 11017,
+          "output": 407
+        },
+        {
+          "input": 12849,
+          "cached": 12005,
+          "output": 118
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 55109,
+        "cached": 42248,
+        "output": 751
+      },
+      "objective": "00b7685f20214fc1b85328d101f9288cd99a565292985f84eab1e220c852e45e",
+      "limit": 300000,
+      "ms": 23085,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 28,
+      "pair": 14,
+      "task": "b173-d30-limited",
+      "seed": 173,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "12be457393be052af9a9da2075299fe22fe5bb5ca6e48926ef3526f90366a1cd",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "ac2e9bccefccfaca239b6874c6eccd83b05897d722b547ef51703464c413247a",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.190472,
+        "cold_start": 0.190472,
+        "all_writes": 0.73571
+      },
+      "session_sha256": "3b37ecd62e639606d80aa251b98d85e4f290a596b88aac1563a1e169c6d99809",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "69c4bdae953fb14d8fa8053800c83947c730397951ba0a7b38d4c5079bb0f6ed",
+      "locations": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "2dd84f9172241203adf3ea8d897118af035b7e48",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 9331,
+          "cached": 0,
+          "output": 88
+        },
+        {
+          "input": 13450,
+          "cached": 9328,
+          "output": 81
+        },
+        {
+          "input": 15026,
+          "cached": 13447,
+          "output": 87
+        },
+        {
+          "input": 15525,
+          "cached": 15023,
+          "output": 512
+        },
+        {
+          "input": 16671,
+          "cached": 15522,
+          "output": 124
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 70003,
+        "cached": 53320,
+        "output": 892
+      },
+      "objective": "fbba5af9254dbf96ddb0585f39941da9eb485300723c899d6cd01c2b02364ab8",
+      "limit": 300000,
+      "ms": 25425,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 29,
+      "pair": 15,
+      "task": "b859-d30-limited",
+      "seed": 859,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "524b07ea391e177e845e806e11047bce13d257b2762f6e91c9860b75ea5185ee",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "37cfaef1064e60bb9394a735ba119f2034fc36e08204a30c634f0d1ebc32d33e",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1974,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.1064548,
+        "cold_start": 0.1371844,
+        "all_writes": 0.383302
+      },
+      "session_sha256": "c86389ac192544a153295e808c0eabe1d40167834d1bae33c12edfe0cf59a584",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "6ca3111a54e10225c0ffe797eecbbd2c285858a7f63159b8f331f0b34d0a4806",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b847ad65bb5cabce329d4081c5c6dc9f6b726150",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 7797,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1393,
+          "created": 1393
+        },
+        {
+          "input": 9217,
+          "cached": 7795,
+          "output": 16,
+          "short": 0,
+          "extended": 1420,
+          "created": 1420
+        },
+        {
+          "input": 10024,
+          "cached": 9215,
+          "output": 16,
+          "short": 0,
+          "extended": 807,
+          "created": 807
+        },
+        {
+          "input": 11884,
+          "cached": 10022,
+          "output": 3,
+          "short": 0,
+          "extended": 1860,
+          "created": 1860
+        },
+        {
+          "input": 12360,
+          "cached": 11882,
+          "output": 31,
+          "short": 0,
+          "extended": 476,
+          "created": 476
+        },
+        {
+          "input": 13113,
+          "cached": 12358,
+          "output": 4,
+          "short": 0,
+          "extended": 753,
+          "created": 753
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 64395,
+        "cached": 57674,
+        "output": 2060,
+        "short": 0,
+        "extended": 6709,
+        "created": 6709
+      },
+      "estimated": 0.1064548,
+      "objective": "6a1481f037f3277e6fdc473592e86127b52f39e182046820fd69a86982343eb0",
+      "limit": 300000,
+      "ms": 29715,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 30,
+      "pair": 15,
+      "task": "b859-d30-limited",
+      "seed": 859,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "524b07ea391e177e845e806e11047bce13d257b2762f6e91c9860b75ea5185ee",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "37cfaef1064e60bb9394a735ba119f2034fc36e08204a30c634f0d1ebc32d33e",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2161,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.2686776,
+        "cold_start": 0.2994072,
+        "all_writes": 0.924218
+      },
+      "session_sha256": "fa51736db45a4ccc615afb403c932eefda0d16f916c3ab91aa2ac2337e235339",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "6ca3111a54e10225c0ffe797eecbbd2c285858a7f63159b8f331f0b34d0a4806",
+      "locations": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b847ad65bb5cabce329d4081c5c6dc9f6b726150",
+      "tools": 6,
+      "requests": [
+        {
+          "input": 7863,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1459,
+          "created": 1459
+        },
+        {
+          "input": 8830,
+          "cached": 7861,
+          "output": 16,
+          "short": 0,
+          "extended": 967,
+          "created": 967
+        },
+        {
+          "input": 26424,
+          "cached": 8828,
+          "output": 2,
+          "short": 0,
+          "extended": 17594,
+          "created": 17594
+        },
+        {
+          "input": 28452,
+          "cached": 26422,
+          "output": 2,
+          "short": 0,
+          "extended": 2028,
+          "created": 2028
+        },
+        {
+          "input": 28958,
+          "cached": 28450,
+          "output": 16,
+          "short": 0,
+          "extended": 506,
+          "created": 506
+        },
+        {
+          "input": 29651,
+          "cached": 28956,
+          "output": 8,
+          "short": 0,
+          "extended": 693,
+          "created": 693
+        },
+        {
+          "input": 30995,
+          "cached": 29649,
+          "output": 8,
+          "short": 0,
+          "extended": 1344,
+          "created": 1344
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 161173,
+        "cached": 136568,
+        "output": 2229,
+        "short": 0,
+        "extended": 24591,
+        "created": 24591
+      },
+      "estimated": 0.2686776,
+      "objective": "13f3b619bb1ffedbe3e592a9fcbbba9ffb497acf7dc48785eabeeb7d34ddf94f",
+      "limit": 300000,
+      "ms": 30279,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 31,
+      "pair": 16,
+      "task": "b421-d30-cascade",
+      "seed": 421,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "b24ac7835c559a9fc17a9ac2682c782efc341be4ccdf82a514ae988b2fc57355",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "1d1c81ca2629894f4ad9b11444c1123f24e6f826f943903aed7ec61f3f66fdf7",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2036,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.125495,
+        "cold_start": 0.1562246,
+        "all_writes": 0.523503
+      },
+      "session_sha256": "ed9ced03ae833e6dc0b2249bbf7f10959b73d6670b242d282bc04435a237d36e",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4f33fec3456fdef5110d4ea87e6c5c9b5760ab3ccba179590e761eb8f5570ea9",
+      "locations": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "c0516f45c8691ccff806a0a0fc173c7a94c5856f",
+      "tools": 7,
+      "requests": [
+        {
+          "input": 7862,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1458,
+          "created": 1458
+        },
+        {
+          "input": 8829,
+          "cached": 7860,
+          "output": 16,
+          "short": 0,
+          "extended": 967,
+          "created": 967
+        },
+        {
+          "input": 10265,
+          "cached": 8827,
+          "output": 16,
+          "short": 0,
+          "extended": 1436,
+          "created": 1436
+        },
+        {
+          "input": 11072,
+          "cached": 10263,
+          "output": 16,
+          "short": 0,
+          "extended": 807,
+          "created": 807
+        },
+        {
+          "input": 12301,
+          "cached": 11070,
+          "output": 6,
+          "short": 0,
+          "extended": 1229,
+          "created": 1229
+        },
+        {
+          "input": 12768,
+          "cached": 12299,
+          "output": 16,
+          "short": 0,
+          "extended": 467,
+          "created": 467
+        },
+        {
+          "input": 13430,
+          "cached": 12766,
+          "output": 4,
+          "short": 0,
+          "extended": 662,
+          "created": 662
+        },
+        {
+          "input": 14685,
+          "cached": 13428,
+          "output": 4,
+          "short": 0,
+          "extended": 1255,
+          "created": 1255
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 91212,
+        "cached": 82915,
+        "output": 2130,
+        "short": 0,
+        "extended": 8281,
+        "created": 8281
+      },
+      "estimated": 0.125495,
+      "objective": "5173eb04cfbe4a4e1e55f7da4ecad0a3cb33bd77a20498d2ee3d8ada4d604bbb",
+      "limit": 300000,
+      "ms": 32159,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 32,
+      "pair": 16,
+      "task": "b421-d30-cascade",
+      "seed": 421,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "b24ac7835c559a9fc17a9ac2682c782efc341be4ccdf82a514ae988b2fc57355",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "1d1c81ca2629894f4ad9b11444c1123f24e6f826f943903aed7ec61f3f66fdf7",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2093,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.109621,
+        "cold_start": 0.1403506,
+        "all_writes": 0.388057
+      },
+      "session_sha256": "607fbad0332b2d264fee2ef686ff8ff7ca899e84fdc6581f9904b2fda5f70dcf",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4f33fec3456fdef5110d4ea87e6c5c9b5760ab3ccba179590e761eb8f5570ea9",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "c0516f45c8691ccff806a0a0fc173c7a94c5856f",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 7793,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1389,
+          "created": 1389
+        },
+        {
+          "input": 9226,
+          "cached": 7791,
+          "output": 16,
+          "short": 0,
+          "extended": 1433,
+          "created": 1433
+        },
+        {
+          "input": 10099,
+          "cached": 9224,
+          "output": 16,
+          "short": 0,
+          "extended": 873,
+          "created": 873
+        },
+        {
+          "input": 11949,
+          "cached": 10097,
+          "output": 4,
+          "short": 0,
+          "extended": 1850,
+          "created": 1850
+        },
+        {
+          "input": 12546,
+          "cached": 11947,
+          "output": 3,
+          "short": 0,
+          "extended": 597,
+          "created": 597
+        },
+        {
+          "input": 13273,
+          "cached": 12544,
+          "output": 3,
+          "short": 0,
+          "extended": 727,
+          "created": 727
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 64886,
+        "cached": 58005,
+        "output": 2151,
+        "short": 0,
+        "extended": 6869,
+        "created": 6869
+      },
+      "estimated": 0.109621,
+      "objective": "0f03ffcbd26efc666912506353b6f6c7d441ff0e67823cecd8cd5661d09861e8",
+      "limit": 300000,
+      "ms": 28645,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 33,
+      "pair": 17,
+      "task": "b421-d1-limited",
+      "seed": 421,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "bcca2b97458315272be859692b29691d88554d87938d5819f9e80ef71b0288d2",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "9076c6568ae18d59ec4b1551f070549d913e07401048bf97d9ec3addb0e764e3",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1492868,
+        "cold_start": 0.1492868,
+        "all_writes": 0.47823
+      },
+      "session_sha256": "ea9c1c98b0c3860054ddaa69941b9842cfeaa9ba2c53012997123e26c61ed81f",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4e26b52ebc630e11eaa195982afe8d821f7b408c82077a5382c04dec01e8cd51",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "a01195f559c39e970b7bcbe6242ed701eca00a39",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9288,
+          "cached": 0,
+          "output": 81
+        },
+        {
+          "input": 10234,
+          "cached": 9285,
+          "output": 51
+        },
+        {
+          "input": 12084,
+          "cached": 10231,
+          "output": 583
+        },
+        {
+          "input": 12797,
+          "cached": 12081,
+          "output": 140
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 44403,
+        "cached": 31597,
+        "output": 855
+      },
+      "objective": "4a51145e79e003bfc53f61f4fe19ca371984e6fe22df5cf4d5258de39fcbe574",
+      "limit": 300000,
+      "ms": 25630,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 34,
+      "pair": 17,
+      "task": "b421-d1-limited",
+      "seed": 421,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "bcca2b97458315272be859692b29691d88554d87938d5819f9e80ef71b0288d2",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "9076c6568ae18d59ec4b1551f070549d913e07401048bf97d9ec3addb0e764e3",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1402516,
+        "cold_start": 0.1402516,
+        "all_writes": 0.46967
+      },
+      "session_sha256": "c19ad5e9dbabba13ab7b1eba0c60c7af50a854effb9930e1ca128b08d5a85d81",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4e26b52ebc630e11eaa195982afe8d821f7b408c82077a5382c04dec01e8cd51",
+      "locations": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "a01195f559c39e970b7bcbe6242ed701eca00a39",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 9341,
+          "cached": 0,
+          "output": 90
+        },
+        {
+          "input": 10251,
+          "cached": 9338,
+          "output": 43
+        },
+        {
+          "input": 12046,
+          "cached": 10248,
+          "output": 338
+        },
+        {
+          "input": 12881,
+          "cached": 12043,
+          "output": 141
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 44519,
+        "cached": 31629,
+        "output": 612
+      },
+      "objective": "8960fa61f1755952c4c7656a325866ca17b395c4ec19f122d6855ebb0709d5c7",
+      "limit": 300000,
+      "ms": 19338,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 35,
+      "pair": 18,
+      "task": "b421-d30-limited",
+      "seed": 421,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "a41781a1dba7a7f25a100c04d0d63644deb9774b7bc73559441d7fff4313ff0a",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "0bbf90161516e9e75facf10fdb1fb1a3b990de7b1903607e54369f5495c7005b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1546156,
+        "cold_start": 0.1546156,
+        "all_writes": 0.60396
+      },
+      "session_sha256": "aa1da7c2c8daab35ba1fb5d18172a359b62375c8783dce53e661e5dea94ef474",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4e26b52ebc630e11eaa195982afe8d821f7b408c82077a5382c04dec01e8cd51",
+      "locations": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b3bc09db5108c4ba6fc9750d75691d5ea849e49b",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9333,
+          "cached": 0,
+          "output": 89
+        },
+        {
+          "input": 10241,
+          "cached": 9330,
+          "output": 94
+        },
+        {
+          "input": 11702,
+          "cached": 10238,
+          "output": 155
+        },
+        {
+          "input": 12795,
+          "cached": 11699,
+          "output": 306
+        },
+        {
+          "input": 13177,
+          "cached": 12792,
+          "output": 143
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 57248,
+        "cached": 44059,
+        "output": 787
+      },
+      "objective": "8960fa61f1755952c4c7656a325866ca17b395c4ec19f122d6855ebb0709d5c7",
+      "limit": 300000,
+      "ms": 25502,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 36,
+      "pair": 18,
+      "task": "b421-d30-limited",
+      "seed": 421,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "a41781a1dba7a7f25a100c04d0d63644deb9774b7bc73559441d7fff4313ff0a",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "0bbf90161516e9e75facf10fdb1fb1a3b990de7b1903607e54369f5495c7005b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1738296,
+        "cold_start": 0.1738296,
+        "all_writes": 0.87498
+      },
+      "session_sha256": "8fca1dee09b9e53dfcd12ec88bbf59c09914093e2010d365284670aad49e724a",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4e26b52ebc630e11eaa195982afe8d821f7b408c82077a5382c04dec01e8cd51",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b3bc09db5108c4ba6fc9750d75691d5ea849e49b",
+      "tools": 6,
+      "requests": [
+        {
+          "input": 9290,
+          "cached": 0,
+          "output": 83
+        },
+        {
+          "input": 10802,
+          "cached": 9287,
+          "output": 38
+        },
+        {
+          "input": 11407,
+          "cached": 10799,
+          "output": 44
+        },
+        {
+          "input": 12371,
+          "cached": 11404,
+          "output": 59
+        },
+        {
+          "input": 12752,
+          "cached": 12368,
+          "output": 202
+        },
+        {
+          "input": 13530,
+          "cached": 12749,
+          "output": 308
+        },
+        {
+          "input": 13914,
+          "cached": 13527,
+          "output": 124
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 84066,
+        "cached": 70134,
+        "output": 858
+      },
+      "objective": "4a51145e79e003bfc53f61f4fe19ca371984e6fe22df5cf4d5258de39fcbe574",
+      "limit": 300000,
+      "ms": 28590,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 37,
+      "pair": 19,
+      "task": "b647-d30-cascade",
+      "seed": 647,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "e67b541913fabef1e4c7202a9e8817153b84e2b4a6aaeed938d56eb3dde7ba9e",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "f02d5642c51afc31c1305fbb4ac4b88b5debbda602f736dde230b4aff9ef7945",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2107,
+      "estimate_delta": -0.0,
+      "costs": {
+        "observed": 0.1172716,
+        "cold_start": 0.1480012,
+        "all_writes": 0.408058
+      },
+      "session_sha256": "9448c7c046d1f8ca4125c428474c618ef2a6c896a0e7550f284fa3555125a96d",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "fe6a27494a2707d55ef1cf1a2458f299ba162328145760a91dfaae3c47221716",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "9224fff0831182afffe8267b4c284d35c76ec06c",
+      "tools": 6,
+      "requests": [
+        {
+          "input": 7787,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1383,
+          "created": 1383
+        },
+        {
+          "input": 9221,
+          "cached": 7785,
+          "output": 16,
+          "short": 0,
+          "extended": 1434,
+          "created": 1434
+        },
+        {
+          "input": 10832,
+          "cached": 9219,
+          "output": 6,
+          "short": 0,
+          "extended": 1611,
+          "created": 1611
+        },
+        {
+          "input": 12846,
+          "cached": 10830,
+          "output": 8,
+          "short": 0,
+          "extended": 2014,
+          "created": 2014
+        },
+        {
+          "input": 13500,
+          "cached": 12844,
+          "output": 7,
+          "short": 0,
+          "extended": 654,
+          "created": 654
+        },
+        {
+          "input": 14125,
+          "cached": 13498,
+          "output": 7,
+          "short": 0,
+          "extended": 625,
+          "created": 625
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 68311,
+        "cached": 60578,
+        "output": 2167,
+        "short": 0,
+        "extended": 7721,
+        "created": 7721
+      },
+      "estimated": 0.11727159999999999,
+      "objective": "3d80963a6e1645cadda1401dca6db22c94bb2061bc48c11b59087714af2adcdf",
+      "limit": 300000,
+      "ms": 27550,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 38,
+      "pair": 19,
+      "task": "b647-d30-cascade",
+      "seed": 647,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "e67b541913fabef1e4c7202a9e8817153b84e2b4a6aaeed938d56eb3dde7ba9e",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "f02d5642c51afc31c1305fbb4ac4b88b5debbda602f736dde230b4aff9ef7945",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2006,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.1252178,
+        "cold_start": 0.1559474,
+        "all_writes": 0.471163
+      },
+      "session_sha256": "164ceb4f6e3dcdd6bccf749cc2a0dad432eaf2e4b10c74550dc6f6cacfd66403",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "fe6a27494a2707d55ef1cf1a2458f299ba162328145760a91dfaae3c47221716",
+      "locations": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "9224fff0831182afffe8267b4c284d35c76ec06c",
+      "tools": 6,
+      "requests": [
+        {
+          "input": 7861,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1457,
+          "created": 1457
+        },
+        {
+          "input": 8827,
+          "cached": 7859,
+          "output": 16,
+          "short": 0,
+          "extended": 966,
+          "created": 966
+        },
+        {
+          "input": 10253,
+          "cached": 8825,
+          "output": 16,
+          "short": 0,
+          "extended": 1426,
+          "created": 1426
+        },
+        {
+          "input": 11893,
+          "cached": 10251,
+          "output": 16,
+          "short": 0,
+          "extended": 1640,
+          "created": 1640
+        },
+        {
+          "input": 13174,
+          "cached": 11891,
+          "output": 5,
+          "short": 0,
+          "extended": 1281,
+          "created": 1281
+        },
+        {
+          "input": 13671,
+          "cached": 13172,
+          "output": 6,
+          "short": 0,
+          "extended": 497,
+          "created": 497
+        },
+        {
+          "input": 15030,
+          "cached": 13669,
+          "output": 6,
+          "short": 0,
+          "extended": 1359,
+          "created": 1359
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 80709,
+        "cached": 72069,
+        "output": 2087,
+        "short": 0,
+        "extended": 8626,
+        "created": 8626
+      },
+      "estimated": 0.1252178,
+      "objective": "ec21a194c134ee5363d00e09190c9b04a537819757bd3cc91e58ad85decc5c49",
+      "limit": 300000,
+      "ms": 29198,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 39,
+      "pair": 20,
+      "task": "b859-d1-limited",
+      "seed": 859,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "6d01518946f3e3b093a73f9a9c81116dcf0eb84010937bbbcbbaa647779c2ef6",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "10b06cbd0a52c71f5a9e4e5983d063d53476b1cb120d104d93a20e447319b83a",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1546,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.094978,
+        "cold_start": 0.1257076,
+        "all_writes": 0.27033
+      },
+      "session_sha256": "1f5e6b3f770708ff69c784a6817f25fe45824f206726f6d6df9aeb873881d323",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "6ca3111a54e10225c0ffe797eecbbd2c285858a7f63159b8f331f0b34d0a4806",
+      "locations": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "4659cd1908c413a4b2e2702375666fd0f360f13d",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7864,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1460,
+          "created": 1460
+        },
+        {
+          "input": 10408,
+          "cached": 7862,
+          "output": 16,
+          "short": 0,
+          "extended": 2544,
+          "created": 2544
+        },
+        {
+          "input": 11862,
+          "cached": 10406,
+          "output": 7,
+          "short": 0,
+          "extended": 1454,
+          "created": 1454
+        },
+        {
+          "input": 13389,
+          "cached": 11860,
+          "output": 3,
+          "short": 0,
+          "extended": 1527,
+          "created": 1527
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 43523,
+        "cached": 36530,
+        "output": 1588,
+        "short": 0,
+        "extended": 6985,
+        "created": 6985
+      },
+      "estimated": 0.094978,
+      "objective": "13f3b619bb1ffedbe3e592a9fcbbba9ffb497acf7dc48785eabeeb7d34ddf94f",
+      "limit": 300000,
+      "ms": 20383,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 40,
+      "pair": 20,
+      "task": "b859-d1-limited",
+      "seed": 859,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "6d01518946f3e3b093a73f9a9c81116dcf0eb84010937bbbcbbaa647779c2ef6",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "10b06cbd0a52c71f5a9e4e5983d063d53476b1cb120d104d93a20e447319b83a",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1462,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.088767,
+        "cold_start": 0.1194966,
+        "all_writes": 0.253775
+      },
+      "session_sha256": "6a3866255894cdf31ec0fe309ef868467fb614287d80c89ce79ec0a22abbcd22",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "6ca3111a54e10225c0ffe797eecbbd2c285858a7f63159b8f331f0b34d0a4806",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "4659cd1908c413a4b2e2702375666fd0f360f13d",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7801,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1397,
+          "created": 1397
+        },
+        {
+          "input": 8870,
+          "cached": 7799,
+          "output": 16,
+          "short": 0,
+          "extended": 1069,
+          "created": 1069
+        },
+        {
+          "input": 11308,
+          "cached": 8868,
+          "output": 8,
+          "short": 0,
+          "extended": 2438,
+          "created": 2438
+        },
+        {
+          "input": 12874,
+          "cached": 11306,
+          "output": 3,
+          "short": 0,
+          "extended": 1566,
+          "created": 1566
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 40853,
+        "cached": 34375,
+        "output": 1505,
+        "short": 0,
+        "extended": 6470,
+        "created": 6470
+      },
+      "estimated": 0.088767,
+      "objective": "6a1481f037f3277e6fdc473592e86127b52f39e182046820fd69a86982343eb0",
+      "limit": 300000,
+      "ms": 18721,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 41,
+      "pair": 21,
+      "task": "b859-d1-cascade",
+      "seed": 859,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "dd053a2b3fcb18205f057915c9a6749549bedcffa26551b52d6183c1bdc7fa44",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "43ed3e05e3e84a06a0bf25a0f14a256439b4eeacdc74bcc9f8e0c92721b5a40b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.157072,
+        "cold_start": 0.157072,
+        "all_writes": 0.58975
+      },
+      "session_sha256": "b4de02e7962be7c737cf1faf29a8e684b31b317c6227599c769cf8c06627c1b0",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "a2a23c22f50753fa1769d8012f3dce4d803c87422f559f4a0d9ab7c8bade7e4e",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "1fdded7fe96821bfa277d3ca593976306d314ee1",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9290,
+          "cached": 0,
+          "output": 104
+        },
+        {
+          "input": 10035,
+          "cached": 9287,
+          "output": 32
+        },
+        {
+          "input": 11271,
+          "cached": 10032,
+          "output": 20
+        },
+        {
+          "input": 11776,
+          "cached": 11268,
+          "output": 643
+        },
+        {
+          "input": 12999,
+          "cached": 11773,
+          "output": 102
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 55371,
+        "cached": 42360,
+        "output": 901
+      },
+      "objective": "41de3d7b96b982493ffa0d941bedb51f66572f747085faa6f71d0c3851abfee0",
+      "limit": 300000,
+      "ms": 27759,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 42,
+      "pair": 21,
+      "task": "b859-d1-cascade",
+      "seed": 859,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "dd053a2b3fcb18205f057915c9a6749549bedcffa26551b52d6183c1bdc7fa44",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "43ed3e05e3e84a06a0bf25a0f14a256439b4eeacdc74bcc9f8e0c92721b5a40b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1551328,
+        "cold_start": 0.1551328,
+        "all_writes": 0.59754
+      },
+      "session_sha256": "4b02cfcdb8a5cbbdd8318d4e46eb1e4858d0bc929853f53d81750b8b43f16e74",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "a2a23c22f50753fa1769d8012f3dce4d803c87422f559f4a0d9ab7c8bade7e4e",
+      "locations": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "1fdded7fe96821bfa277d3ca593976306d314ee1",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9342,
+          "cached": 0,
+          "output": 99
+        },
+        {
+          "input": 10086,
+          "cached": 9339,
+          "output": 53
+        },
+        {
+          "input": 11890,
+          "cached": 10083,
+          "output": 212
+        },
+        {
+          "input": 12126,
+          "cached": 11887,
+          "output": 409
+        },
+        {
+          "input": 12718,
+          "cached": 12123,
+          "output": 125
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 56162,
+        "cached": 43432,
+        "output": 898
+      },
+      "objective": "c43d915ea3e3b5ef535475726597dbdfe9436717861998899e02510d2a60ceed",
+      "limit": 300000,
+      "ms": 31402,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 43,
+      "pair": 22,
+      "task": "b173-d30-cascade",
+      "seed": 173,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "3207dfe9b592ec5c4358c4835c1882c834c8ebd48b77f65cc69a7798b7ac10b1",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "403be349742f50e1e8222afbedec01afc177023bf6fdc66bc3e6402f4d89770b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.154834,
+        "cold_start": 0.154834,
+        "all_writes": 0.61383
+      },
+      "session_sha256": "73e65ec01575ed3bfde1192ac55c34fe483c3d1da6b372d7f5e7ed285d3d2fdd",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "df4f5085cf4911eb2e59a8ab80bf5c3033597d0eb38f0bafee14b03d060a1af1",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "3b192403ea7fd405b45b28f7bf8ca50baa5915e5",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9293,
+          "cached": 0,
+          "output": 89
+        },
+        {
+          "input": 10810,
+          "cached": 9290,
+          "output": 61
+        },
+        {
+          "input": 11928,
+          "cached": 10807,
+          "output": 73
+        },
+        {
+          "input": 12906,
+          "cached": 11925,
+          "output": 310
+        },
+        {
+          "input": 13846,
+          "cached": 12903,
+          "output": 117
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 58783,
+        "cached": 44925,
+        "output": 650
+      },
+      "objective": "a3d195c23d982e45597c376896660d18f1177ce30f4b2758f7ef9daf6155194e",
+      "limit": 300000,
+      "ms": 21923,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 44,
+      "pair": 22,
+      "task": "b173-d30-cascade",
+      "seed": 173,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "3207dfe9b592ec5c4358c4835c1882c834c8ebd48b77f65cc69a7798b7ac10b1",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "403be349742f50e1e8222afbedec01afc177023bf6fdc66bc3e6402f4d89770b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1672856,
+        "cold_start": 0.1672856,
+        "all_writes": 0.71972
+      },
+      "session_sha256": "55c87fc1e40284e42a0dfab82c9b2fc8dddddcb37a93864b27110d5d262b7f0b",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "df4f5085cf4911eb2e59a8ab80bf5c3033597d0eb38f0bafee14b03d060a1af1",
+      "locations": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "3b192403ea7fd405b45b28f7bf8ca50baa5915e5",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 9331,
+          "cached": 0,
+          "output": 109
+        },
+        {
+          "input": 10008,
+          "cached": 9328,
+          "output": 68
+        },
+        {
+          "input": 11069,
+          "cached": 10005,
+          "output": 96
+        },
+        {
+          "input": 12053,
+          "cached": 11066,
+          "output": 251
+        },
+        {
+          "input": 12328,
+          "cached": 12050,
+          "output": 323
+        },
+        {
+          "input": 13287,
+          "cached": 12325,
+          "output": 127
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 68076,
+        "cached": 54774,
+        "output": 974
+      },
+      "objective": "4133c01c7701074e159f426bf0edaf5e148714b2067c843dad83bcf3f3c937ec",
+      "limit": 300000,
+      "ms": 35251,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 45,
+      "pair": 23,
+      "task": "b647-d1-cascade",
+      "seed": 647,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "322c4fd0c6d201a1ed73f3565cbe9a563ed17f52e01a7e8229c2f83d81f811fd",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "72dfa8e7cb5c47dd7202e585ff558ffc9c314d35cd09e3e845dd3e579d907227",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1549,
+      "estimate_delta": -0.0,
+      "costs": {
+        "observed": 0.0983934,
+        "cold_start": 0.129123,
+        "all_writes": 0.276707
+      },
+      "session_sha256": "2b87395108203968bbf0168a6b6570f3f0d677b0b3575cc687210b3e9926ad54",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "fe6a27494a2707d55ef1cf1a2458f299ba162328145760a91dfaae3c47221716",
+      "locations": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "03831824c8ccd1c4a9fd3df280a706a9388f176b",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7855,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1451,
+          "created": 1451
+        },
+        {
+          "input": 10533,
+          "cached": 7853,
+          "output": 16,
+          "short": 0,
+          "extended": 2678,
+          "created": 2678
+        },
+        {
+          "input": 12363,
+          "cached": 10531,
+          "output": 8,
+          "short": 0,
+          "extended": 1830,
+          "created": 1830
+        },
+        {
+          "input": 13778,
+          "cached": 12361,
+          "output": 8,
+          "short": 0,
+          "extended": 1415,
+          "created": 1415
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 44529,
+        "cached": 37147,
+        "output": 1597,
+        "short": 0,
+        "extended": 7374,
+        "created": 7374
+      },
+      "estimated": 0.09839339999999999,
+      "objective": "ec21a194c134ee5363d00e09190c9b04a537819757bd3cc91e58ad85decc5c49",
+      "limit": 300000,
+      "ms": 20862,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 46,
+      "pair": 23,
+      "task": "b647-d1-cascade",
+      "seed": 647,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "322c4fd0c6d201a1ed73f3565cbe9a563ed17f52e01a7e8229c2f83d81f811fd",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "72dfa8e7cb5c47dd7202e585ff558ffc9c314d35cd09e3e845dd3e579d907227",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1498,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.0932364,
+        "cold_start": 0.123966,
+        "all_writes": 0.262598
+      },
+      "session_sha256": "3fa2658ad1c4a41c7f699df4a3109876a9eeb7c1321eabc797f1fab12096449e",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "fe6a27494a2707d55ef1cf1a2458f299ba162328145760a91dfaae3c47221716",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "03831824c8ccd1c4a9fd3df280a706a9388f176b",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7799,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1395,
+          "created": 1395
+        },
+        {
+          "input": 9233,
+          "cached": 7797,
+          "output": 16,
+          "short": 0,
+          "extended": 1434,
+          "created": 1434
+        },
+        {
+          "input": 11854,
+          "cached": 9231,
+          "output": 8,
+          "short": 0,
+          "extended": 2621,
+          "created": 2621
+        },
+        {
+          "input": 13310,
+          "cached": 11852,
+          "output": 7,
+          "short": 0,
+          "extended": 1456,
+          "created": 1456
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 42196,
+        "cached": 35282,
+        "output": 1545,
+        "short": 0,
+        "extended": 6906,
+        "created": 6906
+      },
+      "estimated": 0.09323640000000001,
+      "objective": "3d80963a6e1645cadda1401dca6db22c94bb2061bc48c11b59087714af2adcdf",
+      "limit": 300000,
+      "ms": 19618,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 47,
+      "pair": 24,
+      "task": "b173-d30-limited",
+      "seed": 173,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "12be457393be052af9a9da2075299fe22fe5bb5ca6e48926ef3526f90366a1cd",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "ac2e9bccefccfaca239b6874c6eccd83b05897d722b547ef51703464c413247a",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1896,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.1718542,
+        "cold_start": 0.2025838,
+        "all_writes": 0.708469
+      },
+      "session_sha256": "ade30fce48674846b21e68b70c4bc529e9e53dfb9f0ec96d2b52ad28e424d18b",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "69c4bdae953fb14d8fa8053800c83947c730397951ba0a7b38d4c5079bb0f6ed",
+      "locations": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "2dd84f9172241203adf3ea8d897118af035b7e48",
+      "tools": 8,
+      "requests": [
+        {
+          "input": 7854,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1450,
+          "created": 1450
+        },
+        {
+          "input": 8819,
+          "cached": 7852,
+          "output": 16,
+          "short": 0,
+          "extended": 965,
+          "created": 965
+        },
+        {
+          "input": 10262,
+          "cached": 8817,
+          "output": 16,
+          "short": 0,
+          "extended": 1443,
+          "created": 1443
+        },
+        {
+          "input": 11069,
+          "cached": 10260,
+          "output": 16,
+          "short": 0,
+          "extended": 807,
+          "created": 807
+        },
+        {
+          "input": 15713,
+          "cached": 11067,
+          "output": 5,
+          "short": 0,
+          "extended": 4644,
+          "created": 4644
+        },
+        {
+          "input": 16282,
+          "cached": 15711,
+          "output": 3,
+          "short": 0,
+          "extended": 569,
+          "created": 569
+        },
+        {
+          "input": 17006,
+          "cached": 16280,
+          "output": 8,
+          "short": 0,
+          "extended": 724,
+          "created": 724
+        },
+        {
+          "input": 18400,
+          "cached": 17004,
+          "output": 4,
+          "short": 0,
+          "extended": 1394,
+          "created": 1394
+        },
+        {
+          "input": 18532,
+          "cached": 18398,
+          "output": 640,
+          "short": 0,
+          "extended": 132,
+          "created": 132
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 123937,
+        "cached": 111791,
+        "output": 2620,
+        "short": 0,
+        "extended": 12128,
+        "created": 12128
+      },
+      "estimated": 0.1718542,
+      "objective": "fbba5af9254dbf96ddb0585f39941da9eb485300723c899d6cd01c2b02364ab8",
+      "limit": 300000,
+      "ms": 37623,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 48,
+      "pair": 24,
+      "task": "b173-d30-limited",
+      "seed": 173,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "12be457393be052af9a9da2075299fe22fe5bb5ca6e48926ef3526f90366a1cd",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "ac2e9bccefccfaca239b6874c6eccd83b05897d722b547ef51703464c413247a",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1850,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.122272,
+        "cold_start": 0.1530016,
+        "all_writes": 0.417196
+      },
+      "session_sha256": "21f81c184cf369982117b4d40eb4c43bcad850ed07ee7996f3752bade7213605",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "69c4bdae953fb14d8fa8053800c83947c730397951ba0a7b38d4c5079bb0f6ed",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "2dd84f9172241203adf3ea8d897118af035b7e48",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 7807,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1403,
+          "created": 1403
+        },
+        {
+          "input": 10275,
+          "cached": 7805,
+          "output": 16,
+          "short": 0,
+          "extended": 2468,
+          "created": 2468
+        },
+        {
+          "input": 11136,
+          "cached": 10273,
+          "output": 16,
+          "short": 0,
+          "extended": 861,
+          "created": 861
+        },
+        {
+          "input": 11861,
+          "cached": 11134,
+          "output": 8,
+          "short": 0,
+          "extended": 725,
+          "created": 725
+        },
+        {
+          "input": 13969,
+          "cached": 11859,
+          "output": 3,
+          "short": 0,
+          "extended": 2108,
+          "created": 2108
+        },
+        {
+          "input": 15366,
+          "cached": 13967,
+          "output": 3,
+          "short": 0,
+          "extended": 1397,
+          "created": 1397
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 70414,
+        "cached": 61440,
+        "output": 1912,
+        "short": 0,
+        "extended": 8962,
+        "created": 8962
+      },
+      "estimated": 0.122272,
+      "objective": "00b7685f20214fc1b85328d101f9288cd99a565292985f84eab1e220c852e45e",
+      "limit": 300000,
+      "ms": 27104,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 49,
+      "pair": 25,
+      "task": "b647-d1-limited",
+      "seed": 647,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "268ba52ff780790f2d789bb11d93a9c4c7590c44b2e31fe4a1341be5ba5e9987",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "0427b21c9be405f56333c55f0d9d1586f9f1a1a9addf0028fff97e24763abd81",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1538684,
+        "cold_start": 0.1538684,
+        "all_writes": 0.59802
+      },
+      "session_sha256": "abfcd3112b57b0b3316aca988401ea62d1f122147276ac49bcf564c0b6759153",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "c1a16fedf669f0142e5d8a052ab41d7416011412b591b28dcae5e08946c62e7b",
+      "locations": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "52acfc7893090b05466d712005e7c4de1383f1f6",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9332,
+          "cached": 0,
+          "output": 85
+        },
+        {
+          "input": 10060,
+          "cached": 9329,
+          "output": 43
+        },
+        {
+          "input": 11983,
+          "cached": 10057,
+          "output": 241
+        },
+        {
+          "input": 12248,
+          "cached": 11980,
+          "output": 372
+        },
+        {
+          "input": 12731,
+          "cached": 12245,
+          "output": 121
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 56354,
+        "cached": 43611,
+        "output": 862
+      },
+      "objective": "1f4a9941dd7459649d5d8f6e7a31ac12a8cbeb0a1e4c34295d5f3e00ae02234b",
+      "limit": 300000,
+      "ms": 41309,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 50,
+      "pair": 25,
+      "task": "b647-d1-limited",
+      "seed": 647,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "268ba52ff780790f2d789bb11d93a9c4c7590c44b2e31fe4a1341be5ba5e9987",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "0427b21c9be405f56333c55f0d9d1586f9f1a1a9addf0028fff97e24763abd81",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1587652,
+        "cold_start": 0.1587652,
+        "all_writes": 0.60792
+      },
+      "session_sha256": "46ee696e8d9ca5c2809c47d29c9db7df1784785f5c0393a9d2e6a6101d83aee5",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "c1a16fedf669f0142e5d8a052ab41d7416011412b591b28dcae5e08946c62e7b",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "52acfc7893090b05466d712005e7c4de1383f1f6",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9283,
+          "cached": 0,
+          "output": 88
+        },
+        {
+          "input": 10237,
+          "cached": 9280,
+          "output": 43
+        },
+        {
+          "input": 12150,
+          "cached": 10234,
+          "output": 241
+        },
+        {
+          "input": 12415,
+          "cached": 12147,
+          "output": 430
+        },
+        {
+          "input": 13015,
+          "cached": 12412,
+          "output": 121
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 57100,
+        "cached": 44073,
+        "output": 923
+      },
+      "objective": "5d3ef890ece71d00f5d129323834ae59a09b42481c8952cbf5f5520eb45b40bd",
+      "limit": 300000,
+      "ms": 29447,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 51,
+      "pair": 26,
+      "task": "b173-d1-cascade",
+      "seed": 173,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "c880bfe028a9bd7a1ca02e811bd0351f5a416116e62e7cf1384db7a8dceb5ec2",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "d0fb055e6cb2c15f5f4db2ead0c56d0c8352d37d26467d351b8fb34c13aa136c",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1503928,
+        "cold_start": 0.1503928,
+        "all_writes": 0.47811
+      },
+      "session_sha256": "9fc0611bfd4ae44c0650c8261277ed61fe16b4190888f0d40215e6b1289f0768",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "df4f5085cf4911eb2e59a8ab80bf5c3033597d0eb38f0bafee14b03d060a1af1",
+      "locations": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b6b1991ecf23ebd3623ff6c8bb4132e81096f1e9",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 9347,
+          "cached": 0,
+          "output": 84
+        },
+        {
+          "input": 10071,
+          "cached": 9344,
+          "output": 43
+        },
+        {
+          "input": 11973,
+          "cached": 10068,
+          "output": 548
+        },
+        {
+          "input": 13216,
+          "cached": 11970,
+          "output": 126
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 44607,
+        "cached": 31382,
+        "output": 801
+      },
+      "objective": "4133c01c7701074e159f426bf0edaf5e148714b2067c843dad83bcf3f3c937ec",
+      "limit": 300000,
+      "ms": 24332,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 52,
+      "pair": 26,
+      "task": "b173-d1-cascade",
+      "seed": 173,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "c880bfe028a9bd7a1ca02e811bd0351f5a416116e62e7cf1384db7a8dceb5ec2",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "d0fb055e6cb2c15f5f4db2ead0c56d0c8352d37d26467d351b8fb34c13aa136c",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1611012,
+        "cold_start": 0.1611012,
+        "all_writes": 0.61156
+      },
+      "session_sha256": "776bc10fcb563b9f9fa5b38cf3647b2520139a955298aea997c3fe3c2a401a79",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "df4f5085cf4911eb2e59a8ab80bf5c3033597d0eb38f0bafee14b03d060a1af1",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b6b1991ecf23ebd3623ff6c8bb4132e81096f1e9",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 8953,
+          "cached": 0,
+          "output": 79
+        },
+        {
+          "input": 10270,
+          "cached": 8950,
+          "output": 47
+        },
+        {
+          "input": 12186,
+          "cached": 9878,
+          "output": 168
+        },
+        {
+          "input": 13025,
+          "cached": 12183,
+          "output": 392
+        },
+        {
+          "input": 13470,
+          "cached": 13022,
+          "output": 127
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 57904,
+        "cached": 44033,
+        "output": 813
+      },
+      "objective": "a3d195c23d982e45597c376896660d18f1177ce30f4b2758f7ef9daf6155194e",
+      "limit": 300000,
+      "ms": 28487,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 53,
+      "pair": 27,
+      "task": "b859-d30-cascade",
+      "seed": 859,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "8c6548335f99a64d5b11bb26957db3118b11bf5a06ad7e56f19f092bf8da4a68",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "f6dd38b42e0f7f52470197512fee823afc9b54ace8c5556f6207fe1d15ea5466",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2035,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.1228276,
+        "cold_start": 0.1535572,
+        "all_writes": 0.46392
+      },
+      "session_sha256": "a6ab2aa56385d5010a086c19d2c5d6a329ae2b66d37defdc13ee516ec843208e",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "a2a23c22f50753fa1769d8012f3dce4d803c87422f559f4a0d9ab7c8bade7e4e",
+      "locations": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "d3d7542240f07e6b90e52ee38193a9e388436265",
+      "tools": 6,
+      "requests": [
+        {
+          "input": 7862,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1458,
+          "created": 1458
+        },
+        {
+          "input": 8829,
+          "cached": 7860,
+          "output": 16,
+          "short": 0,
+          "extended": 967,
+          "created": 967
+        },
+        {
+          "input": 10298,
+          "cached": 8827,
+          "output": 16,
+          "short": 0,
+          "extended": 1469,
+          "created": 1469
+        },
+        {
+          "input": 11171,
+          "cached": 10296,
+          "output": 16,
+          "short": 0,
+          "extended": 873,
+          "created": 873
+        },
+        {
+          "input": 12976,
+          "cached": 11169,
+          "output": 7,
+          "short": 0,
+          "extended": 1805,
+          "created": 1805
+        },
+        {
+          "input": 13532,
+          "cached": 12974,
+          "output": 3,
+          "short": 0,
+          "extended": 556,
+          "created": 556
+        },
+        {
+          "input": 14679,
+          "cached": 13530,
+          "output": 9,
+          "short": 0,
+          "extended": 1147,
+          "created": 1147
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 79347,
+        "cached": 71058,
+        "output": 2118,
+        "short": 0,
+        "extended": 8275,
+        "created": 8275
+      },
+      "estimated": 0.1228276,
+      "objective": "c43d915ea3e3b5ef535475726597dbdfe9436717861998899e02510d2a60ceed",
+      "limit": 300000,
+      "ms": 31061,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 54,
+      "pair": 27,
+      "task": "b859-d30-cascade",
+      "seed": 859,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "8c6548335f99a64d5b11bb26957db3118b11bf5a06ad7e56f19f092bf8da4a68",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "f6dd38b42e0f7f52470197512fee823afc9b54ace8c5556f6207fe1d15ea5466",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2128,
+      "estimate_delta": -0.0,
+      "costs": {
+        "observed": 0.1209154,
+        "cold_start": 0.151645,
+        "all_writes": 0.404593
+      },
+      "session_sha256": "8a78a50167c4aee45e91250ffcf5d288f381662ddbb9634412278b79a636be66",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "a2a23c22f50753fa1769d8012f3dce4d803c87422f559f4a0d9ab7c8bade7e4e",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "d3d7542240f07e6b90e52ee38193a9e388436265",
+      "tools": 6,
+      "requests": [
+        {
+          "input": 7794,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1390,
+          "created": 1390
+        },
+        {
+          "input": 9176,
+          "cached": 7792,
+          "output": 16,
+          "short": 0,
+          "extended": 1382,
+          "created": 1382
+        },
+        {
+          "input": 10932,
+          "cached": 9174,
+          "output": 3,
+          "short": 0,
+          "extended": 1756,
+          "created": 1756
+        },
+        {
+          "input": 11744,
+          "cached": 10930,
+          "output": 3,
+          "short": 0,
+          "extended": 812,
+          "created": 812
+        },
+        {
+          "input": 13059,
+          "cached": 11742,
+          "output": 5,
+          "short": 0,
+          "extended": 1315,
+          "created": 1315
+        },
+        {
+          "input": 14600,
+          "cached": 13057,
+          "output": 3,
+          "short": 0,
+          "extended": 1541,
+          "created": 1541
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 67305,
+        "cached": 59097,
+        "output": 2174,
+        "short": 0,
+        "extended": 8196,
+        "created": 8196
+      },
+      "estimated": 0.12091539999999999,
+      "objective": "41de3d7b96b982493ffa0d941bedb51f66572f747085faa6f71d0c3851abfee0",
+      "limit": 300000,
+      "ms": 28550,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 55,
+      "pair": 28,
+      "task": "b421-d30-cascade",
+      "seed": 421,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "b24ac7835c559a9fc17a9ac2682c782efc341be4ccdf82a514ae988b2fc57355",
+      "arm": "perfect",
+      "position": 1,
+      "checksum": "1d1c81ca2629894f4ad9b11444c1123f24e6f826f943903aed7ec61f3f66fdf7",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1656668,
+        "cold_start": 0.1656668,
+        "all_writes": 0.72217
+      },
+      "session_sha256": "6052fcc7e904ab7adce73aa78334034e5671ff993150e609c1ccbb42afd88267",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4f33fec3456fdef5110d4ea87e6c5c9b5760ab3ccba179590e761eb8f5570ea9",
+      "locations": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "c0516f45c8691ccff806a0a0fc173c7a94c5856f",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 9345,
+          "cached": 0,
+          "output": 89
+        },
+        {
+          "input": 10081,
+          "cached": 9342,
+          "output": 79
+        },
+        {
+          "input": 11068,
+          "cached": 10078,
+          "output": 67
+        },
+        {
+          "input": 11980,
+          "cached": 11065,
+          "output": 187
+        },
+        {
+          "input": 12748,
+          "cached": 11977,
+          "output": 394
+        },
+        {
+          "input": 13243,
+          "cached": 12745,
+          "output": 122
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 68465,
+        "cached": 55207,
+        "output": 938
+      },
+      "objective": "5173eb04cfbe4a4e1e55f7da4ecad0a3cb33bd77a20498d2ee3d8ada4d604bbb",
+      "limit": 300000,
+      "ms": 31047,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 56,
+      "pair": 28,
+      "task": "b421-d30-cascade",
+      "seed": 421,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "task_hash": "b24ac7835c559a9fc17a9ac2682c782efc341be4ccdf82a514ae988b2fc57355",
+      "arm": "unaided",
+      "position": 2,
+      "checksum": "1d1c81ca2629894f4ad9b11444c1123f24e6f826f943903aed7ec61f3f66fdf7",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.171254,
+        "cold_start": 0.171254,
+        "all_writes": 0.75409
+      },
+      "session_sha256": "b2a9e3476a0cfffcd1f64d0901d2f0ff5da51d76b06e4ce5646aeb63b115b0a3",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4f33fec3456fdef5110d4ea87e6c5c9b5760ab3ccba179590e761eb8f5570ea9",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "c0516f45c8691ccff806a0a0fc173c7a94c5856f",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 9294,
+          "cached": 0,
+          "output": 89
+        },
+        {
+          "input": 10812,
+          "cached": 9291,
+          "output": 64
+        },
+        {
+          "input": 11903,
+          "cached": 10809,
+          "output": 76
+        },
+        {
+          "input": 12800,
+          "cached": 11900,
+          "output": 257
+        },
+        {
+          "input": 13081,
+          "cached": 12797,
+          "output": 357
+        },
+        {
+          "input": 13603,
+          "cached": 13078,
+          "output": 136
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 71493,
+        "cached": 57875,
+        "output": 979
+      },
+      "objective": "0f03ffcbd26efc666912506353b6f6c7d441ff0e67823cecd8cd5661d09861e8",
+      "limit": 300000,
+      "ms": 30912,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 57,
+      "pair": 29,
+      "task": "b859-d1-cascade",
+      "seed": 859,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "dd053a2b3fcb18205f057915c9a6749549bedcffa26551b52d6183c1bdc7fa44",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "43ed3e05e3e84a06a0bf25a0f14a256439b4eeacdc74bcc9f8e0c92721b5a40b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1454,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.087048,
+        "cold_start": 0.1177776,
+        "all_writes": 0.251984
+      },
+      "session_sha256": "a22cb9e983b6d20068ef0317ce2d178d368127599433bcdf32aaa1127943e39a",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "a2a23c22f50753fa1769d8012f3dce4d803c87422f559f4a0d9ab7c8bade7e4e",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "1fdded7fe96821bfa277d3ca593976306d314ee1",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7799,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1395,
+          "created": 1395
+        },
+        {
+          "input": 8865,
+          "cached": 7797,
+          "output": 16,
+          "short": 0,
+          "extended": 1066,
+          "created": 1066
+        },
+        {
+          "input": 11300,
+          "cached": 8863,
+          "output": 3,
+          "short": 0,
+          "extended": 2435,
+          "created": 2435
+        },
+        {
+          "input": 12687,
+          "cached": 11298,
+          "output": 5,
+          "short": 0,
+          "extended": 1387,
+          "created": 1387
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 40651,
+        "cached": 34360,
+        "output": 1494,
+        "short": 0,
+        "extended": 6283,
+        "created": 6283
+      },
+      "estimated": 0.087048,
+      "objective": "41de3d7b96b982493ffa0d941bedb51f66572f747085faa6f71d0c3851abfee0",
+      "limit": 300000,
+      "ms": 18613,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 58,
+      "pair": 29,
+      "task": "b859-d1-cascade",
+      "seed": 859,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "dd053a2b3fcb18205f057915c9a6749549bedcffa26551b52d6183c1bdc7fa44",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "43ed3e05e3e84a06a0bf25a0f14a256439b4eeacdc74bcc9f8e0c92721b5a40b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1453,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.0910244,
+        "cold_start": 0.121754,
+        "all_writes": 0.26605
+      },
+      "session_sha256": "76ac35bc4d1dcaa526e79608293585c7ec87e4bea716a68be2f494a4207a715d",
+      "changed": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "submission_sha256": "a2a23c22f50753fa1769d8012f3dce4d803c87422f559f4a0d9ab7c8bade7e4e",
+      "locations": [
+        "work/7b1e5c4939ac.json",
+        "work/a655d7fac9b9.json",
+        "work/a83bff2dfb61.json",
+        "work/b48a2924760f.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "1fdded7fe96821bfa277d3ca593976306d314ee1",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7861,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1457,
+          "created": 1457
+        },
+        {
+          "input": 10405,
+          "cached": 7859,
+          "output": 16,
+          "short": 0,
+          "extended": 2544,
+          "created": 2544
+        },
+        {
+          "input": 11800,
+          "cached": 10403,
+          "output": 7,
+          "short": 0,
+          "extended": 1395,
+          "created": 1395
+        },
+        {
+          "input": 13129,
+          "cached": 11798,
+          "output": 3,
+          "short": 0,
+          "extended": 1329,
+          "created": 1329
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 43195,
+        "cached": 36462,
+        "output": 1495,
+        "short": 0,
+        "extended": 6725,
+        "created": 6725
+      },
+      "estimated": 0.0910244,
+      "objective": "c43d915ea3e3b5ef535475726597dbdfe9436717861998899e02510d2a60ceed",
+      "limit": 300000,
+      "ms": 18356,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 59,
+      "pair": 30,
+      "task": "b421-d30-limited",
+      "seed": 421,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "a41781a1dba7a7f25a100c04d0d63644deb9774b7bc73559441d7fff4313ff0a",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "0bbf90161516e9e75facf10fdb1fb1a3b990de7b1903607e54369f5495c7005b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2173,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.1189868,
+        "cold_start": 0.1497164,
+        "all_writes": 0.404954
+      },
+      "session_sha256": "48c415b221382185c0c77341fff968cc0a3dd788900913128fad442581585ce0",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4e26b52ebc630e11eaa195982afe8d821f7b408c82077a5382c04dec01e8cd51",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b3bc09db5108c4ba6fc9750d75691d5ea849e49b",
+      "tools": 6,
+      "requests": [
+        {
+          "input": 7800,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1396,
+          "created": 1396
+        },
+        {
+          "input": 9237,
+          "cached": 7798,
+          "output": 16,
+          "short": 0,
+          "extended": 1437,
+          "created": 1437
+        },
+        {
+          "input": 11059,
+          "cached": 9235,
+          "output": 3,
+          "short": 0,
+          "extended": 1822,
+          "created": 1822
+        },
+        {
+          "input": 11933,
+          "cached": 11057,
+          "output": 16,
+          "short": 0,
+          "extended": 874,
+          "created": 874
+        },
+        {
+          "input": 13153,
+          "cached": 11931,
+          "output": 3,
+          "short": 0,
+          "extended": 1220,
+          "created": 1220
+        },
+        {
+          "input": 14197,
+          "cached": 13151,
+          "output": 7,
+          "short": 0,
+          "extended": 1044,
+          "created": 1044
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 67379,
+        "cached": 59574,
+        "output": 2234,
+        "short": 0,
+        "extended": 7793,
+        "created": 7793
+      },
+      "estimated": 0.1189868,
+      "objective": "4a51145e79e003bfc53f61f4fe19ca371984e6fe22df5cf4d5258de39fcbe574",
+      "limit": 300000,
+      "ms": 28925,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 60,
+      "pair": 30,
+      "task": "b421-d30-limited",
+      "seed": 421,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "task_hash": "a41781a1dba7a7f25a100c04d0d63644deb9774b7bc73559441d7fff4313ff0a",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "0bbf90161516e9e75facf10fdb1fb1a3b990de7b1903607e54369f5495c7005b",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 2302,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.1436864,
+        "cold_start": 0.174416,
+        "all_writes": 0.522766
+      },
+      "session_sha256": "a1b33a49082cbdf796c029ce3806c61a876fb9000b5bed347379e28d99ca0ffe",
+      "changed": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "submission_sha256": "4e26b52ebc630e11eaa195982afe8d821f7b408c82077a5382c04dec01e8cd51",
+      "locations": [
+        "work/26bfae75708c.json",
+        "work/ad4770cb8cf0.json",
+        "work/bd7c5e121e7f.json",
+        "work/d540f75cba88.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "b3bc09db5108c4ba6fc9750d75691d5ea849e49b",
+      "tools": 6,
+      "requests": [
+        {
+          "input": 7858,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1454,
+          "created": 1454
+        },
+        {
+          "input": 8824,
+          "cached": 7856,
+          "output": 16,
+          "short": 0,
+          "extended": 966,
+          "created": 966
+        },
+        {
+          "input": 12117,
+          "cached": 8822,
+          "output": 16,
+          "short": 0,
+          "extended": 3293,
+          "created": 3293
+        },
+        {
+          "input": 13572,
+          "cached": 12115,
+          "output": 8,
+          "short": 0,
+          "extended": 1455,
+          "created": 1455
+        },
+        {
+          "input": 14697,
+          "cached": 13570,
+          "output": 8,
+          "short": 0,
+          "extended": 1125,
+          "created": 1125
+        },
+        {
+          "input": 15514,
+          "cached": 14695,
+          "output": 5,
+          "short": 0,
+          "extended": 817,
+          "created": 817
+        },
+        {
+          "input": 16436,
+          "cached": 15512,
+          "output": 8,
+          "short": 0,
+          "extended": 922,
+          "created": 922
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 89018,
+        "cached": 78972,
+        "output": 2379,
+        "short": 0,
+        "extended": 10032,
+        "created": 10032
+      },
+      "estimated": 0.1436864,
+      "objective": "8960fa61f1755952c4c7656a325866ca17b395c4ec19f122d6855ebb0709d5c7",
+      "limit": 300000,
+      "ms": 32098,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 61,
+      "pair": 31,
+      "task": "b647-d30-limited",
+      "seed": 647,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "c69a1449027e8f9eda4156ce7d2301eb4bf324af2a93a736f8001f907c4f3218",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "f24246e572e97416434f4d2c71e42382e9c34823a52781bc841220d04266fb19",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.1693376,
+        "cold_start": 0.1693376,
+        "all_writes": 0.73842
+      },
+      "session_sha256": "2dff6f9b447756d9e6bfd6133f456431ee4a19879def72bb21190039c4a98887",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "c1a16fedf669f0142e5d8a052ab41d7416011412b591b28dcae5e08946c62e7b",
+      "locations": null,
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "74400fd46e65410a001ecd9d53e0d2bc7a41a769",
+      "tools": 5,
+      "requests": [
+        {
+          "input": 9301,
+          "cached": 0,
+          "output": 89
+        },
+        {
+          "input": 10371,
+          "cached": 9298,
+          "output": 60
+        },
+        {
+          "input": 11494,
+          "cached": 10368,
+          "output": 87
+        },
+        {
+          "input": 12514,
+          "cached": 11491,
+          "output": 241
+        },
+        {
+          "input": 12779,
+          "cached": 12511,
+          "output": 349
+        },
+        {
+          "input": 13595,
+          "cached": 12776,
+          "output": 121
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 70054,
+        "cached": 56444,
+        "output": 947
+      },
+      "objective": "5d3ef890ece71d00f5d129323834ae59a09b42481c8952cbf5f5520eb45b40bd",
+      "limit": 300000,
+      "ms": 35923,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 62,
+      "pair": 31,
+      "task": "b647-d30-limited",
+      "seed": 647,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "task_hash": "c69a1449027e8f9eda4156ce7d2301eb4bf324af2a93a736f8001f907c4f3218",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "f24246e572e97416434f4d2c71e42382e9c34823a52781bc841220d04266fb19",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 0,
+      "costs": {
+        "observed": 0.149956,
+        "cold_start": 0.149956,
+        "all_writes": 0.58714
+      },
+      "session_sha256": "3c1974ef1b408f75d7a7b1aa9d29f447e3274a98bbb831742a3714269f4285f5",
+      "changed": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "submission_sha256": "c1a16fedf669f0142e5d8a052ab41d7416011412b591b28dcae5e08946c62e7b",
+      "locations": [
+        "work/76050edf71e6.json",
+        "work/91c87d6fdebe.json",
+        "work/e594385c06fa.json",
+        "work/ee77ac9d8ec7.json"
+      ],
+      "version": "codex-cli 0.180.0",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "74400fd46e65410a001ecd9d53e0d2bc7a41a769",
+      "tools": 4,
+      "requests": [
+        {
+          "input": 9332,
+          "cached": 0,
+          "output": 95
+        },
+        {
+          "input": 10115,
+          "cached": 9329,
+          "output": 75
+        },
+        {
+          "input": 11194,
+          "cached": 10112,
+          "output": 93
+        },
+        {
+          "input": 12181,
+          "cached": 11191,
+          "output": 295
+        },
+        {
+          "input": 13092,
+          "cached": 12178,
+          "output": 142
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "usage": {
+        "input": 55914,
+        "cached": 42810,
+        "output": 700
+      },
+      "objective": "1f4a9941dd7459649d5d8f6e7a31ac12a8cbeb0a1e4c34295d5f3e00ae02234b",
+      "limit": 300000,
+      "ms": 24219,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 63,
+      "pair": 32,
+      "task": "b173-d1-limited",
+      "seed": 173,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "5de3dab7e22cc3e54b55854db145ee80f405443d6b7acbea5e3500d7c2af4d01",
+      "arm": "unaided",
+      "position": 1,
+      "checksum": "eb2b20d70fd2317ed10143b7a8ecbd473ad7c19015441244f1e1e97e4cd458bc",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1497,
+      "estimate_delta": -0.0,
+      "costs": {
+        "observed": 0.0880122,
+        "cold_start": 0.1187418,
+        "all_writes": 0.253433
+      },
+      "session_sha256": "b63e240fdaaa317cc0a2f6b2fea7840d6fe240c7ce0209b4a0c7b399397d043f",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "69c4bdae953fb14d8fa8053800c83947c730397951ba0a7b38d4c5079bb0f6ed",
+      "locations": null,
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "924c606e83128565b12714ee2505b4631155b713",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7796,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1392,
+          "created": 1392
+        },
+        {
+          "input": 8854,
+          "cached": 7794,
+          "output": 16,
+          "short": 0,
+          "extended": 1058,
+          "created": 1058
+        },
+        {
+          "input": 11415,
+          "cached": 8852,
+          "output": 8,
+          "short": 0,
+          "extended": 2561,
+          "created": 2561
+        },
+        {
+          "input": 12690,
+          "cached": 11413,
+          "output": 3,
+          "short": 0,
+          "extended": 1275,
+          "created": 1275
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 40755,
+        "cached": 34461,
+        "output": 1540,
+        "short": 0,
+        "extended": 6286,
+        "created": 6286
+      },
+      "estimated": 0.08801219999999998,
+      "objective": "00b7685f20214fc1b85328d101f9288cd99a565292985f84eab1e220c852e45e",
+      "limit": 300000,
+      "ms": 20188,
+      "timeout": false,
+      "cleaned": true
+    },
+    {
+      "number": 64,
+      "pair": 32,
+      "task": "b173-d1-limited",
+      "seed": 173,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "task_hash": "5de3dab7e22cc3e54b55854db145ee80f405443d6b7acbea5e3500d7c2af4d01",
+      "arm": "perfect",
+      "position": 2,
+      "checksum": "eb2b20d70fd2317ed10143b7a8ecbd473ad7c19015441244f1e1e97e4cd458bc",
+      "scores": {
+        "within_scope": 1,
+        "unaffected": 1,
+        "importer": 1,
+        "ledger": 1,
+        "holds": 1,
+        "credit": 1,
+        "reward": 1
+      },
+      "unallocated_output": 1289,
+      "estimate_delta": 0.0,
+      "costs": {
+        "observed": 0.0886672,
+        "cold_start": 0.1193968,
+        "all_writes": 0.265008
+      },
+      "session_sha256": "c30aa126bc5dfcb937051ea633c4d76aed3494c8f8578c472802657500941894",
+      "changed": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "submission_sha256": "69c4bdae953fb14d8fa8053800c83947c730397951ba0a7b38d4c5079bb0f6ed",
+      "locations": [
+        "work/3c764b309550.json",
+        "work/89bcb17fd596.json",
+        "work/955bd45ed770.json",
+        "work/a534425db820.json"
+      ],
+      "version": "2.1.346 (Claude Code)",
+      "profile": "default",
+      "sandboxed": true,
+      "base": "924c606e83128565b12714ee2505b4631155b713",
+      "tools": 3,
+      "requests": [
+        {
+          "input": 7855,
+          "cached": 6402,
+          "output": 16,
+          "short": 0,
+          "extended": 1451,
+          "created": 1451
+        },
+        {
+          "input": 10512,
+          "cached": 7853,
+          "output": 16,
+          "short": 0,
+          "extended": 2657,
+          "created": 2657
+        },
+        {
+          "input": 11973,
+          "cached": 10510,
+          "output": 8,
+          "short": 0,
+          "extended": 1461,
+          "created": 1461
+        },
+        {
+          "input": 13235,
+          "cached": 11971,
+          "output": 3,
+          "short": 0,
+          "extended": 1262,
+          "created": 1262
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "usage": {
+        "input": 43575,
+        "cached": 36736,
+        "output": 1332,
+        "short": 0,
+        "extended": 6831,
+        "created": 6831
+      },
+      "estimated": 0.0886672,
+      "objective": "fbba5af9254dbf96ddb0585f39941da9eb485300723c899d6cd01c2b02364ab8",
+      "limit": 300000,
+      "ms": 19484,
+      "timeout": false,
+      "cleaned": true
+    }
+  ]
+}

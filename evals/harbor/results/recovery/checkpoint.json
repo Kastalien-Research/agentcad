@@ -1,0 +1,10 @@
+{
+  "receipts": "80fa74ad8429ab41968f28bcba32ec396fa57ea9ca5f91512af9e7d830ef832d",
+  "plan": "cb8da5a903529530fbcb8eb9e720d4d995f43c4e94a8f91ddd80e536c7e634d3",
+  "costs": {
+    "observed": 2.249608,
+    "cold_start": 2.4903472,
+    "all_writes": 8.196244
+  },
+  "estimate_gap": 0.0
+}

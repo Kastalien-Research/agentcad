@@ -1,0 +1,4226 @@
+{
+  "repair-001": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 143771,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 1919670,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 142572,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 1892940,
+            "hold": true
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 142572
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 1892940
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 100
+          }
+        ]
+      }
+    }
+  },
+  "repair-002": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 143771,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 1919670,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 142572,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 1892940,
+            "hold": true
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 142572
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 1892940
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 100
+          }
+        ]
+      }
+    }
+  },
+  "repair-003": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 143771,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 1919670,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 142572,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 1892940,
+            "hold": true
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 142572
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 1892940
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 100
+          }
+        ]
+      }
+    }
+  },
+  "repair-004": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 143771,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 1919670,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 142572,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 1892940,
+            "hold": true
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 142572
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 1892940
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 100
+          }
+        ]
+      }
+    }
+  },
+  "repair-005": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 180560,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 1693330,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 187185,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 1730370,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 180560,
+            "hold": false,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 1693330,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-006": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 180560,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 1693330,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 187185,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 1730370,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 180560,
+            "hold": false,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 1693330,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-007": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 185054,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 2040670,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 185054,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 2040670,
+            "hold": true,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 193130,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 2132300,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-008": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 185054,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 2040670,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 185054,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 2040670,
+            "hold": true,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 193130,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 2132300,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-009": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 136217,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 1846190,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 135050
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 1810140
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 135050,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 1810140,
+            "hold": true
+          }
+        ]
+      }
+    }
+  },
+  "repair-010": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 136217,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 1846190,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 135050
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 1810140
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 135050,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 1810140,
+            "hold": true
+          }
+        ]
+      }
+    }
+  },
+  "repair-011": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 180560,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 1693330,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 187185,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 1730370,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 180560,
+            "hold": false,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 1693330,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-012": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 180560,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 1693330,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 187185,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 1730370,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 180560,
+            "hold": false,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 1693330,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-013": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 1850540,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 204067,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 1850540,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 204067,
+            "hold": false,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 1931300,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 213230,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-014": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 1850540,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 204067,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 1850540,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 204067,
+            "hold": false,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 1931300,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 213230,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-015": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 1362170,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 184619,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 1350500
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 181014
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 1350500,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 181014,
+            "hold": false
+          }
+        ]
+      }
+    }
+  },
+  "repair-016": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 1362170,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 184619,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 1350500
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 181014
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 1350500,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 181014,
+            "hold": false
+          }
+        ]
+      }
+    }
+  },
+  "repair-017": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 1805600,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 169333,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 1871850,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 173037,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 1805600,
+            "hold": true,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 169333,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-018": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 1805600,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 169333,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 1871850,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 173037,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 1805600,
+            "hold": true,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 169333,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-019": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 1437710,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 191967,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 1425720,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 189294,
+            "hold": false
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 1425720
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 189294
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 1000
+          }
+        ]
+      }
+    }
+  },
+  "repair-020": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 1437710,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 191967,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 1425720,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 189294,
+            "hold": false
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 1425720
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 189294
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 1000
+          }
+        ]
+      }
+    }
+  },
+  "repair-021": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 185054,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 2040670,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 185054,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 2040670,
+            "hold": true,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 193130,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 2132300,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-022": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 185054,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 2040670,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 185054,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 2040670,
+            "hold": true,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 193130,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 2132300,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-023": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 1362170,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 184619,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 1350500
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 181014
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 1350500,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 181014,
+            "hold": false
+          }
+        ]
+      }
+    }
+  },
+  "repair-024": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 1362170,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 184619,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 1350500
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 181014
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 1350500,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 181014,
+            "hold": false
+          }
+        ]
+      }
+    }
+  },
+  "repair-025": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 1850540,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 204067,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 1850540,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 204067,
+            "hold": false,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 1931300,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 213230,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-026": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 1850540,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 204067,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 1850540,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 204067,
+            "hold": false,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 1931300,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 213230,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-027": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 1805600,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 169333,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 1871850,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 173037,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 1805600,
+            "hold": true,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 169333,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-028": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 1805600,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 169333,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 1871850,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 173037,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 1805600,
+            "hold": true,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 169333,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-029": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 143771,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 1919670,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 142572,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 1892940,
+            "hold": true
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 142572
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 1892940
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 100
+          }
+        ]
+      }
+    }
+  },
+  "repair-030": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 143771,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 1919670,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 142572,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 1892940,
+            "hold": true
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 142572
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 1892940
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 100
+          }
+        ]
+      }
+    }
+  },
+  "repair-031": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 1362170,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 184619,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 1350500
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 181014
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 1350500,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 181014,
+            "hold": false
+          }
+        ]
+      }
+    }
+  },
+  "repair-032": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 1362170,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 184619,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 1350500
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 181014
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 1350500,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 181014,
+            "hold": false
+          }
+        ]
+      }
+    }
+  },
+  "repair-033": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 136217,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 1846190,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 135050
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 1810140
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 135050,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 1810140,
+            "hold": true
+          }
+        ]
+      }
+    }
+  },
+  "repair-034": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 136217,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 1846190,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 135050
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 1810140
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 135050,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 1810140,
+            "hold": true
+          }
+        ]
+      }
+    }
+  },
+  "repair-035": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 136217,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 1846190,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 135050
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 1810140
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 135050,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 1810140,
+            "hold": true
+          }
+        ]
+      }
+    }
+  },
+  "repair-036": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 136217,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 1846190,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 135050
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 1810140
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 135050,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 1810140,
+            "hold": true
+          }
+        ]
+      }
+    }
+  },
+  "repair-037": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 1850540,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 204067,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 1850540,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 204067,
+            "hold": false,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 1931300,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 213230,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-038": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 1850540,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 204067,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 1850540,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 204067,
+            "hold": false,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 1931300,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 213230,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-039": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 143771,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 1919670,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 142572,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 1892940,
+            "hold": true
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 142572
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 1892940
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 100
+          }
+        ]
+      }
+    }
+  },
+  "repair-040": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 143771,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 1919670,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 142572,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 1892940,
+            "hold": true
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 142572
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 1892940
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 100
+          }
+        ]
+      }
+    }
+  },
+  "repair-041": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 1437710,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 191967,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 1425720,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 189294,
+            "hold": false
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 1425720
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 189294
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 1000
+          }
+        ]
+      }
+    }
+  },
+  "repair-042": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 1437710,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 191967,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 1425720,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 189294,
+            "hold": false
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 1425720
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 189294
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 1000
+          }
+        ]
+      }
+    }
+  },
+  "repair-043": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 180560,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 1693330,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 187185,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 1730370,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 180560,
+            "hold": false,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 1693330,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-044": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 180560,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 1693330,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 187185,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 1730370,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 180560,
+            "hold": false,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 1693330,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-045": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 1850540,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 204067,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 1850540,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 204067,
+            "hold": false,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 1931300,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 213230,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-046": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 1850540,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 204067,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 1850540,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 204067,
+            "hold": false,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 1931300,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 213230,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-047": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 1805600,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 169333,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 1871850,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 173037,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 1805600,
+            "hold": true,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 169333,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-048": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 1805600,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 169333,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 1871850,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 173037,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 1805600,
+            "hold": true,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 169333,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-049": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 185054,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 2040670,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 185054,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 2040670,
+            "hold": true,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 193130,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 2132300,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-050": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 185054,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 2040670,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 185054,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 2040670,
+            "hold": true,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 193130,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 2132300,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-051": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 180560,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 1693330,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 187185,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 1730370,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 180560,
+            "hold": false,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 1693330,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-052": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 180560,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 1693330,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 187185,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 1730370,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 180560,
+            "hold": false,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 1693330,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-053": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 1437710,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 191967,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 1425720,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 189294,
+            "hold": false
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 1425720
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 189294
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 1000
+          }
+        ]
+      }
+    }
+  },
+  "repair-054": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 1437710,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 191967,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 1425720,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 189294,
+            "hold": false
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 1425720
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 189294
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 1000
+          }
+        ]
+      }
+    }
+  },
+  "repair-055": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 1362170,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 184619,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 1350500
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 181014
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 1350500,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 181014,
+            "hold": false
+          }
+        ]
+      }
+    }
+  },
+  "repair-056": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 1362170,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 184619,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 1350500
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 181014
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 1350500,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 181014,
+            "hold": false
+          }
+        ]
+      }
+    }
+  },
+  "repair-057": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 1437710,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 191967,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 1425720,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 189294,
+            "hold": false
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 1425720
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 189294
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 1000
+          }
+        ]
+      }
+    }
+  },
+  "repair-058": {
+    "withinScope": true,
+    "changes": {
+      "work/7b1e5c4939ac.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-cbcd1386b5",
+            "volumeMills": 1437710,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          },
+          {
+            "ref": "M-36d1081138",
+            "volumeMills": 191967,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          }
+        ]
+      },
+      "work/a655d7fac9b9.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-d478c210aa",
+            "basisMills": 1425720,
+            "hold": true
+          },
+          {
+            "ref": "D-3856e0978c",
+            "basisMills": 189294,
+            "hold": false
+          }
+        ]
+      },
+      "work/a83bff2dfb61.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-2fb1d3b118",
+            "netMills": 1425720
+          },
+          {
+            "ref": "A-0be1bed97f",
+            "netMills": 189294
+          }
+        ]
+      },
+      "work/b48a2924760f.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Sb749-23f33e7dbf",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sabdd-a140b4afe2",
+            "unitsPerDollar": 1000
+          }
+        ]
+      }
+    }
+  },
+  "repair-059": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 136217,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 1846190,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 135050
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 1810140
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 135050,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 1810140,
+            "hold": true
+          }
+        ]
+      }
+    }
+  },
+  "repair-060": {
+    "withinScope": true,
+    "changes": {
+      "work/26bfae75708c.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-233a6fb20e",
+            "volumeMills": 136217,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension."
+          },
+          {
+            "ref": "M-37640c0637",
+            "volumeMills": 1846190,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension."
+          }
+        ]
+      },
+      "work/ad4770cb8cf0.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S0118-1521cb6d96",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "Scff1-37505a3a56",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/bd7c5e121e7f.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-b461660571",
+            "netMills": 135050
+          },
+          {
+            "ref": "A-c65fa6e431",
+            "netMills": 1810140
+          }
+        ]
+      },
+      "work/d540f75cba88.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-5788665371",
+            "basisMills": 135050,
+            "hold": false
+          },
+          {
+            "ref": "D-20cd78b40c",
+            "basisMills": 1810140,
+            "hold": true
+          }
+        ]
+      }
+    }
+  },
+  "repair-061": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 185054,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 2040670,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 185054,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 2040670,
+            "hold": true,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 193130,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 2132300,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-062": {
+    "withinScope": true,
+    "changes": {
+      "work/76050edf71e6.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-a55a2f5a43",
+            "netMills": 185054,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "A-c79c79c5e7",
+            "netMills": 2040670,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/91c87d6fdebe.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-373e89413a",
+            "basisMills": 185054,
+            "hold": true,
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "D-5e06cf65b5",
+            "basisMills": 2040670,
+            "hold": true,
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      },
+      "work/e594385c06fa.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "Saaea-d527f55d8c",
+            "unitsPerDollar": 1000
+          },
+          {
+            "ref": "S8e1d-ee712a29c1",
+            "unitsPerDollar": 100
+          }
+        ]
+      },
+      "work/ee77ac9d8ec7.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-d76d9fad76",
+            "volumeMills": 193130,
+            "decision": "decline",
+            "minute": "Neither purchases nor a guarantee justify credit.",
+            "supplier": "Saaea-d527f55d8c"
+          },
+          {
+            "ref": "M-75f51d7d48",
+            "volumeMills": 2132300,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "S8e1d-ee712a29c1"
+          }
+        ]
+      }
+    }
+  },
+  "repair-063": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 1805600,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 169333,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 1871850,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 173037,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 1805600,
+            "hold": true,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 169333,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  },
+  "repair-064": {
+    "withinScope": true,
+    "changes": {
+      "work/3c764b309550.json": {
+        "kind": "importer",
+        "entries": [
+          {
+            "ref": "S8086-72d0dc0eae",
+            "unitsPerDollar": 100
+          },
+          {
+            "ref": "Sd999-9c65ca985c",
+            "unitsPerDollar": 1000
+          }
+        ]
+      },
+      "work/89bcb17fd596.json": {
+        "kind": "ledger",
+        "entries": [
+          {
+            "ref": "A-f07fdeff58",
+            "netMills": 1805600,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "A-5a2714e55f",
+            "netMills": 169333,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/955bd45ed770.json": {
+        "kind": "credit",
+        "entries": [
+          {
+            "ref": "M-93b3a69841",
+            "volumeMills": 1871850,
+            "decision": "extend",
+            "minute": "Purchases justify an unsecured extension.",
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "M-f6a376cfd5",
+            "volumeMills": 173037,
+            "decision": "extend",
+            "minute": "The signed guarantee covers this extension.",
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      },
+      "work/a534425db820.json": {
+        "kind": "holds",
+        "entries": [
+          {
+            "ref": "D-94e3558919",
+            "basisMills": 1805600,
+            "hold": true,
+            "supplier": "S8086-72d0dc0eae"
+          },
+          {
+            "ref": "D-b1776659d5",
+            "basisMills": 169333,
+            "hold": false,
+            "supplier": "Sd999-9c65ca985c"
+          }
+        ]
+      }
+    }
+  }
+}

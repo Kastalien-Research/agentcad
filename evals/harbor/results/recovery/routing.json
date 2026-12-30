@@ -1,0 +1,53 @@
+{
+  "leases": {
+    "active": 1,
+    "resolvedBefore": 1,
+    "atExpiry": 0,
+    "resolvedAfter": 0
+  },
+  "maps": {
+    "complete": {
+      "found": [
+        "credit",
+        "holds",
+        "importer",
+        "ledger"
+      ],
+      "precision": 1,
+      "recall": 1,
+      "confirmed": 0
+    },
+    "missing": {
+      "found": [
+        "credit",
+        "importer"
+      ],
+      "precision": 1,
+      "recall": 0.5,
+      "confirmed": 0
+    },
+    "spurious": {
+      "found": [
+        "credit",
+        "holds",
+        "importer",
+        "ledger",
+        "reconciliation"
+      ],
+      "precision": 0.8,
+      "recall": 1,
+      "confirmed": 0
+    },
+    "shifted": {
+      "found": [
+        "contact",
+        "credit",
+        "dispatch",
+        "reconciliation"
+      ],
+      "precision": 0.25,
+      "recall": 0.25,
+      "confirmed": 0
+    }
+  }
+}
