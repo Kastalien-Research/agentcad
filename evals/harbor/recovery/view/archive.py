@@ -10,9 +10,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from cases import formatted
-from recovery.analysis import report, require, summarize, table
-from recovery.prices import invoice_views, unallocated_output
-from recovery.runner import CHECK, SESSIONS, create, trials
+from recovery.analysis import gate_record, report, require, summarize, table
+from recovery.prices import MODELS, RATES, invoice_views, unallocated_output
+from recovery.runner import CHECK, SESSIONS, create, require_harness, trials
 from recovery.world import HERE, digest, objective
 from report import read
 
@@ -44,20 +44,64 @@ def words(thing):
         yield thing
 
 
+def verify_manifest(receipts, live, checkpoint):
+    rows = receipts["rows"]
+    require(len(rows) in (CHECK, SESSIONS), "Incomplete archive")
+    require(
+        live["mode"] == "live"
+        and receipts["plan_sha256"] == digest(formatted(live))
+        and receipts["revision"] == live["revision"]
+        and receipts["harness"] == live["harness"]
+        and receipts["accounting_harness"] == require_harness(live)
+        and receipts["rates"] == {k: list(v) for k, v in RATES.items()},
+        "Different plan, study revision or rates",
+    )
+    block = rows[:CHECK]
+    first = dict(rows=block, summary=summarize(block), plan_sha256=receipts["plan_sha256"])
+    require(checkpoint == gate_record(first) and not first["summary"]["timeouts"], "Changed checkpoint")
+    require(summarize(rows) == receipts["summary"], "Changed summary")
+    for client, model in MODELS.items():
+        sample = [row for row in rows if row["client"] == client]
+        require(len({row["version"] for row in sample}) == 1, "Client version changed")
+        for row in sample:
+            require(
+                row["model"] == model
+                and row["effort"] == "medium"
+                and row["cleaned"] is True
+                and row["sandboxed"] is True
+                and row["profile"] == "default"
+                and row["limit"] == 300_000
+                and not (row["timeout"] and row["scores"]["reward"]),
+                "Invalid client evidence",
+            )
+            if client == "claude":
+                require(
+                    round(row["estimated"] - row["costs"]["observed"], 9) == row["estimate_delta"],
+                    "Claude estimate gap changed",
+                )
+
+
 def verify(directory):
     receipts = read(directory / "receipts.json")
+    live = read(directory / "live-plan.json")
+    verify_manifest(receipts, live, read(directory / "checkpoint.json"))
     changes = read(directory / "submissions.json")
     rows = receipts["rows"]
-    require(len(rows) in (CHECK, SESSIONS) and len(changes) == len(rows), "Incomplete archive")
-    require(summarize(rows) == receipts["summary"], "Changed summary")
+    require(len(changes) == len(rows), "Incomplete set of submissions")
     with tempfile.TemporaryDirectory() as d:
         root = Path(d) / "replay"
         plan = create(root, "prepare")
+        require(live["pairs"] == plan["pairs"], "Changed design or task hash")
         checks = []
         for number, job, pair, arm in trials(plan):
             if number > len(rows):
                 break
             row = rows[number - 1]
+            if number % 2 == 0:
+                require(
+                    all(row[k] == rows[number - 2][k] for k in ("base", "checksum", "version", "model")),
+                    "Mismatched pair",
+                )
             require(
                 row["number"] == number
                 and row["arm"] == arm
@@ -104,7 +148,7 @@ def verify(directory):
         subprocess.run(["node", HERE / "recheck.mjs"], input=formatted(checks), text=True, check=True)
         table(root, rows)
         require((root / "trials.csv").read_bytes() == (directory / "trials.csv").read_bytes(), "CSV mismatch")
-    print("Verified", len(rows), "assignments, prompts, grades, usage calculations and trial rows")
+    print("Verified plan, checkpoint and", len(rows), "assignments, prompts, grades, costs and trial rows")
 
 
 def export(private, dest):
@@ -120,8 +164,9 @@ def export(private, dest):
         outputs[job] = read(source)
     with tempfile.TemporaryDirectory() as d:
         staging = Path(d)
-        for file in ("trials.csv", "receipts.json"):
+        for file in ("trials.csv", "receipts.json", "checkpoint.json"):
             shutil.copyfile(private / file, staging / file)
+        shutil.copyfile(private / "plan.json", staging / "live-plan.json")
         (staging / "submissions.json").write_text(formatted(outputs))
         verify(staging)
         dest.mkdir(parents=True, exist_ok=False)

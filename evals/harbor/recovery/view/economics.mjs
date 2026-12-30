@@ -22,6 +22,17 @@ export function cycle(policy, p) {
   return { cost, success, k: success > 0 ? cost / success : null };
 }
 
+// Translate an event-level budget to the most one can spend on every
+// ordinary assignment, including cycles without a correction. The two
+// policies share the ordinary cost. Charge the initial backfill separately.
+export function captureLimit(observed, p, ordinary, setup, horizon) {
+  const policy = arm => ({ quiet: ordinary, event: ordinary + arm.attempt, q: 1, r: arm.rate });
+  const a = cycle(policy(observed.u), p);
+  const b = cycle(policy(observed.g), p);
+  if (a.k === null || !b.success) return null;
+  return (b.success * a.k - b.cost - setup / horizon) / 8;
+}
+
 // K_a = K_b after cross multiplication. Reject roots with zero success.
 export function crossings(a, b) {
   function product(x, y) {

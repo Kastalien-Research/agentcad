@@ -50,6 +50,10 @@
   <div class="scroll" id="blocks"></div>
   <p class="caption">The project is the independent unit. Intervals use a two-sided 95% Hoeffding bound on project-level fractions. They assume independent projects, allow dependence within each project and are descriptive for this small feasibility sample.</p>
  </details>
+ <details id="influence" hidden><summary>How much does each project change the answer?</summary>
+  <div class="scroll" id="byProject"></div>
+  <p class="caption">Each row compares the same project, correction types and selected clients. The last column recomputes the map budget across the other three projects. This check shows sensitivity to the sample. It does not give a confidence interval.</p>
+ </details>
 </section>
 <section aria-labelledby="inspection">
  <p class="tag">02 / Evidence</p>
@@ -65,7 +69,8 @@
   </div>
   <div class="pairbox" id="results"></div>
  </div>
- <details><summary id="detailsLabel">Request-level usage and verification</summary><div id="requestTable" class="scroll"></div></details>
+ <details><summary>What the correction changes</summary><div id="example" class="scroll"></div></details>
+ <details id="meterDetail"><summary>Request-level usage and verification</summary><div id="requestTable" class="scroll"></div></details>
  <details id="routing" hidden>
   <summary>What the registry would retrieve in a controlled test</summary>
   <p>These records were constructed to test Unicomplex’s actual matcher. They are separate from the repair tasks. Changing the declarations never changes a trial score.</p>
@@ -110,6 +115,7 @@
  </div>
  <details><summary>What the calculator assumes</summary>
  <p>One cycle contains eight ordinary assignments and at most one correction. Quiet cost is the ordinary cost plus any capture and amortized backfill. An event adds mean spend per repair attempt. The chart divides expected cost by the probability of complete success. Each probability mixes quiet and correction cycles before dividing. The threshold always applies to correction reliability.</p>
+ <p>The capture ceiling is the most you could spend recording each ordinary assignment and still tie unaided cost per successful cycle, given this correction rate and backfill cost. It assumes perfect retrieval. Check the reliability requirement separately.</p>
  <p>The calculator cannot infer the cost of real declarations, how owners coordinate or the consequences of a silent mistake. Numbers entered here are local assumptions. A perfect list carries no guarantee of optimality.</p>
  </details>
 </section>

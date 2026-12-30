@@ -10,20 +10,32 @@ from cases import formatted
 from recovery.analysis import COMPONENTS, check_design, require
 from recovery.prices import RATES
 from recovery.runner import create, require_harness, trials
-from recovery.world import HERE, digest
+from recovery.world import HERE, digest, generate
 from report import read
 
 
-def effect(task, graph, answer):
+def effect(workspace, graph, answer):
     # Show how a statement of truth in the intake propagates to actual values.
-    workspace = task / "environment/workspace"
-    audit = read(workspace / "audit.json")
+    audit = workspace["audit.json"]
     comparison = {}
     for role, path in graph["nodes"].items():
-        old, new = read(workspace / path)["entries"], answer[path]["entries"]
+        old, new = workspace[path]["entries"], answer[path]["entries"]
         before, after = next((a, b) for a, b in zip(old, new) if a != b)
         comparison[role] = [before, after]
     return dict(supplier=audit["supplier"], records=comparison)
+
+
+def examples_for(rows, graphs):
+    examples = {}
+    for row in rows:
+        task = row["task"]
+        if task in examples:
+            continue
+        files, graph, solution = generate(row["seed"], row["depth"], row["event"], row["explicit"])
+        require(graph == graphs[task], "Graph differs from the generated case")
+        original = {p: json.loads(files[p]) for p in ("audit.json", *graph["nodes"].values())}
+        examples[task] = effect(original, graph, solution)
+    return examples
 
 
 def checked_controls(plan_path, csv_path):
@@ -63,7 +75,9 @@ def checked_controls(plan_path, csv_path):
             outcomes.setdefault(name, {})[arm] = dict(scores=scores)
             if name not in graphs:
                 graphs[name] = read(task / "graph.json")
-                examples[name] = effect(task, graphs[name], answer)
+                workspace = task / "environment/workspace"
+                original = {p: read(workspace / p) for p in ("audit.json", *graphs[name]["nodes"].values())}
+                examples[name] = effect(original, graphs[name], answer)
         subprocess.run(["node", HERE / "recheck.mjs"], input=json.dumps(tests), text=True, check=True)
         subjects = {p["task"]: p["task_hash"] for p in smoke["pairs"]}
         require(all(subjects[p["task"]] == p["task_hash"] for p in plan["pairs"]), "Changed live fixture")

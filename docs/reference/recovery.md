@@ -10,7 +10,7 @@ effect. A list of locations measures one possible use of a perfect map. The
 experiment assigns no cost to procuring the list. It produces a target price
 for the next experiment.
 
-See the [preflight evidence and interactive report](../../evals/harbor/results/recovery/README.md).
+See the [evidence and interactive report](../../evals/harbor/results/recovery/README.md).
 
 ## Runbook
 
@@ -40,7 +40,7 @@ checkout. It opens an ephemeral Codex thread without starting a turn and
 checks the Claude CLI flags. The live adapter also verifies the model
 returned by each client and rejects silent substitution.
 
-**Live and continue spend real model quota.** Run on Apple Silicon macOS
+**Live, resume and continue spend real model quota.** Run on Apple Silicon macOS
 with the default SandVault profile. Choose a private run directory under
 the host user's home, outside this checkout. Keep the machine awake.
 
@@ -96,6 +96,14 @@ infrastructure is an incomplete measurement. Disclose the attempt and all
 known usage before a new run. Never impute zero cost. A timeout counts as
 failure, and an invocation missing final accounting prevents a complete
 economic comparison.
+
+If execution stopped *between* attempts inside a block, use
+`"$py" evals/harbor/run.py recovery resume --out "$work/study"`.
+The runner checks for one uninterrupted sequence of claims and jobs,
+reconciles all receipts and regrades every completed submission. It
+rejects an unfinished attempt. It cannot cross the 16-session checkpoint.
+At exactly 16 use `report` to verify the checkpoint and `continue` to start
+the next block after review.
 
 ## Preregistered design
 
@@ -189,8 +197,20 @@ Freeze USD per million tokens at standard rates checked on 30 December 2026 UTC.
 
 Observed usage prices identifiable cache creations at their reported
 duration. Price undifferentiated Codex non-read tokens as base inputs.
-Deduplicate Claude message IDs, keep the final counters and compare them
-to the process total and [client-side estimate](https://code.claude.com/docs/en/agent-sdk/cost-tracking).
+Deduplicate Claude message IDs, keep the last streamed counters and compare
+them to the process total and [client-side estimate](https://code.claude.com/docs/en/agent-sdk/cost-tracking).
+The first Claude session (attempt 5) exposed a difference of 2,118
+output tokens between the streamed events and the final receipt. The
+[metering amendment](../../evals/harbor/recovery/controls/metering.json)
+keeps this difference at session level as `unallocated_output`. The final
+receipt includes these tokens. Every view charges them exactly once at
+the same output rate. Accept a positive difference only when all input
+and cache counters match and reference pricing reproduces the CLI
+estimate. Reject excess streamed output or any Codex discrepancy.
+The amendment pins both versions of the harness and the original plans.
+Prompts, jobs, order, grader and economic rules stayed fixed. No attempt
+was discarded or repeated.
+
 The cold-start scenario charges first-request reads as short writes.
 Subsequent reads retain their discounts. Some later prefixes may also
 predate recovery. Stress that uncertainty by pricing all inputs as short
@@ -206,6 +226,22 @@ Report the largest extra spend per guided attempt that ties unaided cost
 per restore as B = r_g K_u − c_g when K_u exists. A negative B means
 even free guidance misses the cost target. Preserve reliability differences,
 including apparent wins with a loss of accuracy.
+
+The interactive report also shows the implied spending limit for each
+of eight ordinary assignments. Let `a` be common ordinary spend per cycle,
+`f` a one-time backfill expense divided by the horizon, and `p` the chance
+of a correction. Set `s_i = 1 − p + p r_i` for each arm. If both arms can
+succeed, the capture cost per assignment that yields equal cost per
+successful cycle is
+
+```text
+[s_g (a + p c_u) / s_u − a − p c_g − f] / 8
+```
+
+With perfect observed success and no backfill, this becomes
+`p (c_u − c_g) / 8`. The calculator treats the desired correction
+reliability as a separate constraint. The project omission table is a
+descriptive check added during execution. Neither changes the advancement rule.
 
 The 16-session checkpoint is for instrumentation and pricing only. After
 64 sessions advance if at either history guided repair improves reliability

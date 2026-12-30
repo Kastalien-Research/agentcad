@@ -63,6 +63,19 @@ function history() {
     return [depth, arm, n, fractions.map(pct).join(" · "), pct(low) + " – " + pct(high)];
   }));
   html("blocks", table(["Books", "Arm", "Projects", "Success per project", "95% interval"], lines));
+  if (summary.sessions !== 64) return;
+  byId("influence").hidden = false;
+  const budgets = [1, 30].flatMap(depth => {
+    const sample = filtered().filter(r => r.depth === depth);
+    return [...new Set(sample.map(r => r.seed))].sort((a, b) => a - b).map(seed => {
+      const project = sample.filter(r => r.seed === seed);
+      const group = contrast(project, viewName());
+      const remainder = contrast(sample.filter(r => r.seed !== seed), viewName());
+      return [depth, seed, project[0].explicit ? "Explicit" : "Indirect", group.u.n,
+        usd(group.u.cost, 4), usd(group.g.cost, 4), usd(group.budget, 4), usd(remainder.budget, 4)];
+    });
+  });
+  html("byProject", table(["Books", "Project", "Supplier", "Pairs", "Unaided", "Guided", "Budget", "Without project"], budgets));
 }
 
 function choosePair() {
@@ -99,6 +112,7 @@ function inspect() {
     '<path d="M111 125 H129 V65 H145"/><path d="M111 125 H129 V187 H145"/><path d="M299 65 H340"/><path d="M420 109 V138"/></g>' +
     '<rect x="13" y="99" width="98" height="51" rx="3" fill="#152e32"/><text x="62" y="131" font-size="18" text-anchor="middle" fill="white">Audit</text>' +
     Object.entries(graph.nodes).map(node).join("") + "</svg>");
+  expectedChanges(u.task);
   if (prepared) return preparedPair(p);
   set("graphnote", "Evaluator graph. U is unaided and G is guided. ✓ means the record passed. " +
     (u.explicit ? "Supplier references were explicit." : "The agent had to join indirect references.") +
@@ -112,12 +126,21 @@ function inspect() {
       [title, ...[u, g].map(r => r.scores[key] ? "Pass" : "Fail")]),
   ];
   html("results", "<h3>" + esc(label[u.client]) + " · " + esc(u.event) + "</h3>" + table(["", "Unaided", "Guided"], lines));
+  function usage(r) {
+    const counts = (name, t) => [name, int(t.input), int(t.cached), int(t.short ?? t.created), int(t.extended), int(t.output)];
+    const lines = r.requests.map((t, i) => counts(i + 1, t));
+    if (r.unallocated_output) lines.push(counts("Session only", { output: r.unallocated_output }));
+    lines.push(counts("Total", r.usage));
+    return table(["Request", "Input", "Read", "Short write", "Extended", "Output"], lines) +
+      (r.unallocated_output ? '<p class="caption">The Claude stream reported partial output counts. The final receipt supplied ' +
+        int(r.unallocated_output) + " additional output tokens at the same rate. The session total agrees with the client estimate of " +
+        usd(r.estimated, 7) + " under observed pricing.</p>" : "");
+  }
   const details = [u, g].map(r => '<p><b>' + (r.arm === "perfect" ? "Guided" : "Unaided") + " · ran " +
       (r.position === 1 ? "first" : "second") + '</b> · ' + esc(r.model) + ' · ' + esc(r.effort) +
       ' · ' + esc(r.version) + '</p><p class="caption mono">Edited ' + (r.changed.map(esc).join(", ") || "no records") +
       '<br>Commit ' + esc(r.base) + '<br>Session digest ' + esc(r.session_sha256) + '</p>' +
-      table(["Request", "Input", "Read", "Short write", "Extended", "Output"], r.requests.map((t, i) =>
-        [i + 1, int(t.input), int(t.cached), int(t.short ?? t.created), int(t.extended), int(t.output)]))).join("<br>");
+      usage(r)).join("<br>");
   html("requestTable", details);
 }
 
@@ -152,8 +175,13 @@ function scenario() {
     '<path stroke="#95aead" d="M' + X(p) + ' 40 v164"/>' + path(a, "#fff", "") + path(b, "#c7fa88", "7 4") + "</svg>");
   const roots = x.coincident ? "Equal wherever defined" : x.roots.map(pct).join(", ") || "None";
   const left = cycle(a, p), right = cycle(b, p);
+  const limit = captureLimit(observed, p, ordinary, amount("setup"), amount("horizon"));
+  const allowance = limit === null ? "No price comparison at zero success" :
+    limit < -1e-10 ? "Even free capture exceeds the cost target" :
+      "Capture ceiling after backfill " + usd(Math.max(0, limit), 6) + " per assignment";
   html("scenarioResult", "<strong>" + (prepared ? "Example · " : "") + decision(a, b, p, minimum) + "</strong>" +
     "Map budget per guided repair " + usd(observed.budget) + "<br>" +
+    allowance + "<br>" +
     (p * 12.5).toFixed(2) + " corrections per 100 assignments · Map upkeep " + usd(fixed) + " per cycle<br>" +
     "Equal cost per success at p &nbsp; " + roots + "<br>" +
     table(["Per cycle", "Unaided", "Guided"], [
@@ -183,7 +211,9 @@ function audit() {
     " at base rates or " + usd(pilot.proxy_64.all_writes, 2) + " at short-write rates. " +
     (prepared ? "" : "The largest absolute gap between the Claude estimate and observed calculation was " +
     usd(summary.max_claude_estimate_gap, 6) + ". ") + "None of these estimates is an invoice.</p>");
-  set("hash", "Protocol revision " + data.revision + " · Plan SHA-256 " + data.plan_sha256);
+  set("hash", "Protocol revision " + data.revision + " · Plan SHA-256 " + data.plan_sha256 +
+    (data.accounting_harness && data.accounting_harness !== data.harness ?
+      " · Accounting amendment after session 5 · Harness SHA-256 " + data.accounting_harness : ""));
   if (prepared) preparedAudit();
 }
 

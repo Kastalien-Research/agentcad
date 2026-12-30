@@ -9,8 +9,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 
 from recovery.analysis import summarize
-from recovery.prices import invoice_views, price, summarize_pilot
-from recovery.view.controls import checked_controls
+from recovery.prices import invoice_views, price, summarize_pilot, unallocated_output
+from recovery.view.controls import checked_controls, examples_for
 
 
 def build(study, calibration, dest, routing=None, controls=None):
@@ -20,6 +20,7 @@ def build(study, calibration, dest, routing=None, controls=None):
         summarize(data["rows"]) != data["summary"]
         or not all(
             r["costs"] == invoice_views(r["client"], r["requests"], r["usage"], r.get("estimated"))
+            and r["unallocated_output"] == unallocated_output(r["requests"], r["usage"])
             for r in data["rows"]
         )
     ):
@@ -31,10 +32,12 @@ def build(study, calibration, dest, routing=None, controls=None):
                 raise ValueError("Pilot pricing mismatch")
     if not summarize_pilot(pilot["turns"]).items() <= pilot["summary"].items():
         raise ValueError("Pilot summary differs from the evidence")
-    # The visual report contains only numeric, categorical and opaque path data.
+    # The examples are generated reference records, never agent prose.
     data["pilot"] = pilot["summary"]
     if controls:
         data["turns"] = pilot["turns"]
+    else:
+        data["examples"] = examples_for(data["rows"], data["graphs"])
     if routing:
         data["routing"] = json.loads(routing.read_text())
     payload = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")

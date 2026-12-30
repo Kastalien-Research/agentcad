@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contrast, crossings, cycle, decision, projectInterval } from "../recovery/view/economics.mjs";
+import { captureLimit, contrast, crossings, cycle, decision, projectInterval } from "../recovery/view/economics.mjs";
 
 test("reusing a project does not narrow a reliability interval", () => {
   const sample = [1, 2, 3, 4].map(seed => ({ seed, scores: { reward: 1 } }));
@@ -17,6 +17,19 @@ test("quiet and event probabilities are mixed before dividing by success", () =>
   assert.deepEqual(cycle(policy, .5), { cost: 2.5, success: .75, k: 2.5 / .75 });
   assert.equal(cycle({ ...policy, r: 0 }, 1).k, null);
   assert.equal(decision(policy, policy, .01, .9), "Neither meets the requirement");
+});
+
+test("capture must pay for itself across every assignment, after backfill", () => {
+  const observed = { u: { attempt: .30, rate: 1 }, g: { attempt: .20, rate: 1 } };
+  assert.equal(captureLimit(observed, 0, 0, 0, 30), 0);
+  assert(Math.abs(captureLimit(observed, .10, 0, .06, 30) - .001) < 1e-10);
+  assert(captureLimit(observed, .10, 0, .50, 30) < 0);
+  observed.g.rate = .5;
+  const cap = captureLimit(observed, .2, .1, .03, 10);
+  const burden = 8 * cap + .003;
+  assert(Math.abs((.1 + burden + .2 * .2) / .9 - (.1 + .3 * .2)) < 1e-10);
+  observed.g.rate = 0;
+  assert.equal(captureLimit(observed, 1, 0, 0, 10), null);
 });
 
 test("solve either direction, two crossings, endpoints and no crossing", () => {

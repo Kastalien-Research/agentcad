@@ -9,7 +9,7 @@ function preparedCover() {
   set("history", "What earlier Harbor sessions cost");
   set("costnote", "Mean API-equivalent dollars per native invocation in the earlier pilot. Stock and managed sessions used the same client. Neither arm measured the value of a map.");
   set("inspection", "Inspect the planned corrections");
-  set("detailsLabel", "Original and corrected evidence");
+  byId("meterDetail").hidden = true;
   set("scenarioNote", "What-if example only. Enter hypothetical costs and success rates for the two repairs. No live repair outcomes have been collected. Quiet cycles are assumed successful.");
   set("registerLabel", "Planned pairs and dispatch order");
   byId("view").querySelector('[value="cold_start"]').remove();
@@ -50,7 +50,7 @@ function pilotBars() {
 
 function preparedPair(p) {
   const { oracle, nop } = data.outcomes[p.task];
-  const { supplier, records } = data.examples[p.task];
+  const { supplier } = data.examples[p.task];
   set("graphnote", "Expected dependency graph for " + supplier + ". R is the reference solution and N is no action. " +
     "✓ means that record passed the hidden verifier. " + (p.explicit ? "The supplier is explicit." : "The supplier is identified through the intake."));
   const lines = Object.entries({ ...names, unaffected: "Unrelated", within_scope: "Scope", reward: "Overall" })
@@ -58,12 +58,17 @@ function preparedPair(p) {
   html("results", "<h3>" + esc(p.event === "limited" ? "Hold stays the same" : "Hold reverses") + "</h3>" +
     table(["Control", "Reference", "No action"], lines) + '<p class="caption">Planned order for ' + label[p.client] +
     " · " + p.arms.map(a => a === "perfect" ? "Guided" : "Unaided").join(" → ") + ". The controls run without either client.</p>");
+}
+
+function expectedChanges(task) {
+  const { supplier, records } = data.examples[task];
   const amounts = [
     ["Units per dollar", "importer", "unitsPerDollar"], ["Net (mills)", "ledger", "netMills"],
     ["Hold basis (mills)", "holds", "basisMills"], ["Hold", "holds", "hold"],
     ["Purchases (mills)", "credit", "volumeMills"], ["Extension", "credit", "decision"],
   ].map(([title, kind, field]) => [title, ...records[kind].map(r => typeof r[field] === "number" ? int(r[field]) : String(r[field]))]);
-  html("requestTable", table(["Evidence", "Before", "After"], amounts) +
+  html("example", '<p>Reference solution for ' + esc(supplier) + '. The table shows what a complete repair requires.</p>' +
+    table(["Evidence", "Before", "After"], amounts) +
     '<p class="caption">Original minute · ' + esc(records.credit[0].minute) +
     "<br>Corrected minute · " + esc(records.credit[1].minute) + "</p>");
 }
