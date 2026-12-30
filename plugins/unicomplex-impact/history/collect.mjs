@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, isAbsolute, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { blocks, codexHome, metadata, nativeLogs, withFile } from "./native.mjs";
@@ -18,6 +18,31 @@ function roots(project) {
   return set;
 }
 
+// Git still lists a linked worktree after its main checkout moves, but the
+// worktree's .git file can name the old, missing common directory. Confirm
+// both pointers against the original enrollment without repairing Git.
+function legacyWorktree(cwd, directories, project) {
+  const legacy = basename(dirname(project.file));
+  if (!/^[a-f0-9]{64}$/.test(legacy) || realpathSync(cwd) !== cwd) return false;
+  let tree = cwd;
+  while (!directories.has(tree)) {
+    if (existsSync(join(tree, ".git")) || existsSync(join(tree, ".claude/state/unicomplex-id"))) return false;
+    if (tree === dirname(tree)) return false;
+    tree = dirname(tree);
+  }
+  const link = join(tree, ".git");
+  if (tree === project.root || !lstatSync(link, { throwIfNoEntry: false })?.isFile()) return false;
+  const target = /^gitdir: (.+)$/.exec(readFileSync(link, "utf8").trimEnd())?.[1];
+  if (!target || !isAbsolute(target)) return false;
+  const old = dirname(dirname(dirname(target)));
+  const name = basename(target);
+  if (target !== join(old, ".git/worktrees", name) || digest(old) !== legacy || existsSync(old)) return false;
+  const entry = join(project.directory, "worktrees", name);
+  if (!existsSync(entry) || realpathSync(entry) !== entry) return false;
+  return readFileSync(join(entry, "gitdir"), "utf8").trimEnd() === link &&
+    resolve(entry, readFileSync(join(entry, "commondir"), "utf8").trimEnd()) === project.directory;
+}
+
 function inProject(cwd, directories, project) {
   if (typeof cwd !== "string" || !isAbsolute(cwd)) return false;
   cwd = resolve(cwd);
@@ -28,8 +53,14 @@ function inProject(cwd, directories, project) {
   }
   if (!existsSync(cwd)) return false;
   // In particular, exclude nested Git repositories and vacated paths.
-  const found = projectLocation(cwd);
-  return found.id === project.id && found.directory === project.directory;
+  try {
+    const found = projectLocation(cwd);
+    if (!found.id && found.directory === cwd) return legacyWorktree(cwd, directories, project);
+    return found.id === project.id && found.directory === project.directory;
+  } catch {
+    // A broken checkout cannot establish ownership of an unbound stream.
+    return false;
+  }
 }
 
 // The optional Codex catalog is a discovery accelerator, never the event

@@ -154,6 +154,42 @@ test("compressed and renamed sessions and a parentless grandchild can be recover
   } finally { c.close(); }
 });
 
+test("recover linked worktrees after a legacy root rename only with both Git links and the original path digest", t => {
+  const { p, base, cwd, env, rollout, cleanup } = fixture(t);
+  const tree = join(base, "linked"), moved = join(base, "renamed");
+  execFileSync("git", ["-c", "user.name=fixture", "-c", "user.email=f@example.invalid", "commit", "-qm", "first", "--allow-empty"], { cwd });
+  execFileSync("git", ["worktree", "add", "-q", "--detach", tree], { cwd });
+  const legacy = join(env.UNICOMPLEX_STATE_DIR, digest(cwd), "project.sqlite");
+  mkdirSync(dirname(legacy));
+  renameSync(p.file, legacy);
+  put(join(dirname(p.file), "existing.json"), JSON.stringify({ file: legacy }));
+  renameSync(cwd, moved);
+  const link = join(tree, ".git"), original = readFileSync(link, "utf8");
+  assert.equal(projectLocation(tree).id, undefined);
+  const src = join(tree, "src");
+  mkdirSync(src);
+  const nested = join(tree, "nested");
+  execFileSync("git", ["init", "-q", nested]);
+  const a = randomUUID(), b = randomUUID();
+  const first = rollout(a, json({ type: "former" }), tree);
+  const second = rollout(b, json({ type: "below" }), src);
+  rollout(randomUUID(), "", nested);
+  const c = collector(moved);
+  cleanup.push(() => c.close());
+  put(link, original.replace(cwd, join(base, "unrelated")));
+  assert.deepEqual(c.sync(), []);
+  put(link, original.replace(/linked\s*$/, "other\n"));
+  assert.deepEqual(c.sync(), []);
+  put(link, original);
+  assert.equal(c.sync({ verify: true })[0]?.streams, 2);
+  assert.deepEqual(exact(reader(moved), "codex:" + a), readFileSync(first));
+  assert.deepEqual(exact(reader(moved), "codex:" + b), readFileSync(second));
+  assert.equal(readFileSync(link, "utf8"), original);
+  mkdirSync(cwd);
+  rollout(randomUUID(), "", tree);
+  assert.equal(c.sync()[0].streams, 2);
+});
+
 test("discover unregistered Claude sessions under a worktree without importing lookalike paths or nested repositories", t => {
   const { cwd, base, env, open, cleanup } = fixture(t);
   const childDir = join(cwd, "src", "some module");

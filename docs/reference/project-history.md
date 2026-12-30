@@ -21,7 +21,10 @@ order, which can differ from generation time during replay.
 - The local history MCP server and native impact monitor share a collector
   lease. Collection uses native session IDs, project roots and parent links.
   It includes child agents without a separate Hub identity, compressed Codex
-  rollouts and the original path of a renamed legacy enrollment.
+  rollouts and the original path of a renamed legacy enrollment. For a
+  linked worktree that still points at a missing former root, recovery
+  checks the original enrollment's path digest, Git's worktree list and
+  both directions of the link. This leaves the checkout and Git files alone.
 - [Managed workers](sandvault-workers.md#what-crosses-accounts) send records
   over the existing guest pipe. The host chooses the destination. Resuming
   a worker replays its retained log and checks the saved prefix.
