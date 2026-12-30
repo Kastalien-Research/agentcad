@@ -7,7 +7,7 @@ import { z } from "zod/v4";
 import { connectHub } from "../../plugins/unicomplex-impact/hub.mjs";
 import { digest } from "../acceptance/files.mjs";
 import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
-import { commitId, currentMain, delta, oid, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
+import { commitId, currentMain, delta, oid, ownerBase, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
 import { exercise, measureManaged } from "./observer.mjs";
 
 const id = z.string().min(1).max(768);
@@ -73,7 +73,7 @@ export function decisions(authority) {
   // An arbitrary local HEAD, a pack in the mirror or a signed result that
   // never reached the cell cannot authorize a successor.
   async function trustedBase(hub, q) {
-    if (q.base === policy.base) return true;
+    if (q.base === policy.base || (policy.managedSource && ownerBase(policy, q.base))) return true;
     const { problems } = await hub.data("listProblems", { ...identity(q), status: "resolved" });
     for (const p of problems) {
       if (p.status !== "resolved" || p.output?.revision !== q.base || !p.completion) continue;

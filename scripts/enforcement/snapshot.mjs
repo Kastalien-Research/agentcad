@@ -2,7 +2,7 @@
 // directory, executable or alternate. Start from a private, pinned mirror.
 // Changes enter a disposable index as bytes, with no checkout or filters.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod/v4";
 import { inScope, path } from "../workers/protocol.mjs";
@@ -93,6 +93,64 @@ export function retainedRevision(policy, receipt, revision) {
   return actual === name && commitId(policy.repository, raw, receipt.tree, receipt.base) === name;
 }
 
+// Operator-only import. The service never accepts a checkout path, a local
+// ref or bytes claiming to be an owner's approval. Use the selected host
+// checkout's object directory as data even for a manually merged base.
+export async function localBase(policy, objects, revision, visit) {
+  const name = oid.parse(revision);
+  const mirror = realpathSync(join(policy.repository, "objects"));
+  if (realpathSync(objects) !== objects || /[\r\n]/.test(objects + mirror) ||
+      objects.startsWith("/Users/Shared/") || mirror !== join(policy.repository, "objects") ||
+      [objects, mirror].some(dir => lstatSync(join(dir, "info/alternates"), { throwIfNoEntry: false }))) {
+    throw new Error("Unexpected object store.");
+  }
+  const dir = mkdtempSync(join(policy.state, "local-"));
+  try {
+    git(dir, ["init", "-q", "--bare", "--template="]);
+    writeFileSync(join(dir, "objects/info/alternates"), objects + "\n" + mirror + "\n", { flag: "wx" });
+    if (!onMainHistory(dir, name, name)) throw new Error("Select a full commit ID.");
+    const base = oid.parse(policy.base);
+    git(dir, ["merge-base", base, name]);
+    const read = args => git(dir, args).toString().trim();
+    const tree = oid.parse(read(["rev-parse", name + "^{tree}"]));
+    const info = { revision: name, tree, parents: read(["show", "-s", "--format=%P", name]),
+      subject: read(["show", "-s", "--format=%s", name]), changes: read(["diff", "--no-ext-diff",
+        "--no-textconv", "--stat", "--stat-count=40", base, name, "--"]) };
+    const incoming = git(dir, ["pack-objects", "--threads=1", "--stdout", "--revs"], name + "\n^" + base + "\n");
+    return await visit(info, () => {
+      git(policy.repository, ["index-pack", "--strict", "--stdin"], incoming);
+      git(policy.repository, ["update-ref", "refs/unicomplex/owner/" + name, name]);
+    });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+export function ownerBase(policy, revision) {
+  const name = oid.parse(revision);
+  const file = join(policy.state, "owner-base-" + name + ".json");
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return false;
+  if (!stat.isFile() || stat.nlink !== 1 || stat.uid !== process.getuid() || stat.mode & 0o077 ||
+      realpathSync(file) !== file) throw new Error("Invalid owner base.");
+  const row = JSON.parse(readFileSync(file, "utf8"));
+  if (row.version !== "uc.owner-base/1" || !Number.isSafeInteger(row.at) || row.at <= 0 ||
+      row.revision !== name || row.workspaceId !== policy.workspaceId || row.teamRunId !== policy.teamRunId ||
+      row.repository !== policy.repository || row.initial !== policy.base || row.supervisor !== policy.supervisor) return false;
+  const ref = "refs/unicomplex/owner/" + name;
+  const read = spec => git(policy.repository, ["rev-parse", "--verify", spec]).toString().trim();
+  return read(ref) === name && read(ref + "^{tree}") === row.tree && onMainHistory(policy.repository, name, name);
+}
+
+// Only actual commits in the fetched history qualify. An object already in
+// the mirror, a tag peeling to a commit or a sibling branch is insufficient.
+export function onMainHistory(repository, revision, tip) {
+  const name = oid.parse(revision);
+  try {
+    if (git(repository, ["cat-file", "-t", name]).toString().trim() !== "commit") return false;
+    git(repository, ["merge-base", "--is-ancestor", name, oid.parse(tip)]);
+    return true;
+  } catch { return false; }
+}
+
 // The operator selects the upstream in advance. A request can provide only
 // an object ID. Do not use the submitting checkout's remotes or FETCH_HEAD.
 export function currentMain(policy, revision) {
@@ -107,7 +165,7 @@ export function currentMain(policy, revision) {
   const tip = git(policy.repository, ["rev-parse", "--verify", "refs/unicomplex/incoming/main^{commit}"]).toString().trim();
   if (previous) git(policy.repository, ["merge-base", "--is-ancestor", oid.parse(previous), oid.parse(tip)]);
   git(policy.repository, ["update-ref", ref, oid.parse(tip), previous || "0".repeat(40)]);
-  return tip === name;
+  return onMainHistory(policy.repository, name, tip);
 }
 
 // Build a data-only export for the verifier's isolated application account.

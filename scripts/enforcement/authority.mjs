@@ -11,7 +11,7 @@ import { original } from "../acceptance/files.mjs";
 const id = z.string().trim().min(1).max(512);
 const uid = z.number().int().positive();
 const enrollment = z.strictObject({
-  workspaceId: id, teamRunId: id, supervisor: id, credential: id,
+  workspaceId: id, teamRunId: id, supervisor: id, credential: id, pauseFile: id,
   hub: z.string().regex(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/modern$/),
 });
 const application = z.array(z.string().regex(/^[a-zA-Z0-9_./:=+-]+$/)).min(1).max(12).refine(
@@ -44,6 +44,45 @@ function owned(name, directory, mode = 0o077) {
   return s;
 }
 
+function activeBinding(file) {
+  owned(file, false);
+  const bound = enrollment.parse(JSON.parse(readFileSync(file, "utf8")));
+  if (!isAbsolute(bound.pauseFile) || lstatSync(bound.pauseFile, { throwIfNoEntry: false })) {
+    throw new Error("Managed supervision is paused by the owner.");
+  }
+  return bound;
+}
+
+export function managedPolicy(state, project) {
+  owned(state, true);
+  const settings = join(state, "policy.json"), enrollmentFile = join(state, "enrollment.json");
+  owned(settings, false);
+  const actor = activeBinding(enrollmentFile);
+  const policy = config.parse(JSON.parse(readFileSync(settings, "utf8")));
+  if (actor.teamRunId !== project.teamRunId || actor.workspaceId !== project.workspaceId ||
+      actor.supervisor !== project.agentId || actor.hub !== project.url ||
+      policy.clientUid !== process.getuid() || !policy.repository || !policy.base ||
+      !(policy.managedRequest || policy.managedSource)) throw new Error("Unexpected managed deployment.");
+  owned(policy.repository, true, 0o022);
+  owned(join(policy.repository, "objects"), true, 0o022);
+  if (policy.repository.startsWith("/Users/Shared/")) throw new Error("Expected a private Git mirror.");
+  return { ...policy, state, teamRunId: actor.teamRunId, workspaceId: actor.workspaceId, supervisor: actor.supervisor };
+}
+
+// The supervisor cannot add arguments or supply its own observations.
+export function applicationPolicy(state, project, source) {
+  const policy = managedPolicy(state, project);
+  if (policy.managedRequest) {
+    if (policy.managedSource) throw new Error("Use a single operator source.");
+    owned(policy.managedRequest, false);
+    policy.managedSource = original(policy.managedRequest, project.cwd);
+  }
+  if (!source?.trim() || source !== policy.managedSource) {
+    throw new Error("Unexpected managed application binding.");
+  }
+  return policy.applications;
+}
+
 // Only explicit managed setup binds the freshly joined host supervisor
 // to its own protected Hub. Never update a previous binding in place.
 export function bindManaged(pin, project, credential) {
@@ -52,7 +91,7 @@ export function bindManaged(pin, project, credential) {
   owned(credential, false);
   const file = join(state, "enrollment.json");
   const value = enrollment.parse({ workspaceId: project.workspaceId, teamRunId: project.teamRunId,
-    supervisor: project.agentId, hub: project.url, credential });
+    supervisor: project.agentId, hub: project.url, credential, pauseFile: join(dirname(project.state), "managed-paused.json") });
   const raw = JSON.stringify(value);
   if (!lstatSync(file, { throwIfNoEntry: false })) writeFileSync(file, raw, { flag: "wx", mode: 0o600 });
   owned(file, false);
@@ -88,8 +127,7 @@ export async function openAuthority(state) {
   const installed = join(state, "enrollment.json");
   function readBinding() {
     if (!lstatSync(installed, { throwIfNoEntry: false })) return;
-    owned(installed, false);
-    return enrollment.parse(JSON.parse(readFileSync(installed, "utf8")));
+    return activeBinding(installed);
   }
   let linked = readBinding();
   function settingsAt(contents, binding) {
@@ -101,7 +139,7 @@ export async function openAuthority(state) {
       if (!result.managedSource.trim()) throw new Error("Empty operator request.");
     }
     if (!binding) return result;
-    const { credential, ...actor } = binding;
+    const { credential, pauseFile, ...actor } = binding;
     if (!result.managedSource || Object.keys(actor).some(k => result[k] && actor[k] !== result[k])) {
       throw new Error("Managed project identity differs from verifier policy.");
     }

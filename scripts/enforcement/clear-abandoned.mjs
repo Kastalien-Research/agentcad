@@ -1,6 +1,6 @@
 // Invoked only from the running verifier's controlling terminal. Clients
 // cannot address this path through the review protocol or resume it later.
-import { execFileSync } from "node:child_process";
+import { authenticateOwner } from "./owner-auth.mjs";
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { connectHub } from "../../plugins/unicomplex-impact/hub.mjs";
@@ -31,16 +31,7 @@ export async function clearAbandoned(authority, impactId, prompt) {
   } finally { authority.check(); }
   // Require actual local owner authentication. Never accept a caller-supplied
   // authorization result, use a silent retry or create a task completion.
-  execFileSync("/usr/bin/swift", ["-e", `
-  import LocalAuthentication
-  import Foundation
-  let ctx = LAContext()
-  let id = CommandLine.arguments.last!
-  ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Clear a pending Unicomplex response " + id) {
-    ok, _ in exit(ok ? 0 : 1)
-  }
-  dispatchMain()
-  `, "--", impactId], { timeout: 120000, stdio: "inherit" });
+  authenticateOwner("Clear a pending Unicomplex response " + impactId);
   const commandId = randomUUID();
   const reviewedAt = Date.now();
   const update = { impactId, disposition: "cleared", note, respondedAt: impact.respondedAt };

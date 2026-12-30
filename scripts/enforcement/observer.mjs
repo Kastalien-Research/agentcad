@@ -90,6 +90,7 @@ export function measureManaged(policy, snapshot) {
     if (!facts?.length || facts.some(f => f.attempt !== w.attempt || f.pin !== w.pin || f.revision !== snapshot.tree)) {
       throw new Error("The independently measured tree is ineligible.");
     }
+    if (policy.applications?.length) facts.push(...exercise(policy, snapshot));
     return facts;
   } finally {
     control?.close();

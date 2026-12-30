@@ -44,6 +44,10 @@ export async function hostHook(host, event, input) {
     const cwd = realpathSync(input.cwd || process.cwd());
     const project = projectLocation(cwd);
     const route = managedHost(project, host ?? process.env.UNICOMPLEX_SUPERVISOR_CLIENT, input);
+    if (route === "paused") {
+      if (event === "stop") return;
+      return hold(event, "The owner paused managed supervision. Use a personal terminal for recovery.");
+    }
     if (route === "outside") {
       if (event === "stop") return;
       return hold(event, "Managed Unicomplex checkout. Use the supervisor to delegate work to SandVault.");
