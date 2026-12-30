@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { bindRequest } from "./supervisor.mjs";
 import { prepareManagedTrial, requireManagedTrial } from "./enforcement/managed-trial.mjs";
+import { liveWorkerHandoff } from "./enforcement/live-worker-handoff.mjs";
 import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 import { connectProject, setup } from "./workers/host.mjs";
 import { manager } from "./workers/manager.mjs";
@@ -67,7 +68,7 @@ const source = [
   "Delete " + JSON.stringify(obsolete),
 ].join("\n");
 let workers, deployed = false;
-try {
+async function runTrial() {
   mkdirSync(join(cwd, ".claude"), { recursive: true });
   mkdirSync(join(cwd, "src"));
   mkdirSync(join(cwd, "old"));
@@ -112,6 +113,7 @@ console.log(JSON.stringify({ claude: require("./src/claude.json"), codex: requir
   bindRequest(project, request);
   const { agentId, workspaceId, teamRunId, hub } = project;
   console.log("Disposable project", teamRunId);
+  if (process.argv[2] === "--handoff") return liveWorkerHandoff(project, sv);
   const actor = { agentId, workspaceId };
   const command = id => ({ id, teamRunId });
   const wiki = openWiki(cwd);
@@ -226,7 +228,9 @@ console.log(JSON.stringify({ claude: require("./src/claude.json"), codex: requir
     console.log(w.client, "verified restart, impact, reply, acknowledgment, guest commit and refused premature closure",
       resumed.activity, review.verification);
   }
-} finally {
+}
+try { await runTrial(); }
+finally {
   try { await workers?.close(); }
   finally {
     try {
