@@ -46,7 +46,7 @@ async function call(tool, args = {}, refuse = false) {
   if (reply.isError) {
     log("refused", { tool, message: text.slice(0, 600) });
     assert.ok(refuse, tool + " failed. " + text.slice(0, 600));
-    return;
+    return text;
   }
   assert.ok(!refuse, tool + " unexpectedly succeeded");
   return JSON.parse(text);
@@ -209,6 +209,9 @@ async function repairObservation() {
   const restarted = await open(source);
   assert.equal(restarted.preflight, "READY");
   assert.notEqual(repaired.pin, restarted.pin);
+  const refused = await call("propose_checks", { pin: restarted.pin, checks: [command] }, true);
+  assert.match(refused, /HTTP observation/);
+  assert.equal((await call("managed_outcome")).pin, restarted.pin);
   for (const pin of [repaired.pin, restarted.pin]) {
     assert.deepEqual(records(pin).map(row => row.wire.status), [200, 404, 503]);
   }
@@ -398,6 +401,18 @@ async function exerciseResult(files, prior) {
   assert.deepEqual(applied.writeScopes, []);
   assert.match(applied.gaps[0].reason, /publication only/);
   assert.deepEqual((await call("rank_outcome")).eligible, []);
+  const first = cases[0];
+  const easier = { ...first, positive: first.nearMiss, nearMiss: first.positive,
+    expected: first.nearMissOutput, nearMissOutput: first.expected };
+  const earlier = db.prepare("SELECT manifest FROM plans WHERE source=? AND inventory IS NOT NULL ORDER BY rowid LIMIT 1")
+    .get(digest(task));
+  const failed = JSON.parse(earlier.manifest).proposal;
+  assert.notDeepEqual(failed, cases);
+  for (const checks of [[easier, ...cases.slice(1)], failed]) {
+    const refusal = await call("propose_checks", { pin: applied.pin, checks }, true);
+    assert.match(refusal, /already measured.*owner/i);
+    assert.equal((await call("managed_outcome")).pin, applied.pin);
+  }
   const replayed = records(applied.pin);
   assert.equal(replayed.length, 2 * cases.length);
   assert.ok(replayed.every(row => row.wire.revision === worker.base));

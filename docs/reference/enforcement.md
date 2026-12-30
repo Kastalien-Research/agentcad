@@ -357,6 +357,14 @@ the same source, base and other observations. It requires a fresh pin and
 three observed HTTP responses. It cannot replace an approved command
 plan or one that has already measured a candidate.
 
+The host keeps an established HTTP observation for its original clause
+across restarts. Printing the expected status cannot replace it. After the
+first candidate measurement, even a failed one, every later plan for the
+same original request must keep the measured checks. A replacement is
+refused before it can change the active pin or ask for approval. Repeat
+the same controls to continue. If the criteria were wrong, the owner can
+amend the original request and start fresh preflight.
+
 This observation measures process exit and output. It cannot prove a screen became easier
 to read, a remote recipient received a message or an external side
 effect occurred. Report the exact unmeasured clause and leave it held.

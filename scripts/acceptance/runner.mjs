@@ -177,7 +177,7 @@ export function runner(project, workers, replay) {
     if (!args || !initial || pin !== current.pin || current.locked() || !equal(resolve(), initial)) stale();
     const updated = resolveProposal(project.cwd, initial, checks);
     if (updated.base !== initial.base) stale();
-    current = generation(project, workers, db, updated, adapters, () => equal(resolve(), initial), replay);
+    current = generation(project, workers, db, updated, adapters, () => equal(resolve(), initial), replay, true);
     return current.outcome();
   }
   return {
@@ -233,7 +233,27 @@ function permitsStatusRepair(project, db, manifest) {
   return true;
 }
 
-function generation(project, workers, db, manifest, adapters, unchanged, replay) {
+// The in-memory dispatch lock ends with the supervisor. A measurement
+// survives it, even if it failed or belongs to a much older pin.
+function retainedChecks(db, source, inventory, checks) {
+  const conflict = db.prepare(`SELECT 1 FROM plans p JOIN attempts a ON a.pin=p.pin
+    WHERE p.source=? AND p.inventory IS NOT ? LIMIT 1`).get(source, inventory);
+  if (conflict) {
+    return "A candidate was already measured for this request. Keep the same checks or have the owner amend the original request.";
+  }
+  const commands = new Set(checks.filter(c => c.method === "program").map(c => c.id.split(".")[0]));
+  if (!commands.size) return;
+  // A response observed by the host cannot be replaced by a command
+  // printing a status, even before dispatch. Keep other lines repairable.
+  const plans = db.prepare("SELECT manifest FROM plans WHERE source=? AND inventory IS NOT NULL");
+  for (const row of plans.iterate(source)) {
+    const prior = JSON.parse(row.manifest).checks;
+    const route = prior.find(c => c.method === "http-status" && commands.has(c.id));
+    if (route) return "Keep the host's HTTP observation for " + route.id + ". Command output cannot replace the response.";
+  }
+}
+
+function generation(project, workers, db, manifest, adapters, unchanged, replay, proposing = false) {
   const pin = randomUUID();
   const { source, checks = [], scope } = manifest ?? {};
   const { collect, evaluate = compare } = adapters;
@@ -261,6 +281,10 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
   const setup = program ? observationSetup(project, manifest, replay, true) : undefined;
   const inventory = json(checks.map(c => c.method === "program" ? c :
     [c.id, c.span, c.path, c.destination, c.window, c.population, c.expected]));
+  const protectedReason = retainedChecks(db, identity, inventory, checks);
+  // Refuse a replacement without inserting another pin, running examples
+  // or losing the usable plan. On startup keep read-only diagnosis open.
+  if (proposing && protectedReason) throw new Error(protectedReason);
   // A failed proposal may precede the plan that was actually reviewed.
   // Match the complete inventory rather than the first row for this source.
   const prior = db.prepare("SELECT max(inventory=?) AS matched FROM plans WHERE source=? AND inventory IS NOT NULL")
@@ -272,7 +296,7 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
   const absent = !!manifest?.absentDeletes?.length;
   // The original source cannot change. A program proposal can be repaired
   // before use. Every repair seals a new inventory and needs fresh review.
-  const calibrate = !!manifest && valid(manifest) && !setup?.reason &&
+  const calibrate = !!manifest && !protectedReason && valid(manifest) && !setup?.reason &&
     (prior === 1 || (!absent && (program || prior === null || permitsStatusRepair(project, db, manifest))));
   const complete = calibrate && !absent && !applied;
   const provenance = json({ workspace: project.workspaceId, team: project.teamRunId, checkout: project.cwd,
@@ -377,7 +401,9 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
     const gaps = [];
     for (const c of checks) {
       let reason;
-      if (!c.expected) {
+      if (protectedReason) {
+        reason = protectedReason;
+      } else if (!c.expected) {
         reason = "No independent observation for this clause. Propose a supported check or report this gap.";
         if (configuration?.reason) reason += " " + configuration.reason;
       } else if (!program && !calibrate && prior === 0 && c.method === "http-status") {

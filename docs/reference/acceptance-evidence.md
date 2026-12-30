@@ -169,6 +169,17 @@ command and a command combined with a deletion. It refuses a different
 parent, a later edit, changed controls, scope, source or manifest ID.
 It does not create an acceptance or grant publication.
 
+At `099c8c0` the runner let a command proposal displace an established
+HTTP observation after restart. Run
+`node --test scripts/acceptance/observation-lock.test.mjs` for the
+isolated Git and HTTP check. A local route returned 503 while a command
+printed 200. Both before dispatch and after a failed measurement, a
+restart now preserves the HTTP observation. The refused replacement
+leaves the current pin intact. The same checks survive a second restart,
+and a separate amendment to the private request produces new response
+controls. No acceptance was recorded. Replacing a measured command with
+an easier command is also covered in the unrun signed program trial.
+
 ## Package and build evidence
 
 A Git export at `8d8817c` could not resolve `zod`. The same export could
