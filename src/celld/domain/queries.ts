@@ -66,6 +66,19 @@ export function query(
       };
     }
     case 'list_impacts': {
+      if (payload.finishedChangeId !== undefined) {
+        const id = payload.finishedChangeId;
+        const offset = payload.finishedOffset ?? 0;
+        if (typeof id !== 'string' || !Object.hasOwn(state.changes, id) || typeof offset !== 'number' ||
+            !Number.isSafeInteger(offset) || offset < 0) {
+          return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Select a recorded change and nonnegative offset.') };
+        }
+        const change = state.changes[id]!;
+        const rows = change.finishedOverlaps ?? [];
+        return { ok: true, result: { changeId: id, sender: change.agentId, total: rows.length,
+          finishedOverlaps: rows.slice(offset, offset + 10) as unknown as JsonValue,
+          nextFinishedOffset: offset + 10 < rows.length ? offset + 10 : null } };
+      }
       const targetAgentId = payload.targetAgentId;
       const status = payload.status;
       const impacts = Object.values(state.impacts)

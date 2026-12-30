@@ -103,6 +103,13 @@ export async function hostSigner({ clientUid, guestUid, verifierUid, families, m
 
   async function respond(q) {
     if (q.method === "inspect") return inspect(q);
+    if (q.method === "publication") {
+      requireMatch(managedState && q.workspaceId && q.teamRunId && q.supervisor && q.observedAt &&
+        /^[0-9a-f]{40}$/.test(q.tip) && Array.isArray(q.revisions) && q.revisions.length <= 2048 &&
+        q.revisions.every(id => /^[0-9a-f]{40}$/.test(id)));
+      const { workspaceId, teamRunId, supervisor, tip, revisions, observedAt } = q;
+      return seal({ version: "uc.main-history/1", workspaceId, teamRunId, supervisor, tip, revisions, observedAt });
+    }
     if (q.method === "binding") return seal({ version: "uc.binding/2", challenge: q.challenge,
       workspaceId: q.workspaceId, teamRunId: q.teamRunId, hub: q.hub, base: q.base,
       ...(managedState && { supervisor: q.supervisor, sourceId: q.sourceId }) });

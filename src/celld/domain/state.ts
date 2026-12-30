@@ -127,6 +127,7 @@ export interface WorkChangeV1 {
     assignedTo: string | null;
     supervisor?: string;
     messageId?: string;
+    publishedOn?: string;
   }>;
 }
 

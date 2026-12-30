@@ -19,6 +19,7 @@ const instructions = [
   "A blocking response stays held. End the turn while waiting. The supervisor resumes you after clearance.",
   "If you sent the report, use read_response. Use clear_response only if the answer addresses your objection. Otherwise explain the remaining issue.",
   "Use list_reports for your own objections. Only withdraw_report if an unanswered objection no longer applies. Give the reason.",
+  "If a report matches finished tasks, use read_finished with the changeId and page offset to see all matches.",
   "Use report_change for relevant changes. End with a concise report including tests and blockers.",
 ].join("\n");
 
@@ -109,7 +110,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       released.length ? "These holds were cleared. Resume the assigned work if no other holds remain. " + JSON.stringify(released) : "",
       !w.writeScopes.length ? "Read-only investigation. Use read_source to inspect committed files. Shell and edits are disabled." : "",
       message || w.task].filter(Boolean).join("\n\n");
-    const call = createBridge(hub, w, store);
+    const call = createBridge(hub, w, store, release.publication);
     w.status = "running";
     w.started = false;
     w.hookTrace = {};

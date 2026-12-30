@@ -96,7 +96,11 @@ async function origin(hub, w, changeId) {
   for (;;) {
     const { events } = await hub("readWorkspaceEvents", { ...scope(w), after, limit: 100 });
     const found = events.find(e => e.type === "work_change_recorded" && e.data.change.changeId === changeId);
-    if (found) return found.data.change;
+    if (found) {
+      const { finishedOverlaps, ...change } = found.data.change;
+      if (finishedOverlaps) change.finishedOverlapCount = finishedOverlaps.length;
+      return change;
+    }
     const last = events.at(-1)?.sequence;
     if (!last || last <= after) throw new Error("Could not verify the originating change.");
     after = last;
@@ -136,7 +140,7 @@ function decisionHook(w, input) {
   return result;
 }
 
-export function createBridge(hub, w, save) {
+export function createBridge(hub, w, save, publication) {
   const read = new Map();
   const opened = new Map();
   const responses = new Map();
@@ -209,6 +213,12 @@ export function createBridge(hub, w, save) {
       return readTree(w.cwd, w.base, args.file)?.slice(0, 60000) ?? null;
     }
     if (name === "read_module") return wikiFor(w)?.read(args.module);
+    if (name === "read_finished") {
+      const result = await hub("listImpacts", { ...scope(w), finishedChangeId: args.changeId, finishedOffset: args.offset ?? 0 });
+      if (result.changeId !== args.changeId || result.sender !== w.agentId || !Array.isArray(result.finishedOverlaps) ||
+          result.finishedOverlaps.length > 10) throw new Error("No finished-task list for this worker's change.");
+      return result;
+    }
     if (name === "report_change") {
       if (!args.scopes.every(p => inScope(p, w.writeScopes)) || (!args.scopes.length && !w.contractRefs.length)) {
         throw new Error("Report only the assigned changes.");
@@ -217,15 +227,29 @@ export function createBridge(hub, w, save) {
         const check = await hub("listImpacts", { ...scope(w), targetAgentId: w.agentId, blockingReports: true });
         if (!Array.isArray(check.blockingReports)) throw new Error("This Hub cannot return responses to a managed sender.");
       }
-      const result = await mutate(hub, w, "recordWorkChange", { ...args, contractRefs: w.contractRefs, kind: "implementation" });
-      if (args.severity === "blocking") {
-        for (const { problemId, messageId, supervisor } of result.finishedOverlaps ?? []) {
-          if (!messageId || !supervisor || !(await channel({ problemId, messageId })).some(m =>
-            m.id === messageId && m.agentId === w.agentId && m.recipientAgentId === supervisor &&
-            m.finishedOverlapOf === result.change.changeId && m.delivery?.recordedAt)) {
-            throw new Error("Finished task notification could not be verified for " + problemId);
+      const fields = { ...args, contractRefs: w.contractRefs, kind: "implementation" };
+      const key = digest(fields);
+      const history = await publication?.(w.id + "-" + key);
+      const result = await mutate(hub, w, "recordWorkChange", { ...fields, ...(history && { publication: history }) }, key);
+      if (result.finishedNoticeCount) {
+        // Notification events are the final rows of the same transaction.
+        // Read them in pages even when many supervisors are involved.
+        const last = result.coordination.lastEventSequence;
+        const recipients = new Set();
+        let after = last - result.finishedNoticeCount;
+        while (after < last) {
+          const { events } = await hub("readWorkspaceEvents", { ...scope(w), after, limit: Math.min(100, last - after) });
+          if (!events.length) throw new Error("Missing finished task notice.");
+          for (const e of events) {
+            const m = e.data.message;
+            if (e.sequence !== ++after || e.type !== "message_posted" || m.agentId !== w.agentId ||
+                m.finishedOverlapOf !== result.change.changeId || !m.recipientAgentId || !m.delivery?.recordedAt) {
+              throw new Error("Finished task notification could not be verified.");
+            }
+            recipients.add(m.recipientAgentId);
           }
         }
+        if (recipients.size !== result.finishedNoticeCount) throw new Error("Incorrect supervisor notice count.");
       }
       return result;
     }

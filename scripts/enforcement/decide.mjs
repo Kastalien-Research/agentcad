@@ -8,7 +8,7 @@ import { connectHub } from "../../plugins/unicomplex-impact/hub.mjs";
 import { digest } from "../acceptance/files.mjs";
 import { proposal } from "../acceptance/proposals.mjs";
 import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
-import { commitId, currentMain, delta, oid, ownerBase, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
+import { commitId, currentMain, delta, oid, ownerBase, publishedReviews, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
 import { exercise, measureManaged } from "./observer.mjs";
 
 const id = z.string().min(1).max(768);
@@ -28,6 +28,7 @@ const inspect = z.strictObject({
 });
 const action = z.discriminatedUnion("method", [
   inspect,
+  z.strictObject({ method: z.literal("publication") }),
   z.strictObject({ method: z.literal("binding"), challenge: z.string().uuid() }),
   z.strictObject({ method: z.literal("finish"), reviewId: z.string().uuid(), revision: oid,
     commit: z.string().max(90000).optional() }),
@@ -71,6 +72,7 @@ export function decisions(authority) {
   db.exec("CREATE TABLE IF NOT EXISTS inspections(id TEXT PRIMARY KEY, body TEXT, seal TEXT, packet TEXT);" +
     "CREATE TABLE IF NOT EXISTS completions(id TEXT PRIMARY KEY, envelope TEXT)");
   const permitted = new Map();
+  let publication;
   const save = db.prepare("INSERT INTO inspections VALUES(?,?,?,?)");
   // An arbitrary local HEAD, a pack in the mirror or a signed result that
   // never reached the cell cannot authorize a successor.
@@ -140,6 +142,17 @@ export function decisions(authority) {
   async function decide(raw) {
     const q = action.parse(raw);
     authority.check();
+    if (q.method === "publication") {
+      if (!policy.managedSource || !policy.trustedMain || !policy.supervisor) hold();
+      if (publication && Date.now() - publication.at < 30000) return publication.envelope;
+      const history = publishedReviews(policy);
+      authority.check();
+      const at = Date.now();
+      const envelope = await request({ method: "publication", ...history, observedAt: at,
+        supervisor: policy.supervisor, workspaceId: policy.workspaceId, teamRunId: policy.teamRunId });
+      publication = { at, envelope };
+      return envelope;
+    }
     if (q.method === "binding") return request({ method: "binding", challenge: q.challenge,
       workspaceId: policy.workspaceId, teamRunId: policy.teamRunId, hub: policy.hub, base: policy.base,
       ...(policy.managedSource && { supervisor: policy.supervisor, sourceId: digest(policy.managedSource) }) });

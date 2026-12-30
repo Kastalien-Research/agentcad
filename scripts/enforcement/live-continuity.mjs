@@ -254,19 +254,24 @@ try {
     assert.equal(p.output.attempt, finished.attempt);
     const later = await project.hub("recordWorkChange", { workspaceId: project.workspaceId, agentId: reporter,
       command: { id: randomUUID(), teamRunId: project.teamRunId }, kind: "review", severity: "blocking",
-      summary: "Check for obsolete leases after completion.", scopes: ["label.txt"] });
+      summary: "Check for obsolete leases after completion.", scopes: ["label.txt"],
+      publication: { signed: JSON.stringify({ version: "uc.main-history/1", workspaceId: project.workspaceId,
+        teamRunId: project.teamRunId, supervisor: project.agentId, observedAt: Date.now(), tip: review.head,
+        revisions: [review.head] }), signature: "0".repeat(128) } });
+    assert.equal(later.publishedCount, 0, "An invalid publication observation suppressed the warning.");
     assert.deepEqual(later.impactIds, [], "An archived worker received a new hold.");
     assert.match(later.notice, /No one was held/);
     assert.deepEqual(later.finishedOverlaps.map(o => o.problemId).sort(), [...rows.map(r => r.p.id), p.id].sort());
-    for (const overlap of later.finishedOverlaps) {
-      const { messages } = await project.hub("readChannel", { agentId: project.agentId, workspaceId: project.workspaceId,
-        problemId: overlap.problemId, messageId: overlap.messageId });
-      assert.equal(messages.length, 1);
-      assert.equal(messages[0].finishedOverlapOf, later.change.changeId);
-      assert.equal(messages[0].recipientAgentId, project.agentId);
-      assert.equal(messages[0].agentId, reporter);
-      assert.ok(messages[0].delivery.recordedAt && messages[0].content.includes(overlap.problemId));
-    }
+    assert.equal(later.finishedNoticeCount, 1);
+    assert.equal(later.finishedOverlapCount, index + 1);
+    assert.equal(later.finishedOverlaps[0].problemId, p.id);
+    const { messages } = await project.hub("readChannel", { agentId: project.agentId, workspaceId: project.workspaceId,
+      problemId: p.id, messageId: later.finishedOverlaps[0].messageId });
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].finishedOverlapOf, later.change.changeId);
+    assert.equal(messages[0].recipientAgentId, project.agentId);
+    assert.equal(messages[0].agentId, reporter);
+    assert.ok(messages[0].delivery.recordedAt && later.finishedOverlaps.every(o => messages[0].content.includes(o.problemId)));
     log("finished overlaps with supervisor notification", { change: later.change.changeId, tasks: later.finishedOverlaps });
     assert.deepEqual(await problem(project, w), p);
     checkApproval(trial, w, p, source, label);
