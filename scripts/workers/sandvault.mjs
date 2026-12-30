@@ -26,8 +26,8 @@ function args(...argv) {
 
 // Read no project files until a fresh, authenticated guest probe succeeds.
 // The bundle includes the MCP SDK and the same target resolver as the wiki.
-function install() {
-  const bytes = buildSync({ entryPoints: [join(import.meta.dirname, "guest.mjs")],
+function install(entry) {
+  const bytes = buildSync({ entryPoints: [entry],
     write: false, platform: "node", target: "node22", bundle: true, format: "cjs" }).outputFiles[0].contents;
   const hash = createHash("sha256").update(bytes).digest("hex");
   const file = join(root, "unicomplex", hash + ".cjs");
@@ -55,11 +55,19 @@ export function verifyIdentity(data) {
 }
 
 const reply = z.object({ type: z.literal("result"), session: z.string().uuid(),
+  model: z.string().max(256).optional(),
+  usage: z.object({ input: z.number().int().nonnegative(), cached: z.number().int().nonnegative(),
+    output: z.number().int().nonnegative() }).strict().optional(),
   tools: z.number().int().nonnegative(), modelTurns: z.number().int().nonnegative(),
   answer: z.string().max(12000).optional() }).strict();
 
 export function sandvault() {
-  const script = install();
+  return guestProgram(join(import.meta.dirname, "managed-guest.mjs")).transport;
+}
+
+// Host code selects the bundle at build time, before any project input.
+export function guestProgram(entry) {
+  const script = install(entry);
   const command = (mode, w, ...extra) => args(script, mode, host, z.string().uuid().parse(w.teamRunId),
     z.string().uuid().parse(w.id), z.string().regex(/^[0-9a-f]{40}$/).parse(w.base), ...extra);
   function probe(client) {
@@ -146,10 +154,14 @@ export function sandvault() {
       lines.close();
     }
   }
-  function snapshot(w) {
-    const input = JSON.stringify({ edits: w.edits ?? [], writeScopes: w.writeScopes });
-    return verifyIdentity(JSON.parse(execFileSync(sv, command("snapshot", w), { ...options, input, timeout: 30000 })));
+  function invoke(mode, w, data) {
+    const input = JSON.stringify(data);
+    return verifyIdentity(JSON.parse(execFileSync(sv, command(mode, w), { ...options, input, timeout: 30000 })));
   }
-  return { probe, prepare, run, snapshot, exportBundle: (w, head, file) =>
+  function snapshot(w) {
+    return invoke("snapshot", w, { edits: w.edits ?? [], writeScopes: w.writeScopes });
+  }
+  const transport = { probe, prepare, run, snapshot, exportBundle: (w, head, file) =>
     transfer(command("export", w, head), createWriteStream(file, { mode: 0o600, flags: "wx" }), false) };
+  return { invoke, transport };
 }
