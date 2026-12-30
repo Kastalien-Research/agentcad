@@ -1,13 +1,19 @@
 // Trusted operator process. It measures the work and maintains a private
 // pipe to the reviewer. Neither the supervisor nor a client holds the pipe.
-import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, join, sep } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
+import { dirname, isAbsolute, join, sep } from "node:path";
 import { reviewSession } from "./review-session.mjs";
 import { z } from "zod/v4";
 import { oid } from "./snapshot.mjs";
+import { original } from "../acceptance/files.mjs";
 
 const id = z.string().trim().min(1).max(512);
 const uid = z.number().int().positive();
+const enrollment = z.strictObject({
+  workspaceId: id, teamRunId: id, supervisor: id, credential: id,
+  hub: z.string().regex(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/modern$/),
+});
 const application = z.array(z.string().regex(/^[a-zA-Z0-9_./:=+-]+$/)).min(1).max(12).refine(
   ([binary, ...args]) => {
     const script = binary.startsWith("./") ? binary.slice(2) :
@@ -17,12 +23,14 @@ const application = z.array(z.string().regex(/^[a-zA-Z0-9_./:=+-]+$/)).min(1).ma
   });
 const config = z.strictObject({
   clientUid: uid, guestUid: uid, repository: id.optional(), base: oid.optional(),
+  trustedMain: z.string().regex(/^https:\/\/[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/).optional(),
   workspaceId: id.optional(), teamRunId: id.optional(), hub: z.string().regex(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/modern$/).optional(),
   applications: z.array(application).max(4).default([]),
   // A family binding must be independently provisioned. Without one the
   // service obtains both reviews, serially, regardless of the client's label.
   families: z.record(id, z.enum(["claude", "codex"])).default({}),
   managedSource: z.string().min(1).max(64000).refine(v => !!v.trim()).optional(),
+  managedRequest: id.optional(),
   supervisor: id.optional(),
   managedChecks: z.array(z.json()).max(128).optional(),
 });
@@ -36,6 +44,40 @@ function owned(name, directory, mode = 0o077) {
   return s;
 }
 
+// Only explicit managed setup binds the freshly joined host supervisor
+// to its own protected Hub. Never update a previous binding in place.
+export function bindManaged(pin, project, credential) {
+  const state = dirname(pin.socket);
+  owned(state, true);
+  owned(credential, false);
+  const file = join(state, "enrollment.json");
+  const value = enrollment.parse({ workspaceId: project.workspaceId, teamRunId: project.teamRunId,
+    supervisor: project.agentId, hub: project.url, credential });
+  const raw = JSON.stringify(value);
+  if (!lstatSync(file, { throwIfNoEntry: false })) writeFileSync(file, raw, { flag: "wx", mode: 0o600 });
+  owned(file, false);
+  if (readFileSync(file, "utf8") !== raw) throw new Error("Existing verifier enrollment differs. Preserved.");
+}
+
+// A crash can leave a socket inode. Never unlink a live service, a link,
+// another user's listener or a path that changed during the probe.
+async function checkSocket(socket) {
+  if (Buffer.byteLength(socket) > 100) throw new Error("Verifier socket path too long.");
+  const was = lstatSync(socket, { throwIfNoEntry: false });
+  if (!was) return;
+  const busy = () => new Error("Verifier socket is occupied.");
+  if (!was.isSocket() || was.uid !== process.getuid() || was.mode & 0o077 || was.nlink !== 1) throw busy();
+  await new Promise((resolve, reject) => {
+    const probe = connect(socket);
+    probe.setTimeout(1500, () => probe.destroy(busy()));
+    probe.once("connect", () => { probe.destroy(); reject(busy()); });
+    probe.once("error", e => e.code === "ECONNREFUSED" ? resolve() : reject(e));
+  });
+  const now = lstatSync(socket);
+  if (!now.isSocket() || was.dev !== now.dev || was.ino !== now.ino || was.ctimeMs !== now.ctimeMs) throw busy();
+  unlinkSync(socket);
+}
+
 export async function openAuthority(state) {
   if (!process.execArgv.includes("--disable-sigusr1") || process.execArgv.length !== 1 || process.env.NODE_OPTIONS) {
     throw new Error("Use node --disable-sigusr1 with no inspector, preloads or NODE_OPTIONS.");
@@ -43,18 +85,37 @@ export async function openAuthority(state) {
   owned(state, true);
   const settings = join(state, "policy.json");
   owned(settings, false);
-  const raw = readFileSync(settings, "utf8");
-  const policy = config.parse(JSON.parse(raw));
+  const installed = join(state, "enrollment.json");
+  function readBinding() {
+    if (!lstatSync(installed, { throwIfNoEntry: false })) return;
+    owned(installed, false);
+    return enrollment.parse(JSON.parse(readFileSync(installed, "utf8")));
+  }
+  let linked = readBinding();
+  function settingsAt(contents, binding) {
+    const result = config.parse(JSON.parse(contents));
+    if (result.managedRequest) {
+      if (result.managedSource) throw new Error("Use a single operator source.");
+      owned(result.managedRequest, false);
+      result.managedSource = original(result.managedRequest, realpathSync(join(import.meta.dirname, "../..")));
+      if (!result.managedSource.trim()) throw new Error("Empty operator request.");
+    }
+    if (!binding) return result;
+    const { credential, ...actor } = binding;
+    if (!result.managedSource || Object.keys(actor).some(k => result[k] && actor[k] !== result[k])) {
+      throw new Error("Managed project identity differs from verifier policy.");
+    }
+    return { ...result, ...actor };
+  }
+  const policy = settingsAt(readFileSync(settings, "utf8"), linked);
   const repo = realpathSync(join(import.meta.dirname, "../.."));
   if ([repo, "/Users/Shared"].some(root => state === root || state.startsWith(root + sep))) {
     throw new Error("Keep private verifier state outside repositories and shared folders.");
   }
   const socket = join(state, "review.sock");
-  if (Buffer.byteLength(socket) > 100 || lstatSync(socket, { throwIfNoEntry: false })) {
-    throw new Error("Verifier socket path is too long or already occupied.");
-  }
-  const credential = join(state, "hub-token");
+  await checkSocket(socket);
   function token() {
+    const credential = linked?.credential ?? join(state, "hub-token");
     if (!existsSync(credential)) return "";
     owned(credential, false);
     const value = readFileSync(credential, "utf8").trim();
@@ -65,7 +126,9 @@ export async function openAuthority(state) {
   const issued = { ...policy, verifierUid: reviewer.verifierUid, state };
   let bound, credentialPin;
   const check = () => {
-    if (!bound || readFileSync(settings, "utf8") !== bound || token() !== credentialPin) {
+    if (!bound || readFileSync(settings, "utf8") !== bound ||
+        (issued.managedRequest && original(issued.managedRequest, repo) !== issued.managedSource) ||
+        JSON.stringify(readBinding()) !== JSON.stringify(linked) || token() !== credentialPin) {
       throw new Error("Verifier configuration changed or enrollment incomplete.");
     }
   };
@@ -75,9 +138,11 @@ export async function openAuthority(state) {
     if (bound) throw new Error("This verifier is already bound.");
     owned(settings, false);
     const contents = readFileSync(settings, "utf8");
-    const next = config.parse(JSON.parse(contents));
+    linked = readBinding();
+    const next = settingsAt(contents, linked);
     const { workspaceId, teamRunId, hub, repository, base } = next;
     if (!workspaceId || !teamRunId || !hub || !repository || !base ||
+        !!policy.managedSource !== !!next.managedSource || (next.managedSource && !next.supervisor) ||
         Object.keys(policy).some(k => JSON.stringify(next[k]) !== JSON.stringify(policy[k]))) {
       throw new Error("Only previously absent enrollment fields may be bound.");
     }
@@ -89,6 +154,7 @@ export async function openAuthority(state) {
     }
     Object.assign(issued, next);
     credentialPin = token();
+    if (next.managedSource && !credentialPin) throw new Error("Managed verifier requires its protected Hub binding.");
     bound = contents;
   }
   try {

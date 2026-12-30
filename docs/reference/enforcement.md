@@ -2,10 +2,11 @@
 
 **Draft only. Do not deploy.** The earlier implementation allowed an
 ordinary application to read the host signing key and approve its own work.
-The replacement has no private key file. The two-profile approval path
-still needs independent direct use, including a real attempt to get a
-false approval from another process in the review profile. Earlier proofs
-using the host key do not qualify this version.
+Managed installations now keep a persistent key on the trusted host. Only
+the verifier runs the signing code. The worker and reviewer must run under
+different SandVault users. A real worker denial, an honest approval and
+a second accepted commit after restart are still outstanding. Earlier
+single-account proofs do not qualify this version.
 
 A problem stays open until the cell verifies a review for the exact output,
 owner, workspace, intent generation and team run. The owner must hold an
@@ -17,17 +18,21 @@ backend cannot issue new verified terminal results.
 
 | Process | Authority |
 | --- | --- |
-| Ordinary Claude Code or Codex | Requests a review from a native hook. Its local stdout record triggers a check and cannot grant one. |
+| Ordinary compatibility deployment | Requests a review from a native hook. Its local stdout record triggers a check and cannot grant one. |
 | Managed worker | Runs in the existing SandVault `default` profile. Has no publication key. |
-| Operator's verifier | Reads the assignment from celld, reconstructs the changes against an independently pinned Git base, measures the output, verifies the review and signs with a process-lifetime, non-extractable host key. |
+| Operator's verifier | Reads the assignment from celld, reconstructs the changes against an independently pinned Git base, measures the output, verifies the review and signs with the private host identity. |
 | SandVault `review` process | Runs the real opposite-family reviewer. Publishes the public descriptor and returns a fresh native judgment on a private pipe. It receives no signing capability. |
 | Workspace cell | Checks the signature against its deployed public key and rechecks assignment and blocking impacts at the write. |
 
-The host verifier generates the Ed25519 key in memory. Only the host
+In a managed installation the host verifier persists an Ed25519 key at
+`managed-signing.pk8` (0600) in its private directory (0700). Each process
+imports the key with export disabled. **All code with the host user's full
+privileges is trusted and can read this file.** Do not run candidate code
+or an unsupervised coding client with those privileges. Only the host
 evaluates citations, records eligibility, issues permits and signs. Its
 private channel sends the review process a challenge and the review
 packet. The client cannot request a signature on that channel. The cell
-requires a version 3 descriptor and binds the host signer and reviewer
+requires a version 4 descriptor and binds the host signer and reviewer
 to separate identities. Changing a client descriptor cannot replace the
 public key of a running cell.
 
@@ -60,38 +65,67 @@ does not build a profile. The launch uses `--no-build` and has no fallback.
 Both native CLIs must have their own working login in `review`. Do not
 copy a host login or Hub token to either guest.
 
-The verifier runs outside both clients. Use a private directory (0700)
-outside the checkout. Its `policy.json` (0600) starts with the observed
-numeric `clientUid`, `guestUid` and the application's approved argument
-lists, for example `"applications": [["node", "app.cjs"]]`. The operator
-selects these in advance. The client cannot substitute a test command.
-For managed work, preserve the exact original request as `managedSource`,
-including trailing newlines. The reviewer receives the source, candidate
-changes and independently collected evidence. Keep secrets out of all three.
+### Managed installations
 
-Run the following from the operator's terminal with a Node release that
-supports `--disable-sigusr1`.
+Use an operator-owned directory (0700) outside the checkout and shared
+workspaces. Keep its canonical path short enough for a Unix socket. In
+`policy.json` (0600) supply the numerical `clientUid` and `guestUid`, a
+private self-contained bare Git mirror path as `repository`, a trusted
+initial commit as `base`, and the absolute path to the original private
+request as `managedRequest`. Alternatively `managedSource` can contain its
+exact text. Pin one request per supervisor run. A changed request holds the
+running verifier. Start a new supervisor after changing the request. Keep
+secrets out of requests, diffs and observations.
+
+With the two profiles already available, the following commands prepare
+a **disposable** deployment. Setup **rebuilds the target Hub** and installs
+client and Git hooks. Keep this separate from a standing installation.
 
 ```sh
-node --disable-sigusr1 scripts/enforcement/verifier.mjs serve /private/path/to/state
+export UNICOMPLEX_VERIFIER_STATE=/private/path/to/state
+./scripts/setup-project.sh --sandvault /absolute/path/to/project
+pnpm supervisor codex /absolute/path/to/project --request /private/path/to/request
 ```
 
-The verifier prints the path of the new public descriptor. In a separate
-trusted terminal set `UNICOMPLEX_REVIEW_KEY_FILE` to that path before
-`./scripts/setup-project.sh /absolute/path/to/project`. Setup **rebuilds the
-Hub**. It pins the descriptor, mounts the public key for the cell deployer
-and installs Git pre-commit and pre-push checks. A missing descriptor
-or a different existing pin stops setup. Never replace a standing Hub.
-Use `--host-only` only for an authorized host-only deployment.
+Setup records the verified supervisor, workspace, team run and Hub
+credential location in `enrollment.json`. It pins the public descriptor,
+enables the managed route for all worktrees of this enrollment and never
+creates a vault. Host tools in managed mode are restricted to Unicomplex
+coordination. Native editing, shell, unknown tools and other host sessions
+are denied. Stop remains available. These hooks cannot prevent an operator
+running a different program or disabling the plugin outside a session.
 
-Before review, supply the verified `workspaceId`, `teamRunId`, loopback
-`hub` URL ending in `/mcp/modern`, operator-owned self-contained bare
-Git mirror path `repository` and 40-digit starting commit `base` in the
-policy. For managed work include `supervisor` with the actual supervisor
-agent ID. A protected Hub needs its credential at `hub-token` (0600) in the
-operator directory. Type `bind` on the verifier terminal to confirm the
-initial enrollment. A fully populated policy binds at startup. Existing
-fields cannot be changed at bind. Subsequent policy changes hold review.
+The supervisor opens the verifier on the first review, checks a signed
+challenge against the pinned key, supervisor, request and workspace, and
+closes its own child on exit. A subsequent request can start the verifier
+again after a crash. A healthy operator-started verifier is reused. A busy
+or mismatched service prevents approval. The same protected key and descriptor
+survive a restart. Missing, changed or insecure key material requires operator
+recovery. An unfinished inspection must run again after restart.
+
+The verifier keeps reconstructed Git objects in the private mirror. A new
+base must match the original pin, an earlier signed resolution read back
+from this workspace and the local review journal, or the actual tip of
+`refs/heads/main` fetched from the operator's optional `trustedMain` HTTPS
+repository URL. Fast-forward history is required after the first fetch.
+Configure branch protection and any required authentication on that trusted
+upstream independently. The verifier never uses the applicant's remote.
+A manual commit is allowed locally. To use it as a new base, bring it
+through the trusted main branch or establish a new operator-approved base.
+
+### Ordinary compatibility installations
+
+Keep these physically separate from trusted managed hosts. A compatibility
+deployment uses an ephemeral key. No private key is written for it. It
+cannot grant a managed result or replace a managed pin. Its operator runs
+`node --disable-sigusr1 scripts/enforcement/verifier.mjs serve /private/path/to/state`
+and supplies the printed public descriptor as `UNICOMPLEX_REVIEW_KEY_FILE`
+to the separately authorized `--host-only` installation. Supply the verified
+`workspaceId`, `teamRunId`, loopback `hub` ending in `/mcp/modern`, `base`,
+`repository` and approved `applications` in the private policy, for example
+`"applications": [["node", "app.cjs"]]`. A fully populated policy binds
+at startup. Only the operator terminal can confirm newly supplied enrollment
+fields with `bind`. Keep any protected Hub token in `hub-token` (0600).
 
 For disposable trials set `UC_TRIAL_PUBLIC_DESCRIPTOR` instead. The trial
 drivers use independent state and print binding details for completion
@@ -210,13 +244,16 @@ Interactive owner authentication still needs a live operator trial.
 ## Trust boundary and verification
 
 **Outstanding limits.** Only one pinned project, base and active review
-session are supported per isolated deployment. Exiting the host verifier
-destroys the private key. A lost guest connection stops new approvals. Existing records and public keys remain, but
-new work requires a fresh trusted pin and deployment. A restart cannot
-re-authorize old permits. The Git snapshot currently covers regular
+session are supported per isolated deployment. Restarting an ordinary
+compatibility verifier requires a new pin and isolated deployment. Managed
+deployments persist their operator identity. The Git snapshot currently covers regular
 files, at most 256 changes and 10 MiB of base64 content. The application
 export allows at most 1,024 files and 8 MiB. Larger trees, links, merge
-commits and unsupported observations remain unverified.
+commits and unsupported observations remain unverified. The ordinary runner
+exports tracked bytes into a fresh default guest. It supports self-contained
+programs and preinstalled runtimes. It does not install dependencies, build
+the target or monitor a long-running server. The managed exact-file runner
+measures the stored bytes. Other application types need a dedicated runner.
 
 The installed operators, deployment control, running processes, native
 binaries, authenticated accounts and application environment must be

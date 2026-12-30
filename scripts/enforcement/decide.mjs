@@ -7,7 +7,7 @@ import { z } from "zod/v4";
 import { connectHub } from "../../plugins/unicomplex-impact/hub.mjs";
 import { digest } from "../acceptance/files.mjs";
 import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
-import { commitId, delta, oid, snapshot } from "./snapshot.mjs";
+import { commitId, currentMain, delta, oid, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
 import { exercise, measureManaged } from "./observer.mjs";
 
 const id = z.string().min(1).max(768);
@@ -70,8 +70,31 @@ export function decisions(authority) {
     "CREATE TABLE IF NOT EXISTS completions(id TEXT PRIMARY KEY, envelope TEXT)");
   const permitted = new Map();
   const save = db.prepare("INSERT INTO inspections VALUES(?,?,?,?)");
+  // An arbitrary local HEAD, a pack in the mirror or a signed result that
+  // never reached the cell cannot authorize a successor.
+  async function trustedBase(hub, q) {
+    if (q.base === policy.base) return true;
+    const { problems } = await hub.data("listProblems", { ...identity(q), status: "resolved" });
+    for (const p of problems) {
+      if (p.status !== "resolved" || p.output?.revision !== q.base || !p.completion) continue;
+      const row = db.prepare("SELECT i.body, i.seal, c.envelope FROM inspections i JOIN completions c ON c.id=i.id WHERE i.id=?")
+        .get(p.output.reviewId);
+      if (!row) continue;
+      const stored = JSON.parse(row.envelope);
+      if (p.completion.signature !== stored.signature || p.completion.signed !== stored.signed) continue;
+      const claim = verified(authority.pub, stored);
+      const r = verified(authority.pub, { signed: row.body, signature: row.seal });
+      if (claim.version !== "uc.review/2" || r.version !== "uc.inspection/2" || !r.report.approved ||
+          !["managed", "commit"].includes(r.kind) || claim.workspaceId !== policy.workspaceId ||
+          claim.teamRunId !== policy.teamRunId || claim.reviewId !== r.id || p.output.reviewId !== r.id ||
+          claim.agentId !== p.assignedTo || claim.update.problemId !== p.id || claim.update.status !== "resolved" ||
+          claim.update.output.revision !== q.base || claim.update.output.tree !== r.tree || p.output.tree !== r.tree) continue;
+      if (retainedRevision(policy, r, q.base)) return true;
+    }
+    return currentMain(policy, q.base);
+  }
   async function review(hub, q) {
-    if (q.workspaceId !== policy.workspaceId || q.teamRunId !== policy.teamRunId || q.base !== policy.base) hold();
+    if (q.workspaceId !== policy.workspaceId || q.teamRunId !== policy.teamRunId) hold();
     const named = Object.hasOwn(policy.families, q.agentId) ? policy.families[q.agentId] : null;
     if (named && named !== q.host) hold();
     const fact = await current(hub, q);
@@ -81,7 +104,8 @@ export function decisions(authority) {
     if (managed && (!policy.managedSource || policy.supervisor !== c.supervisor || c.supervisor === q.agentId ||
         c.sourceId !== digest(policy.managedSource))) hold();
     if (c.kind === "report" ? q.files.length !== 0 : !q.files.length) hold();
-    const packet = snapshot(policy, q, fact.scopes, state => {
+    if (!await trustedBase(hub, q)) hold();
+    const packet = snapshot({ ...policy, base: q.base }, q, fact.scopes, state => {
       if (managed && commitId(state.dir, c.commit, q.tree, q.base) !== c.revision) hold();
       const observations = managed ? measureManaged(policy, state) : exercise(policy, state);
       if (!observations.length || (c.kind === "report" && observations.length !== 1)) hold();
@@ -104,7 +128,9 @@ export function decisions(authority) {
     save.run(record.id, receipt.signed, receipt.signature, JSON.stringify({ packet, reports }));
     const row = db.prepare("SELECT body,seal FROM inspections WHERE id=?").get(record.id);
     if (row?.body !== receipt.signed || row.seal !== receipt.signature) hold();
-    if (record.report.approved) permitted.set(record.id, digest(record));
+    for (const [id, prior] of permitted) if (prior.expires <= Date.now()) permitted.delete(id);
+    if (record.report.approved) permitted.set(record.id,
+      { hash: digest(record), files: q.files, commit: c.commit, expires: record.at + 900000 });
     return receipt;
   }
 
@@ -112,14 +138,15 @@ export function decisions(authority) {
     const q = action.parse(raw);
     authority.check();
     if (q.method === "binding") return request({ method: "binding", challenge: q.challenge,
-      workspaceId: policy.workspaceId, teamRunId: policy.teamRunId, hub: policy.hub, base: policy.base });
+      workspaceId: policy.workspaceId, teamRunId: policy.teamRunId, hub: policy.hub, base: policy.base,
+      ...(policy.managedSource && { supervisor: policy.supervisor, sourceId: digest(policy.managedSource) }) });
     const hub = connectHub(policy.hub, authority.token());
     if (q.method === "inspect") return review(hub, q);
     const row = db.prepare("SELECT body, seal FROM inspections WHERE id=?").get(q.reviewId);
     if (!row) hold();
     const r = verified(authority.pub, { signed: row.body, signature: row.seal });
     if (!r.report.approved || r.id !== q.reviewId || r.workspaceId !== policy.workspaceId ||
-        r.teamRunId !== policy.teamRunId || r.base !== policy.base || r.kind === "report" && q.method === "permit") hold();
+        r.teamRunId !== policy.teamRunId || r.kind === "report" && q.method === "permit") hold();
     const prior = db.prepare("SELECT envelope FROM completions WHERE id=?").get(r.id);
     const pushing = q.method === "permit" && q.action === "push";
     // Lost response after sealing. Only replay that same, still-current
@@ -132,27 +159,37 @@ export function decisions(authority) {
           r.assignment !== digest(await current(hub, r))) hold();
       return envelope;
     }
-    if (!pushing && (permitted.get(r.id) !== digest(r) || r.at + 900000 < Date.now() || prior ||
+    const candidate = permitted.get(r.id);
+    if (!pushing && (candidate?.hash !== digest(r) || r.at + 900000 < Date.now() || prior ||
         r.assignment !== digest(await current(hub, r)))) hold();
     if (q.method === "permit") {
       if (q.tree !== r.tree || !q.worktree.startsWith("/")) hold();
       if (pushing) {
         if (!prior) hold();
         const problem = await current(hub, r, true);
+        const stored = JSON.parse(prior.envelope);
+        const claim = verified(authority.pub, stored);
         if (problem.output?.reviewId !== r.id || problem.output.revision !== q.head ||
-            problem.completion?.signature !== JSON.parse(prior.envelope).signature) hold();
+            problem.completion?.signature !== stored.signature || problem.completion?.signed !== stored.signed ||
+            claim.reviewId !== r.id || claim.update.output.revision !== q.head || claim.update.output.tree !== r.tree ||
+            claim.workspaceId !== policy.workspaceId || claim.teamRunId !== policy.teamRunId) hold();
         if (r.kind === "managed") {
           if (q.agentId !== r.supervisor || q.agentId !== policy.supervisor ||
               (await hub.attention(identity({ ...r, agentId: q.agentId }))).some(i => i.severity === "blocking")) hold();
         }
       } else if (r.kind !== "commit" || r.base !== q.head) hold();
       if (r.kind !== "managed" && (q.agentId !== r.agentId || q.host !== r.host || q.session !== r.session)) hold();
-      return request({ ...q, id: randomUUID() });
+      return request({ ...q, id: randomUUID(), ...(pushing && { accepted: { r, revision: q.head } }) });
     }
 
     if (r.kind === "commit") {
       if (!q.commit || commitId(policy.repository, q.commit, r.tree, r.base) !== q.revision) hold();
     } else if (q.commit || r.report.revision !== q.revision) hold();
+    if (r.kind !== "report") {
+      if (!retainRevision(policy, r, candidate.files, candidate.commit ?? q.commit, q.revision)) hold();
+      authority.check();
+      if (r.assignment !== digest(await current(hub, r))) hold();
+    }
     const completion = await request({ method: "finish", reviewId: r.id, revision: q.revision });
     const seal = verified(authority.pub, completion);
     if (seal.version !== "uc.review/2" || seal.reviewId !== r.id || seal.update.output.tree !== r.tree ||

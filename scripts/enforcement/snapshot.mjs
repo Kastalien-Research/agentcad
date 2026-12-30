@@ -70,6 +70,46 @@ export function snapshot(policy, input, scopes, visit) {
   }
 }
 
+// Keep only independently reconstructed objects. This ref prevents garbage
+// collection. Its presence cannot establish that the Hub saved a resolution.
+export function retainRevision(policy, receipt, files, commit, revision) {
+  const { base, tree } = receipt;
+  const name = oid.parse(revision);
+  snapshot({ ...policy, base }, { base, tree, files }, files.map(f => f.path), ({ dir }) => {
+    if (commitId(dir, commit, tree, base) !== name) throw new Error("Review commit changed.");
+    const stored = git(dir, ["hash-object", "-w", "-t", "commit", "--stdin"], bytes(commit)).toString().trim();
+    if (stored !== name) throw new Error("Incomplete review commit.");
+    const pack = git(dir, ["pack-objects", "--threads=1", "--stdout", "--revs"], name + "\n^" + base + "\n");
+    git(policy.repository, ["index-pack", "--strict", "--stdin"], pack);
+    git(policy.repository, ["update-ref", "refs/unicomplex/reviews/" + name, name]);
+  });
+  return retainedRevision(policy, receipt, name);
+}
+
+export function retainedRevision(policy, receipt, revision) {
+  const name = oid.parse(revision);
+  const actual = git(policy.repository, ["rev-parse", "--verify", "refs/unicomplex/reviews/" + name]).toString().trim();
+  const raw = git(policy.repository, ["cat-file", "commit", name]).toString("base64");
+  return actual === name && commitId(policy.repository, raw, receipt.tree, receipt.base) === name;
+}
+
+// The operator selects the upstream in advance. A request can provide only
+// an object ID. Do not use the submitting checkout's remotes or FETCH_HEAD.
+export function currentMain(policy, revision) {
+  if (!policy.trustedMain) return false;
+  const name = oid.parse(revision);
+  const ref = "refs/unicomplex/upstream/main";
+  const previous = git(policy.repository, ["for-each-ref", "--format=%(objectname)", ref]).toString().trim();
+  git(policy.repository, ["-c", "protocol.allow=never", "-c", "protocol.https.allow=always",
+    "-c", "http.followRedirects=false", "fetch", "--no-tags", "--no-auto-maintenance",
+    "--no-recurse-submodules", "--no-write-fetch-head", policy.trustedMain,
+    "refs/heads/main:refs/unicomplex/incoming/main"]);
+  const tip = git(policy.repository, ["rev-parse", "--verify", "refs/unicomplex/incoming/main^{commit}"]).toString().trim();
+  if (previous) git(policy.repository, ["merge-base", "--is-ancestor", oid.parse(previous), oid.parse(tip)]);
+  git(policy.repository, ["update-ref", ref, oid.parse(tip), previous || "0".repeat(40)]);
+  return tip === name;
+}
+
 // Build a data-only export for the verifier's isolated application account.
 // Refuse links, gitlinks, collisions and partial exports. Never execute the
 // candidate on the signing account.

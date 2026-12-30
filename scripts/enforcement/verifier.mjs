@@ -46,14 +46,20 @@ const server = createServer({ requestTimeout: 15000, headersTimeout: 5000 }, asy
 server.maxConnections = 4;
 server.listen(socket, () => {
   chmodSync(socket, 0o600);
-  console.log("Independent review profile ready.", authority.publication);
+  if (process.send) process.send({ ready: authority.publication });
+  else console.log("Independent review profile ready.", authority.publication);
 });
-let prompt;
+let prompt, stopping = false;
 function stop() {
+  if (stopping) return;
+  stopping = true;
   server.close(() => service.close());
   prompt?.close();
   authority.close();
+  if (process.connected) process.disconnect();
 }
+authority.lost.then(stop);
+if (process.send) process.once("disconnect", stop);
 server.once("error", error => { stop(); console.error(error.message); process.exitCode = 1; });
 for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, stop);
 if (process.stdin.isTTY && process.stdout.isTTY) {

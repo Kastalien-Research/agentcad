@@ -5,8 +5,9 @@ import { dirname, join, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import { authority } from "../enforcement/key.mjs";
+import { bindManaged } from "../enforcement/authority.mjs";
 import { installGitChecks } from "../enforcement/install-git.mjs";
-import { enableProject, projectEndpoint, projectLocation, supervisorSession } from "../../plugins/unicomplex-impact/project.mjs";
+import { enableProject, managedEnrollment, markManaged, projectEndpoint, projectLocation, supervisorSession } from "../../plugins/unicomplex-impact/project.mjs";
 
 const repo = resolve(import.meta.dirname, "../..");
 
@@ -58,7 +59,8 @@ export async function protectedHub(url, token) {
 export async function setup(cwd) {
   execFileSync("git", ["rev-parse", "--verify", "HEAD^{commit}"], { cwd });
   if (realpathSync(cwd) !== projectLocation(cwd).worktree) throw new Error("Select a Git project root.");
-  const { publicFile } = authority(cwd, true);
+  const { publicFile, managed } = authority(cwd, true);
+  if (!managed && managedEnrollment(projectLocation(cwd))) throw new Error("A managed deployment cannot be downgraded.");
   const { file, token } = hostKey(cwd, true);
   const port = process.env.UNICOMPLEX_HUB_PORT || "1731";
   const url = "http://127.0.0.1:" + port + "/mcp/modern";
@@ -75,7 +77,13 @@ export async function setup(cwd) {
   }
   if (!enrolled || projectLocation(cwd).previous) enableProject(cwd, url);
   installGitChecks(cwd);
-  return connectProject(cwd);
+  const actor = await connectProject(cwd);
+  if (managed) {
+    bindManaged(authority(cwd), actor, file);
+    markManaged(cwd, actor);
+    actor.managed = true;
+  }
+  return actor;
 }
 
 export async function connectProject(cwd) {
@@ -86,6 +94,9 @@ export async function connectProject(cwd) {
   const project = projectLocation(cwd);
   if (realpathSync(cwd) !== project.worktree || !project.id) throw new Error("Select an enrolled project root.");
   const actor = await supervisorSession(cwd);
+  const enrollment = managedEnrollment(project);
+  if (enrollment && (enrollment.supervisor !== actor.agentId || enrollment.workspaceId !== actor.workspaceId ||
+      !authority(cwd).managed)) throw new Error("Managed supervisor or verifier binding changed.");
   if (actor.url !== url || actor.teamRunId !== project.id) throw new Error("Project binding changed.");
   // Use the same authenticated Hub handler via its data-only transport.
   // Code Mode clips large results, including otherwise valid event pages.
@@ -114,6 +125,6 @@ export async function connectProject(cwd) {
         .get(actor.teamRunId, actor.workspaceId, url)?.agent_id === actor.agentId;
     } finally { db.close(); }
   }
-  return { ...actor, cwd: project.worktree, hub, authorize, state: join(project.state, project.id, "workers"),
+  return { ...actor, managed: !!enrollment, cwd: project.worktree, hub, authorize, state: join(project.state, project.id, "workers"),
     verify: () => protectedHub(url, token) };
 }

@@ -16,8 +16,8 @@ export function authority(cwd, create = false) {
       throw new Error("No independent verifier. Supply the operator-owned review-key.json via UNICOMPLEX_REVIEW_KEY_FILE. Local keys cannot approve work.");
     }
     if (supplied) {
-      const { pub, publicFile } = publicAuthority(supplied);
-      const value = JSON.stringify({ file: publicFile, key: pub.export({ format: "der", type: "spki" }).toString("hex") });
+      const { pub, publicFile, managed, socket } = publicAuthority(supplied);
+      const value = JSON.stringify({ file: publicFile, managed, socket, key: pub.export({ format: "der", type: "spki" }).toString("hex") });
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       const stat = lstatSync(dir);
       if (!stat.isDirectory() || realpathSync(dir) !== dir || stat.uid !== process.getuid() ||
@@ -30,5 +30,23 @@ export function authority(cwd, create = false) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  console.log(authority(realpathSync(process.argv[2]), true).publicFile);
+  const [cwd, mode] = process.argv.slice(2);
+  const source = process.env.UNICOMPLEX_VERIFIER_STATE;
+  if (source && mode === "sandvault" && !process.env.UNICOMPLEX_REVIEW_KEY_FILE) {
+    const { openAuthority } = await import("./authority.mjs");
+    const first = await openAuthority(realpathSync(source));
+    try {
+      if (!first.policy.managedSource || !first.policy.repository || !first.policy.base) {
+        throw new Error("Configure a managed request, trusted mirror and initial commit before setup.");
+      }
+      process.env.UNICOMPLEX_REVIEW_KEY_FILE = first.publication;
+    } finally { first.close(); }
+  }
+  const supplied = process.env.UNICOMPLEX_REVIEW_KEY_FILE;
+  if (supplied && mode && publicAuthority(supplied).managed !== (mode === "sandvault")) {
+    throw new Error("The verifier does not match the requested deployment mode.");
+  }
+  const pin = authority(realpathSync(cwd), true);
+  if (mode && pin.managed !== (mode === "sandvault")) throw new Error("Existing deployment mode differs.");
+  console.log(pin.publicFile);
 }

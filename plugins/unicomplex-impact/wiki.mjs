@@ -4,12 +4,14 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { callbackHost, explicitBinding, hookActor, projectLocation, supervisorActivity } from "./project.mjs";
+import { callbackHost, explicitBinding, hookActor, managedHost, projectLocation, supervisorActivity } from "./project.mjs";
 import { offer } from "./notices.mjs";
 import { actionFor, awaitingSender, hold, pendingHold, privateAccess, protectsHooks, readTool, requiresCompletion } from "./guard.mjs";
 
 const require = createRequire(import.meta.url);
 const config = ".claude/decision-wiki.json";
+const covered = /^(?:Edit|Write|MultiEdit|NotebookEdit|apply_patch|Bash|Read|Grep|Glob|.*__(?:create_pull_request|merge_pull_request|push_files|create_or_update_file|delete_file|create_commit|write_file|edit_file|move_file|apply_patch|replace_file_content|create_file))$/;
+const coordination = /^(?:mcp__)?(?:unicomplex_supervisor__(?:launch_worker|worker_status|worker_activity|resume_worker|stop_worker|review_worker|finish_worker|worker_inbox|worker_read_impact|worker_reply|managed_outcome|propose_checks|rank_outcome|nominate_outcome|accept_outcome)|unicomplex__thoughtbox_(?:execute|search))$/;
 
 export function openWiki(cwd) {
   const project = projectLocation(cwd);
@@ -41,6 +43,17 @@ export async function hostHook(host, event, input) {
   try {
     const cwd = realpathSync(input.cwd || process.cwd());
     const project = projectLocation(cwd);
+    const route = managedHost(project, host ?? process.env.UNICOMPLEX_SUPERVISOR_CLIENT, input);
+    if (route === "outside") {
+      if (event === "stop") return;
+      return hold(event, "Managed Unicomplex checkout. Use the supervisor to delegate work to SandVault.");
+    }
+    if (event === "pre-tool-use" && route === "orchestrator") {
+      if (!coordination.test(input.tool_name)) {
+        return hold(event, "Host tools are limited to Unicomplex coordination. Delegate this work to a SandVault worker.");
+      }
+      if (!/__(launch_worker|resume_worker|review_worker|finish_worker|accept_outcome)$/.test(input.tool_name)) return;
+    } else if (event === "pre-tool-use" && !covered.test(input.tool_name)) return;
     if (!project.file && !explicitBinding("codex") && !explicitBinding("claude")) return;
     if (event === "pre-tool-use" && privateAccess(input, project)) {
       return hold(event, "Unicomplex protects the private verification key, direct-use evidence and enrollment. Use the Hub and review tools.");
@@ -77,6 +90,7 @@ export async function hostHook(host, event, input) {
       }
       if (waiting) return hook(event, input);
     }
+    if (route === "orchestrator") return event === "stop" ? hook(event, input) : undefined;
     // Preserve exact wiki output and receipt semantics. An impact hold
     // cannot count as a successful decision delivery or an attempted edit.
     const wiki = hook(event, input);
