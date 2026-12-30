@@ -1,7 +1,7 @@
 // Setup pins only a public descriptor issued by a different account.
 // Existing host.pem files are never opened, rotated, copied or accepted.
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { projectLocation } from "../../plugins/unicomplex-impact/project.mjs";
 import { publicAuthority, verifier } from "../../plugins/unicomplex-impact/verifier.mjs";
@@ -48,5 +48,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   }
   const pin = authority(realpathSync(cwd), true);
   if (mode && pin.managed !== (mode === "sandvault")) throw new Error("Existing deployment mode differs.");
+  if (pin.managed) {
+    const { configuredApplications } = await import("./authority.mjs");
+    if (!configuredApplications(dirname(pin.socket)).length) {
+      console.error("No approved application in the private verifier policy. Only built-in observations are available. " +
+        "Other requirements stay held. Configure applications for direct use of a tracked entry point.");
+    }
+  }
   console.log(pin.publicFile);
 }

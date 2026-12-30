@@ -1,14 +1,71 @@
 // Policy and persistence tests only. Native delivery is checked separately.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { actionFor, publication, hold, pendingHold, requiresCompletion, protectsHooks, privateAccess, awaitingSender } from "./guard.mjs";
-import { legacyHost } from "./project.mjs";
+import { enableProject, legacyHost, markManaged, projectLocation } from "./project.mjs";
 import { findHostCodex, notificationCodex } from "./host-codex.mjs";
 import { subscription } from "./delivery.mjs";
+
+test("direct hook diagnostic checks managed targets even from another Git project", t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-targets-")));
+  const previous = process.env.UNICOMPLEX_STATE_DIR;
+  t.after(() => {
+    if (previous === undefined) delete process.env.UNICOMPLEX_STATE_DIR;
+    else process.env.UNICOMPLEX_STATE_DIR = previous;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const state = process.env.UNICOMPLEX_STATE_DIR = join(root, "state");
+  const cwd = join(root, "other"), managed = join(root, "managed dir"), linked = join(root, "linked");
+  const env = { HOME: root, PATH: process.env.PATH, UNICOMPLEX_STATE_DIR: state,
+    GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
+  const git = (dir, ...args) => execFileSync("git", args, { cwd: dir, env, stdio: "pipe" });
+  for (const dir of [cwd, managed]) {
+    mkdirSync(dir);
+    git(dir, "init", "--template=", "-q", "-b", "trial");
+  }
+  git(managed, "-c", "user.name=Trial", "-c", "user.email=trial@example.invalid", "commit", "--allow-empty", "-qm", "Start");
+  git(managed, "worktree", "add", "--quiet", "--detach", linked, "HEAD");
+  enableProject(managed, "http://127.0.0.1:9/mcp/modern");
+  const project = projectLocation(managed);
+  const actor = { teamRunId: project.id, workspaceId: "ws-" + randomUUID(), agentId: randomUUID() };
+  const db = new DatabaseSync(project.file);
+  try { db.prepare("UPDATE project SET workspace_id=?").run(actor.workspaceId); }
+  finally { db.close(); }
+  markManaged(managed, actor);
+  symlinkSync(managed, join(cwd, "alias"));
+  symlinkSync(join(managed, "new"), join(cwd, "dangling"));
+  for (const host of ["claude", "codex"]) {
+    const run = (tool_name, tool_input) => execFileSync(process.execPath,
+      [join(import.meta.dirname, "wiki.mjs"), "hook", "pre-tool-use", host], {
+        cwd, env, input: JSON.stringify({ session_id: randomUUID(), cwd, tool_name, tool_input }),
+        encoding: "utf8", timeout: 7000,
+      });
+    for (const [tool, args] of [
+      ["Write", { file_path: join(managed, "missing/new") }], ["Edit", { file_path: "dangling" }],
+      ["Write", { file_path: join(linked, "new") }], ["NotebookEdit", { notebook_path: "alias/book" }],
+      ["apply_patch", { input: "*** Begin Patch\n*** Update File: /private/tmp/uc-gates.iRcNiAvF/restore/local\n*** Move to: ../managed dir/new/dest\n*** End Patch" }],
+      ["mcp__filesystem__move_file", { source: "alias/from", destination: "here" }],
+      ["mcp__filesystem__move_file", { source: "here", destination: "alias/to" }],
+      ["Bash", { command: 'echo changed > "../managed dir/sub/new"' }],
+      ["Bash", { command: 'git -C .. -C "managed dir" status' }],
+      ["Bash", { command: 'cd .. && cd "managed dir" && touch src' }],
+      ["exec_command", { cmd: "touch new", workdir: linked }],
+      ["Read", { file_path: project.file }],
+    ]) {
+      const response = JSON.parse(run(tool, args)).hookSpecificOutput;
+      assert.equal(response.permissionDecision, "deny");
+      assert.match(response.permissionDecisionReason, /managed Unicomplex project|private verification/);
+    }
+    assert.equal(run("Write", { file_path: "local" }), "");
+    assert.equal(run("Bash", { command: "echo changed > local" }), "");
+  }
+});
 
 test("publication in command position stays gated even with an Unverified explanation", () => {
   for (const [command, action] of [
