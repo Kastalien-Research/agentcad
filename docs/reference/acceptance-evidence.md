@@ -101,7 +101,7 @@ last column names the additional observation needed for the full scenario.
 | I09 | UNVERIFIED | Changed bindings, conflicting results, a pending impact and unsigned races left zero receipts. | Race two authorized writes, restart and verify exactly one receipt with the same actor, attempt and evidence. |
 | I10 | UNVERIFIED | Neither an approval message nor a qualifying measurement allowed unsigned completion. Both gate mutations were caught. | Compare live Hub closure with local acceptance, inspect publication holds, and repeat against a failed candidate. |
 | I11 | UNVERIFIED | The reader rejected same-count substitutions, changed payload, identity, order and manual insertion. An absent population held preflight. | Exercise automatic recovery from a native worker after exit without handoff. |
-| I12 | PASS | Native Claude proposed the checks, dispatched one Claude SandVault worker and obtained an automatic Codex review. The target POST changed from 200 to 422. The extra unmeasurable clause held the next request before checkout. | See the HTTP readback below for the source, controls and signed result. |
+| I12 | UNVERIFIED | A previous deployment observed a POST change from 200 to 422 and held an extra unmeasurable clause. The host signing arrangement has changed. | Use a fresh held-out task with both profiles. Compare the control records, direct HTTP results, signed review and saved acceptance on the target revision. |
 
 ## Direct use
 
@@ -127,7 +127,7 @@ loopback response, signed Hub output and acceptance receipt. The HTTP
 service reads declarative `uc.http/1` tables. It does not execute arbitrary
 application code or certify another service's behavior.
 
-### I12 direct readback
+### Historical I12 direct readback on the earlier deployment
 
 The native session `a3696898-55da-4e4e-bec5-1378095f5335` received only
 `a damaged baggage tag efd9a4f7 returns 422`. All 13 host hook callbacks

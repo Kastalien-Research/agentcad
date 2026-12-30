@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -255,6 +255,9 @@ try {
   const a = candidates.A;
   assert.deepEqual(incomplete.outcomes.find(o => o.id === a.worker.id),
     { id: a.worker.id, state: "FAILED", failed: ["line-2"], unknown: [] });
+  // Channel posts now wake an idle assignee. Pause this partial before
+  // sending advice so the comparison cannot silently start a fifth run.
+  assert.equal((await call("stop_worker", { id: a.worker.id })).status, "stopped");
   await preference("AB", 100);
   await call("finish_worker", { id: a.worker.id, head: a.choice.candidate.revision, resolution: "Prefer this partial draft" }, true);
   assert.deepEqual((await observe("")).outcomes, incomplete.outcomes);
@@ -282,7 +285,6 @@ try {
   assert.deepEqual(stale, { id: d.worker.id, state: "UNVERIFIED", failed: [], unknown: ["line-1", "line-2"] });
   log("resumed", { id: resumed.id, previous: d.choice, current: read(resumed.checkout),
     sha256: read(resumed.checkout).map(hash), stale });
-  await call("stop_worker", { id: a.worker.id });
   let n = 0;
   for (const order of permutations("ABCD")) {
     await preference(order, ++n);
@@ -314,7 +316,53 @@ try {
   assert.ok(problems.filter(p => p.id !== resolved.id).every(p => p.status === "in-progress" && !p.completion));
   log("after closure", { problems, state: await observe("C"),
     acceptances: db.prepare("SELECT receipt FROM acceptances").all() });
-  console.log("I06-I08 verified with four real guests, one stale resume and 24 advisory orders", one.outcomes);
+  // Capture an actual failed correction, then repair that same checkout.
+  // Retaining the original base cannot restore its old attempt or review.
+  const id = resumed.id;
+  const inspectAttempt = async () => {
+    const review = await call("review_worker", { id });
+    const candidate = JSON.parse(db.prepare("SELECT binding FROM attempts WHERE pin=? AND worker=? ORDER BY rowid DESC LIMIT 1")
+      .get(pin, id).binding);
+    assert.equal(candidate.revision, review.head);
+    assert.equal(review.base, resumed.base);
+    assert.equal(execFileSync("/usr/bin/git", ["--no-replace-objects", "show", "-s", "--format=%P", review.head],
+      { cwd: dirname(review.bundle), encoding: "utf8" }).trim(), resumed.base);
+    log("correction", { candidate, base: review.base, qualification: review.qualification, review: review.verification });
+    return { review, choice: { pin, candidate } };
+  };
+  const failed = await inspectAttempt();
+  assert.deepEqual(failed.review.qualification, { id, state: "FAILED", failed: ["line-1"], unknown: [] });
+  assert.equal(failed.review.verification.approved, false);
+  await call("finish_worker", { id, head: failed.review.head }, true);
+  await observe("C");
+  await call("resume_worker", { id, message: "Restore the original labels.\n" + task + "\n" + privateDraft });
+  const repaired = await wait(id);
+  assert.equal(repaired.session, resumed.session);
+  assert.equal(repaired.activity.completedRuns, resumed.activity.completedRuns + 1);
+  assert.deepEqual(read(repaired.checkout), labels);
+  const next = await inspectAttempt();
+  assert.equal(next.review.qualification.state, "ELIGIBLE");
+  assert.equal(next.review.verification.approved, true, JSON.stringify(next.review.verification.findings));
+  assert.equal(next.review.verification.reviewer, "claude");
+  const prior = [d.choice, failed.choice];
+  assert.equal(new Set([...prior, next.choice].map(item => item.candidate.attempt)).size, 3);
+  const readReviews = reviews.prepare("SELECT record FROM output_reviews ORDER BY rowid").all()
+    .map(r => JSON.parse(r.record)).filter(r => r.worker === id);
+  assert.equal(readReviews.length, 2);
+  assert.notEqual(readReviews[0].report.runId, readReviews[1].report.runId);
+  assert.equal(readReviews[1].report.runId, next.review.verification.runId);
+  candidates.D = { worker: repaired, choice: next.choice };
+  for (const stale of prior) {
+    await ballot("CD");
+    assert.equal((await call("nominate_outcome", stale)).selected, null);
+    await call("accept_outcome", stale, true);
+    await observe("CD");
+  }
+  const savedProblems = (await project.hub("listProblems", scope)).problems;
+  assert.deepEqual(savedProblems.filter(p => p.status === "resolved").map(p => p.id), [resolved.id]);
+  assert.equal((await call("worker_status", { id: a.worker.id, waitSeconds: 0 })).activity.completedRuns, 1);
+  log("after repair", { problems: savedProblems, state: await observe("CD"), reviews: readReviews.map(r => r.report.runId) });
+  console.log("Checked four guests, 24 advisory orders and two revisions of the same checkout", one.outcomes);
 } finally {
   db?.close();
   reviews?.close();
