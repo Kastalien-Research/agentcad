@@ -22,6 +22,23 @@ function compare({ expected, actual }) {
   return { value: "FAIL", reason: equal(actual, expected.slice(0, actual.length)) ? "missing" : "mismatch" };
 }
 
+const managedAdapters = Object.freeze({
+  collect(check, context) {
+    switch (check.method) {
+      case "http-status": return collectStatus(check, context);
+      case "archive": case "trace": return collectWorkload(check, context);
+      case "git-utf8": return collectFile(check, context);
+      case "git-delete": return collectDeletion(check, context);
+      default: return null;
+    }
+  },
+  evaluate: compare,
+});
+
+const fingerprints = (evaluate, collect) =>
+  ({ evaluator: digest(String(evaluate)), collector: digest(String(collect)) });
+export const managedEvaluator = () => fingerprints(managedAdapters.evaluate, managedAdapters.collect);
+
 function valid({ source, checks, scope, absentDeletes }) {
   if (absentDeletes?.length) return false;
   if (!source?.trim() || !checks.length || !scope.length || !scope.every(s => path.safeParse(s).success)) return false;
@@ -130,18 +147,7 @@ export function runner(project, workers) {
     try { return configured(); } catch { return null; }
   };
   const initial = resolve();
-  const adapters = args ? {
-    collect(check, context) {
-      switch (check.method) {
-        case "http-status": return collectStatus(check, context);
-        case "archive": case "trace": return collectWorkload(check, context);
-        case "git-utf8": return collectFile(check, context);
-        case "git-delete": return collectDeletion(check, context);
-        default: return null;
-      }
-    },
-    evaluate: compare,
-  } : project;
+  const adapters = args ? managedAdapters : project;
   let current;
   try {
     // Restore proposed inputs only. Resolve the original facts again and
@@ -209,7 +215,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
   const previous = db.prepare("SELECT inventory FROM plans WHERE source=? AND inventory IS NOT NULL LIMIT 1").get(identity);
   const complete = !!manifest && valid(manifest) && (!previous || previous.inventory === inventory);
   const provenance = json({ workspace: project.workspaceId, team: project.teamRunId, checkout: project.cwd,
-    evaluator: digest(String(evaluate)), collector: digest(String(collect)),
+    ...fingerprints(evaluate, collect),
     cut: complete ? 3 * checks.length + 1 : 1 });
   db.exec("CREATE TABLE IF NOT EXISTS generations(pin TEXT PRIMARY KEY, provenance TEXT)");
   const insert = db.prepare("INSERT INTO trials VALUES (?,?,?)");

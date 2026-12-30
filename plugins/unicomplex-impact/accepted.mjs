@@ -59,8 +59,8 @@ function matchesCurrentPlan(saved, current, out, id) {
   return equal(absentDeletes ?? [], deleted) && equal({ ...now, base: saved.base }, saved);
 }
 
-export function acceptanceFor(state, claim, signature, inspection) {
-  return validate(state, claim, signature, inspection, false);
+export function acceptanceFor(state, claim, signature, inspection, currentReview) {
+  return validate(state, claim, signature, inspection, false, currentReview);
 }
 
 // A parent must itself have been accepted. Its original plan can prove
@@ -80,7 +80,24 @@ export function acceptedParent(state, pub, project, problem, revision, targetId)
   } catch { return false; }
 }
 
-function validate(state, claim, signature, inspection, historical) {
+export function requireEvaluator(origin, current, currentReview, claim, out, a) {
+  if (current.evaluator !== origin.evaluator || current.collector !== origin.collector || currentReview?.renewal) {
+    // A new inspection can replace only the evaluator comparison. Its
+    // signature is checked here too, including inside the Git hook.
+    const r = currentReview?.renewal && verified(currentReview.pub, currentReview.renewal);
+    requireFact(r?.version === "uc.inspection/2" && r.kind === "renewal" && r.prior === out.reviewId &&
+      r.id !== r.prior && r.report.runId === r.id && r.report.approved === true && r.host === claim.implementer &&
+      r.report.provider === claim.reviewer && r.report.provider !== r.host &&
+      r.workspaceId === claim.workspaceId && r.teamRunId === claim.teamRunId && r.supervisor === claim.supervisor &&
+      r.agentId === claim.agentId && r.problemId === claim.update.problemId && r.generation === claim.update.intentGeneration &&
+      r.worker === out.worker && r.attempt === out.attempt && r.pin === out.pin && r.base === a.base &&
+      r.tree === out.tree && r.report.revision === out.revision && r.manifestId === a.manifestId && r.sourceId === a.sourceId &&
+      r.evaluator === current.evaluator && r.collector === current.collector,
+    "Evaluator or collector changed. Use review_worker on the finished worker for a new review.");
+  }
+}
+
+function validate(state, claim, signature, inspection, historical, currentReview) {
   const out = claim.update.output;
   const db = new DatabaseSync(join(state, "acceptance.sqlite"), { readOnly: true });
   try {
@@ -107,8 +124,9 @@ function validate(state, claim, signature, inspection, historical) {
     const origin = provenance(plan.pin);
     const current = provenance(active.pin);
     requireFact(origin.workspace === claim.workspaceId && origin.team === claim.teamRunId &&
-      current.workspace === origin.workspace && current.team === origin.team && current.checkout === origin.checkout &&
-      current.evaluator === origin.evaluator && current.collector === origin.collector, "Evaluator or project changed.");
+      current.workspace === origin.workspace && current.team === origin.team && current.checkout === origin.checkout,
+    "Project, team or checkout changed.");
+    requireEvaluator(origin, current, currentReview, claim, out, a);
     const attempt = db.prepare("SELECT binding,seal FROM attempts WHERE worker=? AND pin=? ORDER BY rowid DESC LIMIT 1")
       .get(c.id, selected.pin);
     const trials = db.prepare("SELECT evidence FROM trials WHERE pin=? AND attempt IS ? ORDER BY rowid");

@@ -7,6 +7,7 @@ import { isDeepStrictEqual as equal } from "node:util";
 import { acceptanceFor } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { digest, original } from "../acceptance/files.mjs";
+import { managedEvaluator } from "../acceptance/runner.mjs";
 import { managedPolicy } from "./authority.mjs";
 import { authority } from "./key.mjs";
 import { retainedRevision } from "./snapshot.mjs";
@@ -50,6 +51,10 @@ export function reviewedResult(project, problem) {
 
 export function currentReview(proof) {
   checkSettings(proof.policy, proof.review);
+  const active = managedEvaluator();
+  if (proof.renewal && (proof.review.evaluator !== active.evaluator || proof.review.collector !== active.collector)) {
+    throw new Error("Use review_worker to review with the current evaluator and collector.");
+  }
   if (!proof.review.report.approved) throw new Error("The fresh review refused this revision. Repair in a new assignment.");
   return proof;
 }
@@ -92,7 +97,7 @@ export function retainedProof(policy, pub, problem) {
       throw new Error("Signed result differs from the retained Git revision or Hub assignment.");
     }
     if (r.sourceId !== digest(policy.managedSource)) throw new Error("Original request changed.");
-    const proof = { inspection: r, envelope, policy, claim, review: r,
+    const proof = { inspection: r, envelope, policy, pub, claim, review: r,
       observations: packet.evidence.observations, approvals: new Map() };
     const sessions = new Set([r.report.session]);
     const rows = db.prepare("SELECT id,body,seal,packet FROM inspections " +
@@ -125,7 +130,8 @@ export function retainedProof(policy, pub, problem) {
 // write. Check that receipt as well as the most recent review.
 export function acceptedResult(state, problem, proof) {
   const { claim, inspection, approvals } = currentReview(proof);
-  const receipt = acceptanceFor(state, claim, problem.completion.signature, inspection);
+  const receipt = acceptanceFor(state, claim, problem.completion.signature, inspection,
+    { pub: proof.pub, renewal: proof.renewal });
   const { renewalId, renewalSignature } = receipt.approval;
   if ((renewalId !== undefined || renewalSignature !== undefined) &&
       (!renewalId || !renewalSignature || approvals.get(renewalId) !== renewalSignature)) {

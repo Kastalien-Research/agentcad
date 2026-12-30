@@ -119,7 +119,7 @@ async function observe(host, input) {
   } finally { db.close(); }
 }
 
-function published(problem, actor, project, pub, tree, head) {
+function published(problem, actor, project, pub, tree, head, signedPermit) {
   if (!["resolved", "closed"].includes(problem.status)) return false;
   const { signed, signature } = problem.completion ?? {};
   if (!signed || !signature || !verify(null, Buffer.from(signed), pub, Buffer.from(signature, "hex"))) return false;
@@ -130,8 +130,10 @@ function published(problem, actor, project, pub, tree, head) {
       claim.update.problemId !== problem.id || !claim.directUse || !claim.approved ||
       out.tree !== tree || out.attempt !== problem.output?.attempt) return false;
   if (claim.agentId === actor.agentId) return out.kind === "commit" && out.revision === head;
-  if (claim.supervisor !== actor.agentId || !out.pin || out.revision !== head) return false;
-  const receipt = acceptanceFor(join(project.state, project.id, "workers"), claim, signature);
+  if (claim.supervisor !== actor.agentId || !out.pin || out.revision !== head ||
+      signedPermit?.host !== "supervisor" || signedPermit.reviewId !== out.reviewId) return false;
+  const receipt = acceptanceFor(join(project.state, project.id, "workers"), claim, signature, undefined,
+    { pub, renewal: signedPermit.renewal });
   return receipt.approval.targetId === destination(project.worktree).targetId;
 }
 
@@ -361,6 +363,9 @@ async function gitCheck(event) {
       // push must obtain a fresh permit and verify the branch again.
       const target = destination(cwd);
       if (target.targetId !== r.targetId) throw new Error("Destination changed.");
+      const { problems } = await actor.hub("listProblems", { ...identity(actor), status: "resolved" });
+      const problem = problems.find(p => p.output?.reviewId === r.reviewId);
+      if (!problem || !published(problem, actor, project, pub, tree, head, r)) throw new Error(missing);
       await checkOutgoing({ ...actor, cwd, state: join(project.state, project.id, "workers") },
         { ...target, head }, pub, { tip: head, previous });
     }

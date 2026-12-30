@@ -73,6 +73,22 @@ for its old format and rejected a changed copy for its signature. The
 export contains no current signed inspection. The test makes no new
 approval and cannot establish current product acceptance.
 
+With commit `99239f6` available locally, run
+`node scripts/acceptance/verify-update.mjs`. It loads the earlier runner
+from that exact Git archive and compares its persisted collector and
+evaluator with this installation. The same runner matched on restart.
+The changed collector required a new review on both the original base
+and the applied child. No acceptance was created.
+
+The signed path is still outstanding. The optional continuity run
+`node scripts/enforcement/live-continuity.mjs /private/evidence --upgrade`
+starts with the earlier supervisor and verifier in the disposable project.
+After the first acceptance it switches to this installation. It must
+refuse the previous evaluator, obtain a signed renewal, validate the same
+receipt and send the renewal in a signed permit through the actual
+pre-push hook. The separate second commit exercises a settings change
+before acceptance. The earlier installation is removed with the trial.
+
 The Git diagnostic `node --test scripts/acceptance/publication.test.mjs`
 used two temporary repositories. It checked a default branch, a detached
 HEAD, a dirty tree, a changed URL, tag exclusion, a matching remote and a

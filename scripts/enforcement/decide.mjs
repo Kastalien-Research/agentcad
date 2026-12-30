@@ -7,6 +7,7 @@ import { z } from "zod/v4";
 import { connectHub } from "../../plugins/unicomplex-impact/hub.mjs";
 import { digest } from "../acceptance/files.mjs";
 import { proposal } from "../acceptance/proposals.mjs";
+import { managedEvaluator } from "../acceptance/runner.mjs";
 import { candidate, commitBytes, verified } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { commitId, currentMain, delta, oid, ownerBase, publishedReviews, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
 import { exercise, measureManaged } from "./observer.mjs";
@@ -161,7 +162,7 @@ export function decisions(authority) {
       return { revision, evidence, artifact, task };
     });
     const subject = { ...binding(q), tree: q.tree, base: q.base, kind: c.kind, assignment: digest(fact),
-      ...(renewal && { kind: "renewal", prior: renewal.original.id }),
+      ...(renewal && { kind: "renewal", prior: renewal.original.id, ...managedEvaluator() }),
       ...(managed && { worker: c.worker, answer: c.answer, attempt: c.attempt, pin: c.pin, supervisor: c.supervisor,
         manifestId: c.plan.manifestId, scopeId: fact.scopeId, sourceId: c.sourceId, settingsId: settingsId(policy) }),
       ...(c.kind === "report" && { answer: packet.artifact }) };
@@ -222,6 +223,7 @@ export function decisions(authority) {
         r.assignment !== digest(await current(hub, r)))) hold();
     if (q.method === "permit") {
       if (q.tree !== r.tree || !q.worktree.startsWith("/")) hold();
+      let renewal;
       if (pushing) {
         if (!prior) hold();
         const problem = await current(hub, r, true);
@@ -235,6 +237,7 @@ export function decisions(authority) {
           const proof = retainedProof(policy, authority.pub, problem);
           if (proof.inspection.id !== r.id) hold();
           const receipt = acceptedResult(authority.workerState(), problem, proof);
+          renewal = proof.renewal;
           if (q.host !== "supervisor" || q.session !== r.teamRunId || !q.targetId ||
               q.targetId !== receipt.approval.targetId) hold();
           if (q.agentId !== r.supervisor || q.agentId !== policy.supervisor ||
@@ -242,7 +245,7 @@ export function decisions(authority) {
         }
       } else if (r.kind !== "commit" || r.base !== q.head) hold();
       if (r.kind !== "managed" && (q.agentId !== r.agentId || q.host !== r.host || q.session !== r.session)) hold();
-      return request({ ...q, id: randomUUID(), ...(pushing && { accepted: { r, revision: q.head } }) });
+      return request({ ...q, id: randomUUID(), ...(pushing && { accepted: { r, revision: q.head }, renewal }) });
     }
 
     if (r.kind === "commit") {

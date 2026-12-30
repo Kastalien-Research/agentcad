@@ -279,6 +279,12 @@ the result. A failed review requires repair through a new assignment.
 Use a fresh ballot and nomination if acceptance is still outstanding.
 Never use `finish_worker` twice for one assignment.
 
+An approved renewal identifies the exact evaluator and collector that ran.
+The verifier and pre-push hook can use that signed inspection after an
+upgrade while preserving the original evidence, manifest, project, team
+and checkout checks. The hook verifies it inside the signed push permit.
+Without a valid renewal, an evaluator change holds publication.
+
 ### Managed publication
 
 Use a feature branch without pending tracked edits and one matching fetch

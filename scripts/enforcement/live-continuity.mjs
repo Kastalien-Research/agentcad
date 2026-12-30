@@ -10,16 +10,18 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
-import { availableDestination } from "../../plugins/unicomplex-impact/accepted.mjs";
+import { acceptanceFor, availableDestination } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { bindRequest } from "../supervisor.mjs";
 import { digest, readTree, revision } from "../acceptance/files.mjs";
+import { previousCommit, previousInstallation } from "../acceptance/previous.mjs";
 import { connectProject, setup } from "../workers/host.mjs";
 import { manager } from "../workers/manager.mjs";
 import { sandvault } from "../workers/sandvault.mjs";
 import { prepareManagedTrial, requireManagedTrial } from "./managed-trial.mjs";
 import { pushAccepted } from "./publication.mjs";
 import { managedService } from "./service.mjs";
-import { reviewedResult } from "./review-proof.mjs";
+import { acceptedResult, reviewedResult } from "./review-proof.mjs";
+import { installGitChecks } from "./install-git.mjs";
 
 const ids = requireManagedTrial();
 const repo = realpathSync(join(import.meta.dirname, "../.."));
@@ -40,6 +42,8 @@ const labels = ["north", "south"].map(zone => zone + " " + randomUUID().slice(0,
 const instruction = value => "Write label.txt exactly " + JSON.stringify(value);
 const rows = [];
 let deployed = false, workers;
+let openManager = manager;
+const upgrade = process.argv[3] === "--upgrade";
 
 async function reopen(sv, original, change) {
   await workers.close();
@@ -47,7 +51,7 @@ async function reopen(sv, original, change) {
   const project = await connectProject(cwd);
   for (const key of ["agentId", "workspaceId", "teamRunId", "url"]) assert.equal(project[key], original[key]);
   bindRequest(project, request);
-  workers = manager(project, sv, { watch: false });
+  workers = openManager(project, sv, { watch: false });
   return project;
 }
 
@@ -144,12 +148,35 @@ async function recoverAndPublish(project, sv, p, trial, index) {
   } finally { saved.close(); }
   assert.equal(revision(cwd), receipt.approval.base);
   log("restarted and accepted", { index, receipt });
-  await reopen(sv, project);
+  const switching = upgrade && index === 0;
+  const next = await reopen(sv, project, switching ? () => {
+    openManager = manager;
+    installGitChecks(cwd, { refresh: true });
+  } : undefined);
   await workers.restore();
   assert.deepEqual(workers.outcome().eligible, []);
+  const assertRenewed = current => {
+    const proof = reviewedResult(current, p);
+    // The original measurement and a changed collector must still be
+    // refused without the signed renewal, even on the applied commit.
+    assert.throws(() => acceptanceFor(current.state, proof.claim, p.completion.signature, proof.inspection),
+      /review_worker/);
+    assert.deepEqual(acceptedResult(current.state, p, proof), receipt);
+    assert.equal(proof.review.prior, out.reviewId);
+    assert.equal(proof.review.report.revision, out.revision);
+    log("approved current evaluator", { previousCommit, head: revision(cwd), renewal: proof.renewal });
+  };
+  if (switching) {
+    await assert.rejects(workers.applyAccepted(), /review_worker/);
+    assert.equal(revision(cwd), receipt.approval.base);
+    const fresh = await workers.inspect(out.worker);
+    assert.equal(fresh.verification.approved, true, JSON.stringify(fresh.verification.findings));
+    assertRenewed(next);
+  }
   assert.deepEqual(await workers.applyAccepted(), { branch: "trial", revision: out.revision });
   assert.equal(revision(cwd), out.revision);
   const after = await reopen(sv, project);
+  if (switching) assertRenewed(after);
   await assert.rejects(workers.publishAccepted({ title: "Trial", body: "Local remote" }), /github.com origin/);
   const service = managedService(after);
   try {
@@ -335,6 +362,11 @@ try {
   permissions(trial);
   deployed = true;
   const initial = await setup(cwd);
+  if (upgrade) {
+    const previous = await previousInstallation(root);
+    previous.installGitChecks(cwd, { refresh: true });
+    openManager = previous.manager;
+  }
   checkGuestHub(initial);
   const hub = compose("ps", "-q", "team-hub");
   const descriptor = readFileSync(trial.pin.publicFile, "utf8");
@@ -353,7 +385,7 @@ try {
     for (const key of ["agentId", "workspaceId", "teamRunId", "url"]) assert.equal(project[key], initial[key]);
     bindRequest(project, request);
     const trace = [];
-    workers = manager(project, sv, { watch: false, observe(w, tool, input, output) {
+    workers = openManager(project, sv, { watch: false, observe(w, tool, input, output) {
       if (input.historyHold || tool === "read_message" || tool === "reply_message") {
         trace.push({ tool, session: w.session, messageId: input.messageId, hold: input.historyHold,
           decision: output?.hookSpecificOutput?.permissionDecision });
