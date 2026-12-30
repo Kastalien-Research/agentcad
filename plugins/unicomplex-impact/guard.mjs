@@ -34,7 +34,7 @@ export function actionFor(event, input) {
 // Port of quality-diversity/.claude/hooks/pre_tool_use.sh,
 // is_claude_dir_modification. Protect direct file tools, both sides of
 // moves, patch headers and literal shell changes across both hosts.
-const controls = /(?:^|\/)(?:\.(?:codex|claude)(?:$|\/(?:hooks(?:\.json)?|settings[^/]*|config\.toml|plugins)(?:\/|$))|\.git\/(?:hooks|config|unicomplex-id|unicomplex-used)(?:\/|$)|(?:\.agents\/plugins|\.claude-plugin)\/marketplace\.json$|plugins\/unicomplex-impact(?:\/|$)|scripts\/enforcement\/(?:authority|verifier|seals|review-session|review-guest|reviewer|decide|observer|snapshot|release|key|install-git|clear-abandoned)(?:\.mjs$|\/|$)|src\/celld\/worker\/(?:completion\.ts|review-key\.json)$)/i;
+const controls = /(?:^|\/)(?:\.(?:codex|claude)(?:$|\/(?:hooks(?:\.json)?|settings[^/]*|config\.toml|plugins)(?:\/|$))|\.git\/(?:hooks|config|unicomplex-id|unicomplex-used)(?:\/|$)|(?:\.agents\/plugins|\.claude-plugin)\/marketplace\.json$|plugins\/unicomplex-impact(?:\/|$)|scripts\/enforcement\/(?:authority|verifier|seals|service|review-session|review-guest|reviewer|decide|observer|snapshot|release|key|install-git|clear-abandoned)(?:\.mjs$|\/|$)|src\/celld\/worker\/(?:completion\.ts|review-key\.json)$)/i;
 
 function guardedPath(cwd, file, privatePath) {
   if (!file) return false;

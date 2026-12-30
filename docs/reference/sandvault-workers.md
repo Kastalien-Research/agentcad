@@ -7,6 +7,11 @@ Hub key and the authority to review and publish work.
 
 ## Prepare the Mac
 
+This draft requires an operator-supplied verification policy and an
+independent SandVault review profile for new managed setup. Follow the
+[deployment and recovery guide](enforcement.md#managed-installations)
+before setup. Existing active projects keep their current routing.
+
 Use a trusted, host-owned Unicomplex checkout with pnpm, Docker, Git, Node
 22.13 or newer, and at least one host client. The managed adapter currently
 targets Apple Silicon Homebrew paths. Install SandVault and build its default
@@ -50,7 +55,7 @@ Git project root with a commit.
 ```sh
 ./scripts/setup-project.sh --sandvault /path/to/project
 pnpm supervisor doctor /path/to/project
-pnpm supervisor codex /path/to/project
+pnpm supervisor codex /path/to/project --request /private/path/to/request
 ```
 
 Use `pnpm supervisor claude /path/to/project` for Claude Code instead.
@@ -63,9 +68,11 @@ On macOS the setup script selects SandVault by default. Review the installed
 host plugin and its [decision hooks](decision-wiki.md#client-check) in the host
 client. Keep one supervisor open per enrollment. A supervisor retains its own
 workspace identity across restarts. The native Codex subagent switch is off
-and Claude's Agent tool is disallowed in these launches. The supervisor is
-trusted and still has host access. Opening a client directly, existing sessions
-and other programs are outside this routing.
+and Claude's Agent tool is disallowed in these launches. The supervisor
+program is trusted. Its model receives only coordination tools. On a managed
+enrollment, host hooks refuse direct work from both ordinary sessions and
+the orchestrator. Programs outside these clients still have the user's
+privileges.
 
 Ask the supervisor to delegate, for example, “Have Claude review the API
 and Codex update its unit tests. Show me both results before publishing.”

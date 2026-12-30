@@ -340,6 +340,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       clearInterval(interval);
       for (const { controller } of active.values()) controller.abort(new Error("Supervisor disconnected."));
       await Promise.all([polling, ...[...active.values()].map(run => run.done)]);
+      await release.close();
       gate.close();
       journal.close();
       lock.close();

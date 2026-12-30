@@ -22,7 +22,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Read|Grep|Glob|.*__create_pull_request|.*__merge_pull_request|.*__(push_files|create_or_update_file|delete_file|create_commit|write_file|edit_file|move_file|apply_patch|replace_file_content|create_file))$",
+        "matcher": "^.*$",
         "hooks": [
           {
             "type": "command",

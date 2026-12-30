@@ -1,7 +1,8 @@
-// A trusted host process owns the signing capability. The private key never
-// leaves this closure. Only the reviewer transport sees the public key and
-// sends native CLI judgments. No signing or policy RPC reaches a guest.
-import { createHash, webcrypto } from "node:crypto";
+// Signing is confined to the trusted host. A durable identity is allowed
+// only for a managed deployment. Guest code never opens this module.
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, webcrypto } from "node:crypto";
+import { closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { adversarialReview } from "./reviewer.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -9,13 +10,66 @@ function requireMatch(condition) {
   if (!condition) throw new Error("Review session binding mismatch.");
 }
 
-export async function hostSigner({ clientUid, guestUid, verifierUid, families }, review) {
+// Like the PR #50 Hub token, this file is private to the host user. Any
+// process with the user's full privileges belongs to the trusted boundary.
+// Never import a caller key, a previous host.pem or a file from a guest.
+async function signingIdentity(state) {
+  if (!state) return webcrypto.subtle.generateKey("Ed25519", false, ["sign", "verify"]);
+  const parent = lstatSync(state);
+  requireMatch(parent.isDirectory() && realpathSync(state) === state && parent.uid === process.getuid() &&
+    !(parent.mode & 0o077) && !state.startsWith("/Users/Shared/"));
+  const name = join(state, "managed-signing.pk8");
+  const existing = lstatSync(name, { throwIfNoEntry: false });
+  if (!existing) {
+    requireMatch(!lstatSync(join(state, "managed-public"), { throwIfNoEntry: false }));
+    const fd = openSync(name, "wx", 0o600);
+    try {
+      const raw = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "der" });
+      try { writeFileSync(fd, raw); fsyncSync(fd); }
+      finally { raw.fill(0); }
+    } finally { closeSync(fd); }
+  } else requireMatch(existing.isFile());
+  const fd = openSync(name, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const file = fstatSync(fd);
+    requireMatch(file.isFile() && file.uid === process.getuid() && file.nlink === 1 &&
+      (file.mode & 0o777) === 0o600 && file.size > 0 && file.size < 4096);
+    const raw = readFileSync(fd);
+    try {
+      const spki = createPublicKey(createPrivateKey({ key: raw, type: "pkcs8", format: "der" }))
+        .export({ type: "spki", format: "der" });
+      const pin = join(state, "managed-public");
+      if (!lstatSync(pin, { throwIfNoEntry: false })) writeFileSync(pin, spki, { flag: "wx", mode: 0o600 });
+      const stat = lstatSync(pin);
+      requireMatch(stat.isFile() && stat.uid === process.getuid() && stat.nlink === 1 &&
+        stat.size === spki.length && readFileSync(pin).equals(spki));
+      return { publicKey: await webcrypto.subtle.importKey("spki", spki, "Ed25519", true, ["verify"]),
+        privateKey: await webcrypto.subtle.importKey("pkcs8", raw, "Ed25519", false, ["sign"]) };
+    } finally { raw.fill(0); }
+  } finally { closeSync(fd); }
+}
+
+// Exercise the actual host identity before advertising it. This check
+// accepts no packet or caller nonce and returns only the public key.
+export async function managedIdentity(state) {
+  requireMatch(!!state && process.getuid() > 0 && !process.env.SV_PROFILE &&
+    !process.env.NODE_OPTIONS && process.execArgv.length === 1 && process.execArgv[0] === "--disable-sigusr1");
+  const pair = await signingIdentity(state);
+  const challenge = randomBytes(32);
+  const signature = await webcrypto.subtle.sign("Ed25519", pair.privateKey, challenge);
+  requireMatch(!pair.privateKey.extractable && await webcrypto.subtle.verify("Ed25519", pair.publicKey, signature, challenge));
+  return Buffer.from(await webcrypto.subtle.exportKey("spki", pair.publicKey)).toString("hex");
+}
+
+export async function hostSigner({ clientUid, guestUid, verifierUid, families, managedState }, review) {
   requireMatch(process.getuid() === clientUid && clientUid > 0 && !process.env.SV_PROFILE &&
     !process.env.NODE_OPTIONS && process.execArgv.length === 1 && process.execArgv[0] === "--disable-sigusr1" &&
     new Set([clientUid, guestUid, verifierUid]).size === 3);
-  const { publicKey: pub, privateKey } = await webcrypto.subtle.generateKey("Ed25519", false, ["sign", "verify"]);
+  const expected = managedState && await managedIdentity(managedState);
+  const { publicKey: pub, privateKey } = await signingIdentity(managedState);
   requireMatch(!privateKey.extractable);
   const publicKey = Buffer.from(await webcrypto.subtle.exportKey("spki", pub)).toString("hex");
+  if (managedState) requireMatch(publicKey === expected);
   const approved = new Map();
   async function seal(value) {
     const signed = JSON.stringify(value);
@@ -50,12 +104,15 @@ export async function hostSigner({ clientUid, guestUid, verifierUid, families },
   async function respond(q) {
     if (q.method === "inspect") return inspect(q);
     if (q.method === "binding") return seal({ version: "uc.binding/2", challenge: q.challenge,
-      workspaceId: q.workspaceId, teamRunId: q.teamRunId, hub: q.hub, base: q.base });
+      workspaceId: q.workspaceId, teamRunId: q.teamRunId, hub: q.hub, base: q.base,
+      ...(managedState && { supervisor: q.supervisor, sourceId: q.sourceId }) });
     if (q.method === "owner") {
       requireMatch(q.update?.disposition === "cleared" && q.update.respondedAt && q.update.note);
       return seal({ ...q, version: "uc.operator-clearance/2" });
     }
-    const review = approved.get(q.reviewId);
+    // A fresh supervisor can publish a previously accepted revision only
+    // after the host verifies the signed inspection and actual Hub result.
+    const review = approved.get(q.reviewId) ?? (q.method === "permit" && q.action === "push" && q.accepted);
     requireMatch(review);
     const { r } = review;
     const now = Date.now();

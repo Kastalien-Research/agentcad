@@ -6,11 +6,12 @@ import { execFileSync } from "node:child_process";
 import { dirname } from "node:path";
 import { digest } from "../acceptance/files.mjs";
 import { ask, candidate, commitBytes } from "../../plugins/unicomplex-impact/verifier.mjs";
-import { authority } from "./key.mjs";
+import { managedService } from "./service.mjs";
 
 const unverified = () => { throw new Error("UNVERIFIED. Re-run the live assignment and obtain independent review for this exact output."); };
 
 export function releaseHook(project, gate, journal) {
+  const service = managedService(project);
   const verified = new Map();
   journal.exec("CREATE TABLE IF NOT EXISTS output_reviews(id TEXT PRIMARY KEY, record TEXT NOT NULL)");
   const binding = w => [w.id, w.problemId, w.agentId, w.generation, w.client, w.session,
@@ -29,7 +30,7 @@ export function releaseHook(project, gate, journal) {
     const evidence = { session: w.session, client: w.client, guest: w.guest, hooks: seen, observations, tree };
     const exact = digest(binding(w));
     const cwd = bundle.bundle ? dirname(bundle.bundle) : project.cwd;
-    const { record: receipt, envelope } = await ask(authority(project.cwd), {
+    const { record: receipt, envelope } = await ask(await service.ready(), {
       method: "inspect", workspaceId: w.workspaceId, teamRunId: w.teamRunId, agentId: w.agentId,
       generation: w.generation, problemId: w.problemId, host: w.client, session: w.session, base: w.base, tree,
       files: candidate(cwd, w.base, tree),
@@ -62,7 +63,7 @@ export function releaseHook(project, gate, journal) {
   }
   async function seal(w) {
     const { report, tree } = requireCurrent(w);
-    const { record, envelope } = await ask(authority(project.cwd),
+    const { record, envelope } = await ask(await service.ready(),
       { method: "finish", reviewId: report.runId, revision: w.reviewed });
     requireCurrent(w);
     const { update } = record;
@@ -75,5 +76,5 @@ export function releaseHook(project, gate, journal) {
         out.answer !== (w.answer ?? "")) unverified();
     return { ...update, completion: envelope };
   }
-  return { inspect, seal, requireCurrent, invalidate: id => verified.delete(id) };
+  return { inspect, seal, requireCurrent, close: service.close, invalidate: id => verified.delete(id) };
 }

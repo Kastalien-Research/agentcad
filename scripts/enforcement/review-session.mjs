@@ -68,10 +68,13 @@ export async function reviewSession(policy, socket) {
     stdio: ["pipe", "pipe", "inherit"], env: { HOME: homedir, USER: host, PATH: "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" },
   });
   const lines = createInterface({ input: proc.stdout });
+  let disconnected;
+  const lost = new Promise(resolve => { disconnected = resolve; });
   let pending, stopped = false;
   function close() {
     if (stopped) return;
     stopped = true;
+    disconnected();
     pending?.reject(new Error("Review profile disconnected. No approval issued."));
     pending = null;
     proc.stdin.end();
@@ -103,7 +106,9 @@ export async function reviewSession(policy, socket) {
     } finally { clearTimeout(timer); }
   }
   try {
-    const signer = await hostSigner({ clientUid, guestUid, verifierUid, families: policy.families },
+    const managed = !!policy.managedSource;
+    const signer = await hostSigner({ clientUid, guestUid, verifierUid, families: policy.families,
+      managedState: managed ? dirname(socket) : undefined },
       async (provider, prompt, schema) => {
         const challenge = randomUUID();
         const { reply } = await exchange({ method: "review", challenge, provider, prompt, schema }, 205000);
@@ -111,15 +116,15 @@ export async function reviewSession(policy, socket) {
         return reply.result;
       });
     const { publication, descriptor } = await exchange({ code: code.toString("base64"),
-      start: { host, clientUid, guestUid, socket, publicKey: signer.publicKey } }, 30000);
-    const { pub, socket: savedSocket } = publicAuthority(publication);
+      start: { host, clientUid, guestUid, socket, managed, publicKey: signer.publicKey } }, 30000);
+    const { pub, socket: savedSocket, managed: savedMode } = publicAuthority(publication);
     if (dirname(dirname(publication)) !== root || descriptor.socket !== socket || savedSocket !== socket ||
-        descriptor.publicKey !== signer.publicKey ||
+        savedMode !== managed || descriptor.publicKey !== signer.publicKey ||
         descriptor.verifierUid !== verifierUid || descriptor.guestUid !== guestUid ||
         descriptor.publicKey !== pub.export({ type: "spki", format: "der" }).toString("hex")) {
       throw new Error("Unexpected reviewer process or public key.");
     }
-    return { close, pub, verifierUid, publication, async request(q) {
+    return { close, lost, pub, verifierUid, publication, async request(q) {
       if (stopped) throw new Error("Independent reviewer disconnected.");
       const reply = await signer.respond(q);
       if (stopped) throw new Error("Independent reviewer disconnected.");

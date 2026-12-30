@@ -145,7 +145,7 @@ test("invalid explicit host path stops setup and launch before spawning", t => {
   assert.equal(findHostCodex(), undefined);
   assert.throws(() => execFileSync(process.execPath, [join(import.meta.dirname, "host-codex.mjs")],
     { encoding: "utf8", stdio: "pipe" }), /CODEX_BIN/);
-  assert.throws(() => launchHost("codex", { cwd }), /CODEX_BIN/);
+  assert.throws(() => launchHost("codex", { cwd, managed: true }), /CODEX_BIN/);
 });
 
 test("Codex accepts only the exact verified hooks and launches a stdio server with no saved trust", () => {

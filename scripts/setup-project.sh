@@ -34,11 +34,15 @@ if [[ -z $codex_bin && -z $claude_bin ]]; then
 fi
 
 cd "$repo"
-# Refuse missing or client-owned credentials before installing, building or
-# touching a standing Hub. Only the trusted deployment provides the pin.
-UNICOMPLEX_REVIEW_KEY_FILE=$(node scripts/enforcement/key.mjs "$project")
+# Setup normally reads only an existing pin. First-time managed setup
+# needs the bundler to prepare the private guest pipe.
+if [[ $mode == sandvault && -n ${UNICOMPLEX_VERIFIER_STATE:-} && -z ${UNICOMPLEX_REVIEW_KEY_FILE:-} ]]; then
+  pnpm install --frozen-lockfile
+  installed_dependencies=1
+fi
+UNICOMPLEX_REVIEW_KEY_FILE=$(node --disable-sigusr1 scripts/enforcement/key.mjs "$project" "$mode")
 export UNICOMPLEX_REVIEW_KEY_FILE
-pnpm install --frozen-lockfile
+if [[ -z ${installed_dependencies:-} ]]; then pnpm install --frozen-lockfile; fi
 pnpm build:wiki
 health=http://127.0.0.1:1731/health
 if [[ $mode == sandvault ]]; then
