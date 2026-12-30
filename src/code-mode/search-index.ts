@@ -265,7 +265,7 @@ export const CATALOG_ANNOTATIONS: Record<string, CatalogAnnotation> = {
   },
   "hub.acknowledge_impact": {
     whenToUse:
-      "Requires a celld-backed workspace (RFC 0001). Must precede completing a problem with a blocking impact — update_problem to resolved/closed rejects with BLOCKING_IMPACT_UNACKNOWLEDGED otherwise. Use disposition 'not_applicable' for a false-positive match rather than ignoring it; ignoring it still blocks completion.",
+      "Requires a celld-backed workspace. Recipients respond with accepted or not_applicable. A blocking impact stays pending until its sender uses cleared with a note. The Hub rejects an early completion with BLOCKING_IMPACT_UNACKNOWLEDGED.",
     commonMistakes: [
       "ignoring an advisory impact and assuming it never blocks anything — only 'blocking' severity gates completion, but advisory impacts are still real signals to read",
       "completing the problem first and acknowledging after — the gate checks BEFORE the status transition, not after",
