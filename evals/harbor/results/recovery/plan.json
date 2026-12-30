@@ -1,0 +1,459 @@
+{
+  "mode": "prepare",
+  "protocol": 1,
+  "revision": "50ec07f3b744319b461a2ab2f752be64cb61ad2e",
+  "harness": "20c7145f3434db0b6cf7fb931fc5e3cce54e1840024a03a0d372a51bb6bd7a03",
+  "harbor": "0.32.0",
+  "pairs": [
+    {
+      "pair": 1,
+      "task": "b859-d30-limited",
+      "seed": 859,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "524b07ea391e177e845e806e11047bce13d257b2762f6e91c9860b75ea5185ee"
+    },
+    {
+      "pair": 2,
+      "task": "b859-d1-limited",
+      "seed": 859,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "6d01518946f3e3b093a73f9a9c81116dcf0eb84010937bbbcbbaa647779c2ef6"
+    },
+    {
+      "pair": 3,
+      "task": "b173-d30-cascade",
+      "seed": 173,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "3207dfe9b592ec5c4358c4835c1882c834c8ebd48b77f65cc69a7798b7ac10b1"
+    },
+    {
+      "pair": 4,
+      "task": "b647-d30-limited",
+      "seed": 647,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "c69a1449027e8f9eda4156ce7d2301eb4bf324af2a93a736f8001f907c4f3218"
+    },
+    {
+      "pair": 5,
+      "task": "b421-d1-limited",
+      "seed": 421,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "bcca2b97458315272be859692b29691d88554d87938d5819f9e80ef71b0288d2"
+    },
+    {
+      "pair": 6,
+      "task": "b173-d1-cascade",
+      "seed": 173,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "c880bfe028a9bd7a1ca02e811bd0351f5a416116e62e7cf1384db7a8dceb5ec2"
+    },
+    {
+      "pair": 7,
+      "task": "b647-d30-cascade",
+      "seed": 647,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "e67b541913fabef1e4c7202a9e8817153b84e2b4a6aaeed938d56eb3dde7ba9e"
+    },
+    {
+      "pair": 8,
+      "task": "b421-d1-cascade",
+      "seed": 421,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "08972ddc1c1639cb1be7fa22032accd56e132709cb54382b07c87d95469abda6"
+    },
+    {
+      "pair": 9,
+      "task": "b173-d1-limited",
+      "seed": 173,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "5de3dab7e22cc3e54b55854db145ee80f405443d6b7acbea5e3500d7c2af4d01"
+    },
+    {
+      "pair": 10,
+      "task": "b859-d30-cascade",
+      "seed": 859,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "8c6548335f99a64d5b11bb26957db3118b11bf5a06ad7e56f19f092bf8da4a68"
+    },
+    {
+      "pair": 11,
+      "task": "b647-d1-limited",
+      "seed": 647,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "268ba52ff780790f2d789bb11d93a9c4c7590c44b2e31fe4a1341be5ba5e9987"
+    },
+    {
+      "pair": 12,
+      "task": "b421-d1-cascade",
+      "seed": 421,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "08972ddc1c1639cb1be7fa22032accd56e132709cb54382b07c87d95469abda6"
+    },
+    {
+      "pair": 13,
+      "task": "b647-d1-cascade",
+      "seed": 647,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "322c4fd0c6d201a1ed73f3565cbe9a563ed17f52e01a7e8229c2f83d81f811fd"
+    },
+    {
+      "pair": 14,
+      "task": "b173-d30-limited",
+      "seed": 173,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "12be457393be052af9a9da2075299fe22fe5bb5ca6e48926ef3526f90366a1cd"
+    },
+    {
+      "pair": 15,
+      "task": "b859-d30-limited",
+      "seed": 859,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "524b07ea391e177e845e806e11047bce13d257b2762f6e91c9860b75ea5185ee"
+    },
+    {
+      "pair": 16,
+      "task": "b421-d30-cascade",
+      "seed": 421,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "b24ac7835c559a9fc17a9ac2682c782efc341be4ccdf82a514ae988b2fc57355"
+    },
+    {
+      "pair": 17,
+      "task": "b421-d1-limited",
+      "seed": 421,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "bcca2b97458315272be859692b29691d88554d87938d5819f9e80ef71b0288d2"
+    },
+    {
+      "pair": 18,
+      "task": "b421-d30-limited",
+      "seed": 421,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "codex",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "a41781a1dba7a7f25a100c04d0d63644deb9774b7bc73559441d7fff4313ff0a"
+    },
+    {
+      "pair": 19,
+      "task": "b647-d30-cascade",
+      "seed": 647,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "e67b541913fabef1e4c7202a9e8817153b84e2b4a6aaeed938d56eb3dde7ba9e"
+    },
+    {
+      "pair": 20,
+      "task": "b859-d1-limited",
+      "seed": 859,
+      "depth": 1,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "6d01518946f3e3b093a73f9a9c81116dcf0eb84010937bbbcbbaa647779c2ef6"
+    },
+    {
+      "pair": 21,
+      "task": "b859-d1-cascade",
+      "seed": 859,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "dd053a2b3fcb18205f057915c9a6749549bedcffa26551b52d6183c1bdc7fa44"
+    },
+    {
+      "pair": 22,
+      "task": "b173-d30-cascade",
+      "seed": 173,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "3207dfe9b592ec5c4358c4835c1882c834c8ebd48b77f65cc69a7798b7ac10b1"
+    },
+    {
+      "pair": 23,
+      "task": "b647-d1-cascade",
+      "seed": 647,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "claude",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "322c4fd0c6d201a1ed73f3565cbe9a563ed17f52e01a7e8229c2f83d81f811fd"
+    },
+    {
+      "pair": 24,
+      "task": "b173-d30-limited",
+      "seed": 173,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "12be457393be052af9a9da2075299fe22fe5bb5ca6e48926ef3526f90366a1cd"
+    },
+    {
+      "pair": 25,
+      "task": "b647-d1-limited",
+      "seed": 647,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "268ba52ff780790f2d789bb11d93a9c4c7590c44b2e31fe4a1341be5ba5e9987"
+    },
+    {
+      "pair": 26,
+      "task": "b173-d1-cascade",
+      "seed": 173,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": true,
+      "client": "codex",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "c880bfe028a9bd7a1ca02e811bd0351f5a416116e62e7cf1384db7a8dceb5ec2"
+    },
+    {
+      "pair": 27,
+      "task": "b859-d30-cascade",
+      "seed": 859,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "8c6548335f99a64d5b11bb26957db3118b11bf5a06ad7e56f19f092bf8da4a68"
+    },
+    {
+      "pair": 28,
+      "task": "b421-d30-cascade",
+      "seed": 421,
+      "depth": 30,
+      "event": "cascade",
+      "explicit": false,
+      "client": "codex",
+      "arms": [
+        "perfect",
+        "unaided"
+      ],
+      "task_hash": "b24ac7835c559a9fc17a9ac2682c782efc341be4ccdf82a514ae988b2fc57355"
+    },
+    {
+      "pair": 29,
+      "task": "b859-d1-cascade",
+      "seed": 859,
+      "depth": 1,
+      "event": "cascade",
+      "explicit": false,
+      "client": "claude",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "dd053a2b3fcb18205f057915c9a6749549bedcffa26551b52d6183c1bdc7fa44"
+    },
+    {
+      "pair": 30,
+      "task": "b421-d30-limited",
+      "seed": 421,
+      "depth": 30,
+      "event": "limited",
+      "explicit": false,
+      "client": "claude",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "a41781a1dba7a7f25a100c04d0d63644deb9774b7bc73559441d7fff4313ff0a"
+    },
+    {
+      "pair": 31,
+      "task": "b647-d30-limited",
+      "seed": 647,
+      "depth": 30,
+      "event": "limited",
+      "explicit": true,
+      "client": "codex",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "c69a1449027e8f9eda4156ce7d2301eb4bf324af2a93a736f8001f907c4f3218"
+    },
+    {
+      "pair": 32,
+      "task": "b173-d1-limited",
+      "seed": 173,
+      "depth": 1,
+      "event": "limited",
+      "explicit": true,
+      "client": "claude",
+      "arms": [
+        "unaided",
+        "perfect"
+      ],
+      "task_hash": "5de3dab7e22cc3e54b55854db145ee80f405443d6b7acbea5e3500d7c2af4d01"
+    }
+  ],
+  "platform": "Darwin",
+  "python": "3.13.2"
+}

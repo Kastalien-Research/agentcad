@@ -1,10 +1,54 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { Readable } from "node:stream";
 import test from "node:test";
 import { buildSync } from "esbuild";
 import { join } from "node:path";
 import { claudeUsage, difference, effort, meter, models } from "../recovery/meter.mjs";
+import { appServerSession } from "../../../scripts/workers/codex.mjs";
 
 const session = "1d163782-61e6-40d2-858d-2c3246b12170";
+test("usage observers and ephemeral mode are opt-in and do not change ordinary turns", async () => {
+  const cwd = "/fixture";
+  const lines = [
+    { id: 1 }, { id: 2, result: { config: {} } }, { id: 3, result: { data: [{}] } },
+    { id: 5, result: { thread: { id: session }, model: models.codex, cwd, reasoningEffort: effort } },
+    { id: 6, result: { turn: { id: "turn" } } },
+    { method: "thread/tokenUsage/updated", params: { threadId: session, turnId: "turn", tokenUsage: {
+      total: { inputTokens: 555, cachedInputTokens: 233, outputTokens: 90 },
+    } } },
+    { method: "turn/completed", params: { threadId: session, turn: { id: "turn", status: "completed" } } },
+  ].map(v => JSON.stringify(v) + "\n");
+  const run = async options => {
+    const sent = [];
+    const mock = { stdin: { write: s => sent.push(JSON.parse(s)) }, stdout: Readable.from(lines) };
+    const reply = await appServerSession(mock, cwd, { prompt: "test" }, () => {}, () => [], options);
+    return { sent, reply };
+  };
+  const observed = [];
+  const ordinary = await run();
+  const study = await run({ ephemeral: true, effort, onThread: (...v) => observed.push(v),
+    onUsage: usage => observed.push(usage) });
+  assert.deepEqual(observed, [[session, models.codex, effort], { input: 555, cached: 233, output: 90 }]);
+  const thread = study.sent.find(r => r.method === "thread/start");
+  const turn = study.sent.find(r => r.method === "turn/start");
+  assert.equal(thread.params.ephemeral, true);
+  assert.equal(turn.params.effort, "medium");
+  delete thread.params.ephemeral;
+  delete turn.params.effort;
+  assert.deepEqual(study, ordinary);
+});
+
+test("the Hub lease control and registry perturbations replay against the implementation", () => {
+  const diagnostic = join(import.meta.dirname, "../recovery/controls/router.mjs");
+  const output = execFileSync(process.execPath, ["--import", "tsx", diagnostic, "diagnostic"], {
+    cwd: join(import.meta.dirname, "../../.."), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  });
+  const expected = readFileSync(join(import.meta.dirname, "../results/recovery/routing.json"), "utf8");
+  assert.deepEqual(JSON.parse(output), JSON.parse(expected));
+});
+
 test("the guest bundle cannot read the graph, the official solution or the hidden evaluator", () => {
   const built = buildSync({ entryPoints: [join(import.meta.dirname, "../recovery/guest.mjs")],
     write: false, platform: "node", target: "node22", bundle: true, format: "cjs", metafile: true });

@@ -10,6 +10,8 @@ effect. A list of locations measures one possible use of a perfect map. The
 experiment assigns no cost to procuring the list. It produces a target price
 for the next experiment.
 
+See the [preflight evidence and interactive report](../../evals/harbor/results/recovery/README.md).
+
 ## Runbook
 
 Start from the repository root. Use the [Harbor prerequisites](harbor.md#run-the-controls)
@@ -51,6 +53,39 @@ the host user's home, outside this checkout. Keep the machine awake.
 "$py" evals/harbor/run.py recovery report --out "$work/study"
 "$py" evals/harbor/recovery/prices.py "$work/study/receipts.json"
 ```
+
+Export a portable set of receipts and synthetic JSON records into a new
+directory. The second command needs only Python, Node and the checkout at
+the study revision. It regenerates every fixture and prompt, recomputes
+the prices, checks the CSV and runs the hidden verifier on each captured
+submission. The verifier never executes code from a submission.
+
+```sh
+"$py" evals/harbor/recovery/view/archive.py "$work/portable" --export-from "$work/study"
+"$py" evals/harbor/recovery/view/archive.py "$work/portable"
+```
+
+The portable evidence verifies internal consistency. Independent attestation
+of a vendor request or a charge would require separate provider records.
+Review exported files locally before publishing.
+
+To reproduce the separate routing checks and render an offline report,
+use the [pilot calibration](../../evals/harbor/results/recovery/calibration.json)
+or its independently regenerated equivalent.
+
+```sh
+node --import tsx evals/harbor/recovery/controls/router.mjs diagnostic > "$work/router.json"
+"$py" evals/harbor/recovery/view/build.py "$work/study/receipts.json" \
+  evals/harbor/results/recovery/calibration.json "$work/study/report.html" --routing "$work/router.json"
+```
+
+The diagnostic runs the real Hub reducer in memory and the project-memory
+Broker against disposable local databases. A constructed set of eight
+declarations exercises `assign`, `reference` and `previewImpact`. A cited
+property can merit review while still being labeled possible. Only an
+attested load can give confirmed coverage. The sensitivity examples omit
+one link, add one false reference or rotate the role labels together.
+These are deterministic tests, never estimates of agent performance.
 
 Each dispatch consumes an exclusive claim. A changed task, changed client,
 invalid receipt, failed cleanup, shared session or failed isolation check
@@ -177,6 +212,15 @@ The 16-session checkpoint is for instrumentation and pricing only. After
 or reduces K. Flag cost–reliability disagreements. Treat an opportunity
 depending on unresolved cache assumptions as unresolved. Stop expansion
 if there is no benefit. Show failures as failures throughout.
+
+For a descriptive reliability interval the report first averages the
+binary scores within each project. For n independent projects the pointwise
+95% [Hoeffding interval](https://www.stat.cmu.edu/~larry/%3Dstat700/Lecture6.pdf)
+extends √(log(40)/(2n)) on either side of their
+mean, clipped to [0, 1]. With four projects even a perfect observed rate
+has a lower bound of only 32.1%. No extra confidence is earned by testing
+both clients or several counterfactuals on the same underlying project.
+The three-look replication design below requires its own adjusted intervals.
 
 ## Conditional follow-up
 

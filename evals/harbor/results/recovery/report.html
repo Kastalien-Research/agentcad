@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>The price of finding the work • Unicomplex</title>
+<style>:root {
+  --paper: #f7f6f1; --ink: #152e32; --sea: #006b60; --tint: #ddf1e9;
+  --rule: #c9d2ca; --mute: #526461; --alert: #9c3516; --lime: #c7fa88;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "Avenir Next", "Helvetica Neue", Helvetica, sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.52 var(--sans); font-variant-numeric: tabular-nums }
+.shell { width: min(1170px,92%); margin: auto }
+header, footer { color: white; background: var(--ink) }
+.wordmark, .wordmark b, .toolbar, .picker, label, .group, .legend { display: flex; align-items: center; gap: 12px }
+.wordmark { min-height: 67px; gap: 22px; font: 12px var(--mono) }
+.wordmark b { font: 700 21px var(--sans); letter-spacing: -.6px }
+.wordmark svg, .wordmark a { color: var(--lime) }
+.wordmark a { margin-left: auto; text-decoration: none }
+.wordmark a:hover { text-decoration: underline }
+p { margin: 0 0 .85em }
+h1, h2, h3 { margin: 0; font: 400 clamp(30px,3.7vw,48px)/1.1 var(--serif); letter-spacing: -.038em; text-wrap: balance }
+h1 { font-size: clamp(53px,6.8vw,93px); letter-spacing: -.058em; line-height: .99; margin: 16px 0 25px }
+h1 span { color: var(--sea) }
+h3 { font-size: 28px }
+.intro, .evidence, .model, .columns { display: grid; gap: clamp(20px,5vw,90px); grid-template-columns: 1.35fr 1fr }
+.intro { align-items: center; padding: clamp(32px,5vw,72px) 0 42px }
+.intro p:not(.tag), .scenario > p:not(.tag) { font-size: 18px; max-width: 62ch; line-height: 1.5 }
+.verdict { padding: 8px 0 8px clamp(24px,3vw,53px); border-left: 2px solid var(--sea) }
+.verdict h2 { margin: 16px 0; font-size: clamp(27px,3vw,41px) }
+p:last-child { margin-bottom: 0 }
+.tag { font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .105em; color: var(--sea) }
+.toolbar { border: 1px solid var(--rule); border-width: 1px 0; padding: 16px 0; justify-content: space-between; flex-wrap: wrap }
+button, select, input { color: inherit; font: 600 14px var(--sans); border: 1px solid #91a6a2; border-radius: 4px; background: #fff; padding: 10px 13px; min-height: 42px; max-width: 100% }
+button, select, input[type=range], summary { cursor: pointer }
+button:hover, select:hover { border-color: var(--sea); background: var(--tint) }
+:focus-visible { outline: 3px solid #c5611c; outline-offset: 3px }
+.group { gap: 0 }
+.group button { border-radius: 0; margin-left: -1px }
+.group button:first-child { border-radius: 4px 0 0 4px; margin-left: 0 }
+.group button:last-child { border-radius: 0 4px 4px 0 }
+.group button[aria-pressed=true] { background: var(--ink); color: white; border-color: var(--ink) }
+label { font-size: 14px; font-weight: 600 }
+section { border-bottom: 1px solid var(--rule); padding: 50px 0 }
+section > h2 { margin-bottom: 15px }
+.caption, .note { color: var(--mute); font-size: 14px; max-width: 94ch; margin-top: 15px }
+#bars { margin-top: 24px }
+.history { display: grid; grid-template-columns: 160px 1fr 150px; align-items: center; gap: 24px; padding: 22px 0; border-top: 1px solid var(--rule) }
+.history:last-child { border-bottom: 1px solid var(--rule) }
+.history small, .barline small, .meter small { display: block; color: var(--mute); font: 12px/1.65 var(--mono) }
+.barline { display: grid; grid-template-columns: 72px 1fr 90px 120px; gap: 14px; align-items: center; font-size: 14px }
+.barline + .barline { margin-top: 11px }
+.track { background: #e2e8e2; height: 22px }
+.track div { height: 100%; background: var(--ink); transition: width .25s }
+.barline.guided .track div { background: var(--sea); background-image: repeating-linear-gradient(125deg,transparent 0px 4px,#ffffff25 4px 6px) }
+.barline strong, .meter, td, th, output, .mono { font-family: var(--mono) }
+.barline strong { font-size: 16px; text-align: right }
+.meter { font-weight: 700; font-size: 24px; line-height: 1.25; border-left: 1px solid var(--rule); padding-left: 20px }
+.positive { color: var(--sea) }
+.negative { color: var(--alert) }
+.picker { margin: 23px 0; flex-wrap: wrap; gap: 8px }
+.picker label { flex-wrap: wrap }
+.evidence { align-items: center; gap: 35px; grid-template-columns: 1.1fr 1fr; margin-bottom: 24px }
+.graph { background-color: #ecf0e9; background-image: radial-gradient(#c9d3ce 1px,transparent 1px); background-size: 16px 16px; padding: 14px }
+.graph svg, .plot svg { width: 100%; height: auto; display: block; font-family: var(--sans) }
+.scroll { overflow-x: auto; max-height: 420px }
+.evidence > div, .columns > div, .model > div { min-width: 0 }
+.pairbox h3 { margin-bottom: 9px }
+table { border-collapse: collapse; width: 100%; font-size: 14px }
+td, th { text-align: right; font-size: 13px; padding: 10px 8px; white-space: nowrap; border-bottom: 1px solid var(--rule) }
+th { font-weight: 600; color: var(--mute); background: var(--paper); position: sticky; top: 0 }
+th:first-child, td:first-child { text-align: left; padding-left: 0 }
+tr:last-child td { border-bottom: 0 }
+tr:hover td { background-color: #0b6d5a09 }
+details { border-top: 1px solid var(--rule); margin-top: 16px; padding: 14px 0 0 }
+summary { font-size: 15px; font-weight: 600; color: var(--sea) }
+details[open] > summary { margin-bottom: 18px }
+.scenario { background-color: var(--ink); color: var(--paper); padding: clamp(26px,4vw,54px); margin: 48px 0 0; border: none; --rule: #587173 }
+.scenario .tag, .scenario output, .scenario summary { color: var(--lime) }
+.model { grid-template-columns: .8fr 1.25fr; margin-top: 38px; align-items: start }
+.settings label, .plot label { justify-content: space-between; margin: 0 0 15px; gap: 12px; min-height: 32px }
+.settings input:not([type=range]), .settings select { background: #233f41; width: 102px; min-height: 38px; padding: 7px; font-family: var(--mono) }
+input[type=range] { width: 100%; display: block; min-height: 22px; padding: 0; margin: 0 0 20px; accent-color: var(--lime) }
+.plot label { margin: 8px 0 0 }
+.plot select { color: var(--ink); min-width: 0 }
+.plot > label:first-child { margin: 0 0 15px }
+#scenarioResult { font-size: 14px; line-height: 1.7 }
+#scenarioResult strong { display: block; font: 24px var(--serif); margin-bottom: 9px }
+.columns { grid-template-columns: 1fr 1fr; margin: 25px 0 }
+#hash { overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; margin-top: 2em }
+#rates { overflow-x: auto }
+@media(max-width:920px){
+ .history { grid-template-columns: 1fr auto; gap: 14px 0 }
+ .history .bars { grid-row: 2; grid-column: 1/-1 }
+ .meter { grid-row: 1; grid-column: 2; border: 0; text-align: right }
+ .evidence, .model { grid-template-columns: 1fr }
+ .graph { max-width: 640px }
+ .model { gap: 14px }
+}
+@media(max-width:710px){
+ .wordmark { min-height: 56px }
+ .wordmark span { display: none }
+ .intro, .columns { grid-template-columns: 1fr }
+ .intro { padding-bottom: 28px }
+ .intro p:not(.tag), .scenario > p:not(.tag) { font-size: 16px }
+ .verdict { padding-left: 15px }
+ .group button, .toolbar select { font-size: 13px; padding: 8px 10px }
+ section { padding: 32px 0 }
+ .barline { grid-template-columns: 62px 1fr 73px; gap: 5px }
+ .barline small { grid-column: 2/-1; font-size: 11px; line-height: 1.25 }
+ .barline strong { font-size: 14px }
+ .history h3, .meter { font-size: 22px }
+ .picker label { display: block; width: 100% }
+ .picker select { width: 100%; margin-top: 6px; font-size: 13px }
+ .scenario { padding: 26px 17px; margin-top: 20px }
+ .graph { padding: 3px }
+ .pairbox td, .pairbox th { padding: 9px 3px; font-size: 12px }
+}
+@media print {
+ * { print-color-adjust: exact }
+ .shell { width: 100% }
+ .history, .pairbox, .graph, .scenario { break-inside: avoid }
+ button, input[type=range] { display:none }
+}
+@media(prefers-reduced-motion:reduce){ * { transition: none!important } }
+.scenario th { background-color: var(--ink); color: var(--lime) }
+.scenario td { color: white }
+.scenario table { margin-top: 10px }
+.scenario td, .scenario th { padding: 7px 3px }
+#requestTable .mono { overflow-wrap: anywhere }
+@media (max-width:500px) {
+ .scenario th, .scenario td { font-size: 11px }
+ .scenario td { white-space: normal; overflow-wrap: anywhere }
+}
+</style>
+</head>
+<body>
+<header><div class="shell wordmark">
+ <b><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path d="M3 2v17l13 8 14-8V2M10 2v13l6 4 7-4V2" fill="none" stroke="currentColor" stroke-width="4"/></svg> Unicomplex</b>
+ <span>Research &nbsp;/&nbsp; Experiment 01</span>
+ <a href="#audit">Audit trail ↓</a>
+</div></header>
+<main class="shell">
+<noscript>Open this self-contained file with JavaScript enabled to inspect the trials.</noscript>
+<div class="intro">
+ <div>
+  <p class="tag" id="sample"></p>
+  <h1>The price of finding<br>the work<span>.</span></h1>
+  <p>A supplier misreported its units. How much does it help to give one repair agent the exact locations of the affected records?</p>
+ </div>
+ <aside class="verdict">
+  <span class="tag" id="label"></span><h2 id="outcome"></h2>
+  <p id="meaning"></p>
+ </aside>
+</div>
+<div class="toolbar">
+ <div class="group" role="group" aria-label="Select client">
+  <button data-client="pooled" aria-pressed="true">Both clients</button>
+  <button data-client="codex" aria-pressed="false">Codex</button>
+  <button data-client="claude" aria-pressed="false">Claude Code</button>
+ </div>
+ <label>Price inputs
+  <select id="view"><option value="observed">Observed usage</option>
+   <option value="cold_start">Cold first request</option>
+   <option value="all_writes">All short writes</option>
+  </select>
+ </label>
+</div>
+<section aria-labelledby="history">
+ <p class="tag" id="costtitle">01 / Restoration cost</p>
+ <h2 id="history">The same four records in two histories</h2>
+ <p class="note" id="costnote"></p>
+ <div id="bars" aria-live="polite"></div>
+ <div class="caption" id="barcaption">Bar length shows estimated dollars per complete restoration, including failed attempts.
+ The price of the list itself is unknown. The most we could pay per guided attempt to tie unaided recovery is the <b>map budget</b>.</div>
+ <details id="uncertainty" hidden><summary>Restoration rates by independent project</summary>
+  <div class="scroll" id="blocks"></div>
+  <p class="caption">The project is the independent unit. Intervals use a two-sided 95% Hoeffding bound on project-level fractions. They assume independent projects, allow dependence within each project and are descriptive for this small feasibility sample.</p>
+ </details>
+</section>
+<section aria-labelledby="inspection">
+ <p class="tag">02 / Evidence</p>
+ <h2 id="inspection">Follow a correction</h2>
+ <div class="picker">
+  <label>Matched pair <select id="pair"></select></label>
+  <button id="prev" aria-label="Previous pair">←</button><button id="next" aria-label="Next pair">→</button>
+ </div>
+ <div class="evidence">
+  <div>
+   <div id="diagram" class="graph"></div>
+   <p class="caption" id="graphnote"></p>
+  </div>
+  <div class="pairbox" id="results"></div>
+ </div>
+ <details><summary id="detailsLabel">Request-level usage and verification</summary><div id="requestTable" class="scroll"></div></details>
+ <details id="routing" hidden>
+  <summary>What the registry would retrieve in a controlled test</summary>
+  <p>These records were constructed to test Unicomplex’s actual matcher. They are separate from the repair tasks. Changing the declarations never changes a trial score.</p>
+  <label>Declaration set <select id="map">
+   <option value="complete">Complete</option><option value="missing">One missing link</option>
+   <option value="spurious">One extra reference</option><option value="shifted">Rotated labels</option>
+  </select></label>
+  <div id="coverage" class="scroll"></div>
+  <p id="routeNote" class="caption" aria-live="polite"></p>
+ </details>
+</section>
+<section class="scenario" aria-labelledby="economics">
+ <p class="tag">03 / Scenario calculator &nbsp;·&nbsp; Assumptions</p>
+ <h2 id="economics">Would a map pay for itself?</h2>
+ <p id="scenarioNote">Vary the cost of maintaining a perfect list. Hold observed repair performance fixed. Quiet cycles are assumed successful. No backfill, declaration, or distributed execution costs have been measured here.</p>
+ <div class="model">
+  <div class="settings">
+   <label id="bookInput">Historical books<select id="depth"><option>30</option><option>1</option></select></label>
+   <div id="hypothetical" hidden>
+    <p class="tag">Illustration only</p>
+    <label>Unaided attempt ($)<input id="uCost" type="number" min="0" max="999" step=".01" value="2"></label>
+    <label>Unaided success (%)<input id="uRate" type="number" min="0" max="100" step="1" value="80"></label>
+    <label>Guided attempt ($)<input id="gCost" type="number" min="0" max="999" step=".01" value=".90"></label>
+    <label>Guided success (%)<input id="gRate" type="number" min="0" max="100" step="1" value="90"></label>
+   </div>
+   <label>Ordinary cost per cycle ($)<input id="ordinary" type="number" min="0" max="9999" step=".01" value="0"></label>
+   <label>Backfill once ($)<input id="setup" type="number" min="0" max="9999" step=".01" value="0"></label>
+   <label>Amortize over cycles<select id="horizon"><option>1</option><option>10</option><option selected>30</option><option>100</option></select></label>
+   <label>Capture per assignment ($)<input id="capture" type="number" min="0" max="999" step=".001" value="0"></label>
+   <label>Minimum repair success <output id="rmin"></output></label>
+   <input id="accuracy" type="range" min="0" max="100" step="1" value="90" aria-label="Minimum repair success">
+  </div>
+  <div class="plot">
+   <label>Plot<select id="metric"><option value="k">Cost per successful cycle</option>
+    <option value="cost">Expected cost</option><option value="success">Success probability</option></select>
+   </label>
+   <div id="chart"></div>
+   <label>Correction probability per cycle <output id="probability"></output></label>
+   <input id="frequency" type="range" min="0" max="100" step="1" value="50" aria-label="Correction probability per cycle">
+   <div id="scenarioResult" aria-live="polite"></div>
+  </div>
+ </div>
+ <details><summary>What the calculator assumes</summary>
+ <p>One cycle contains eight ordinary assignments and at most one correction. Quiet cost is the ordinary cost plus any capture and amortized backfill. An event adds mean spend per repair attempt. The chart divides expected cost by the probability of complete success. Each probability mixes quiet and correction cycles before dividing. The threshold always applies to correction reliability.</p>
+ <p>The calculator cannot infer the cost of real declarations, how owners coordinate or the consequences of a silent mistake. Numbers entered here are local assumptions. A perfect list carries no guarantee of optimality.</p>
+ </details>
+</section>
+<section id="audit" aria-labelledby="audittitle">
+ <p class="tag">04 / Audit trail</p>
+ <h2 id="audittitle">What was measured</h2>
+ <div class="columns"><div id="design"></div><div id="money"></div></div>
+ <details><summary id="registerLabel">Trial register</summary><div id="trials" class="scroll"></div></details>
+ <details id="controlDetail" hidden><summary>All offline control scores</summary><div id="controlTable" class="scroll"></div></details>
+ <details><summary>Rate schedule and prior pilot</summary><div id="rates"></div></details>
+ <p class="caption" id="hash"></p>
+</section>
+</main>
+<footer><div class="shell wordmark"><b>Unicomplex</b><span>Harbor · Native SandVault clients</span><a href="#">Back to top ↑</a></div></footer>
+<script type="application/json" id="receipts">{"revision":"50ec07f3b744319b461a2ab2f752be64cb61ad2e","harness":"20c7145f3434db0b6cf7fb931fc5e3cce54e1840024a03a0d372a51bb6bd7a03","plan_sha256":"12e4d57b41dbce46c0f9636293b214945a2e8ee134d09462c0db93d767812fa6","pairs":[{"pair":1,"task":"b859-d30-limited","seed":859,"depth":30,"event":"limited","explicit":false,"client":"codex","arms":["perfect","unaided"],"task_hash":"524b07ea391e177e845e806e11047bce13d257b2762f6e91c9860b75ea5185ee"},{"pair":2,"task":"b859-d1-limited","seed":859,"depth":1,"event":"limited","explicit":false,"client":"codex","arms":["unaided","perfect"],"task_hash":"6d01518946f3e3b093a73f9a9c81116dcf0eb84010937bbbcbbaa647779c2ef6"},{"pair":3,"task":"b173-d30-cascade","seed":173,"depth":30,"event":"cascade","explicit":true,"client":"claude","arms":["unaided","perfect"],"task_hash":"3207dfe9b592ec5c4358c4835c1882c834c8ebd48b77f65cc69a7798b7ac10b1"},{"pair":4,"task":"b647-d30-limited","seed":647,"depth":30,"event":"limited","explicit":true,"client":"claude","arms":["perfect","unaided"],"task_hash":"c69a1449027e8f9eda4156ce7d2301eb4bf324af2a93a736f8001f907c4f3218"},{"pair":5,"task":"b421-d1-limited","seed":421,"depth":1,"event":"limited","explicit":false,"client":"claude","arms":["perfect","unaided"],"task_hash":"bcca2b97458315272be859692b29691d88554d87938d5819f9e80ef71b0288d2"},{"pair":6,"task":"b173-d1-cascade","seed":173,"depth":1,"event":"cascade","explicit":true,"client":"claude","arms":["perfect","unaided"],"task_hash":"c880bfe028a9bd7a1ca02e811bd0351f5a416116e62e7cf1384db7a8dceb5ec2"},{"pair":7,"task":"b647-d30-cascade","seed":647,"depth":30,"event":"cascade","explicit":true,"client":"codex","arms":["unaided","perfect"],"task_hash":"e67b541913fabef1e4c7202a9e8817153b84e2b4a6aaeed938d56eb3dde7ba9e"},{"pair":8,"task":"b421-d1-cascade","seed":421,"depth":1,"event":"cascade","explicit":false,"client":"codex","arms":["unaided","perfect"],"task_hash":"08972ddc1c1639cb1be7fa22032accd56e132709cb54382b07c87d95469abda6"},{"pair":9,"task":"b173-d1-limited","seed":173,"depth":1,"event":"limited","explicit":true,"client":"codex","arms":["perfect","unaided"],"task_hash":"5de3dab7e22cc3e54b55854db145ee80f405443d6b7acbea5e3500d7c2af4d01"},{"pair":10,"task":"b859-d30-cascade","seed":859,"depth":30,"event":"cascade","explicit":false,"client":"codex","arms":["perfect","unaided"],"task_hash":"8c6548335f99a64d5b11bb26957db3118b11bf5a06ad7e56f19f092bf8da4a68"},{"pair":11,"task":"b647-d1-limited","seed":647,"depth":1,"event":"limited","explicit":true,"client":"claude","arms":["unaided","perfect"],"task_hash":"268ba52ff780790f2d789bb11d93a9c4c7590c44b2e31fe4a1341be5ba5e9987"},{"pair":12,"task":"b421-d1-cascade","seed":421,"depth":1,"event":"cascade","explicit":false,"client":"claude","arms":["unaided","perfect"],"task_hash":"08972ddc1c1639cb1be7fa22032accd56e132709cb54382b07c87d95469abda6"},{"pair":13,"task":"b647-d1-cascade","seed":647,"depth":1,"event":"cascade","explicit":true,"client":"codex","arms":["perfect","unaided"],"task_hash":"322c4fd0c6d201a1ed73f3565cbe9a563ed17f52e01a7e8229c2f83d81f811fd"},{"pair":14,"task":"b173-d30-limited","seed":173,"depth":30,"event":"limited","explicit":true,"client":"codex","arms":["unaided","perfect"],"task_hash":"12be457393be052af9a9da2075299fe22fe5bb5ca6e48926ef3526f90366a1cd"},{"pair":15,"task":"b859-d30-limited","seed":859,"depth":30,"event":"limited","explicit":false,"client":"claude","arms":["unaided","perfect"],"task_hash":"524b07ea391e177e845e806e11047bce13d257b2762f6e91c9860b75ea5185ee"},{"pair":16,"task":"b421-d30-cascade","seed":421,"depth":30,"event":"cascade","explicit":false,"client":"claude","arms":["perfect","unaided"],"task_hash":"b24ac7835c559a9fc17a9ac2682c782efc341be4ccdf82a514ae988b2fc57355"},{"pair":17,"task":"b421-d1-limited","seed":421,"depth":1,"event":"limited","explicit":false,"client":"codex","arms":["unaided","perfect"],"task_hash":"bcca2b97458315272be859692b29691d88554d87938d5819f9e80ef71b0288d2"},{"pair":18,"task":"b421-d30-limited","seed":421,"depth":30,"event":"limited","explicit":false,"client":"codex","arms":["perfect","unaided"],"task_hash":"a41781a1dba7a7f25a100c04d0d63644deb9774b7bc73559441d7fff4313ff0a"},{"pair":19,"task":"b647-d30-cascade","seed":647,"depth":30,"event":"cascade","explicit":true,"client":"claude","arms":["unaided","perfect"],"task_hash":"e67b541913fabef1e4c7202a9e8817153b84e2b4a6aaeed938d56eb3dde7ba9e"},{"pair":20,"task":"b859-d1-limited","seed":859,"depth":1,"event":"limited","explicit":false,"client":"claude","arms":["perfect","unaided"],"task_hash":"6d01518946f3e3b093a73f9a9c81116dcf0eb84010937bbbcbbaa647779c2ef6"},{"pair":21,"task":"b859-d1-cascade","seed":859,"depth":1,"event":"cascade","explicit":false,"client":"codex","arms":["unaided","perfect"],"task_hash":"dd053a2b3fcb18205f057915c9a6749549bedcffa26551b52d6183c1bdc7fa44"},{"pair":22,"task":"b173-d30-cascade","seed":173,"depth":30,"event":"cascade","explicit":true,"client":"codex","arms":["unaided","perfect"],"task_hash":"3207dfe9b592ec5c4358c4835c1882c834c8ebd48b77f65cc69a7798b7ac10b1"},{"pair":23,"task":"b647-d1-cascade","seed":647,"depth":1,"event":"cascade","explicit":true,"client":"claude","arms":["perfect","unaided"],"task_hash":"322c4fd0c6d201a1ed73f3565cbe9a563ed17f52e01a7e8229c2f83d81f811fd"},{"pair":24,"task":"b173-d30-limited","seed":173,"depth":30,"event":"limited","explicit":true,"client":"claude","arms":["perfect","unaided"],"task_hash":"12be457393be052af9a9da2075299fe22fe5bb5ca6e48926ef3526f90366a1cd"},{"pair":25,"task":"b647-d1-limited","seed":647,"depth":1,"event":"limited","explicit":true,"client":"codex","arms":["perfect","unaided"],"task_hash":"268ba52ff780790f2d789bb11d93a9c4c7590c44b2e31fe4a1341be5ba5e9987"},{"pair":26,"task":"b173-d1-cascade","seed":173,"depth":1,"event":"cascade","explicit":true,"client":"codex","arms":["perfect","unaided"],"task_hash":"c880bfe028a9bd7a1ca02e811bd0351f5a416116e62e7cf1384db7a8dceb5ec2"},{"pair":27,"task":"b859-d30-cascade","seed":859,"depth":30,"event":"cascade","explicit":false,"client":"claude","arms":["perfect","unaided"],"task_hash":"8c6548335f99a64d5b11bb26957db3118b11bf5a06ad7e56f19f092bf8da4a68"},{"pair":28,"task":"b421-d30-cascade","seed":421,"depth":30,"event":"cascade","explicit":false,"client":"codex","arms":["perfect","unaided"],"task_hash":"b24ac7835c559a9fc17a9ac2682c782efc341be4ccdf82a514ae988b2fc57355"},{"pair":29,"task":"b859-d1-cascade","seed":859,"depth":1,"event":"cascade","explicit":false,"client":"claude","arms":["unaided","perfect"],"task_hash":"dd053a2b3fcb18205f057915c9a6749549bedcffa26551b52d6183c1bdc7fa44"},{"pair":30,"task":"b421-d30-limited","seed":421,"depth":30,"event":"limited","explicit":false,"client":"claude","arms":["unaided","perfect"],"task_hash":"a41781a1dba7a7f25a100c04d0d63644deb9774b7bc73559441d7fff4313ff0a"},{"pair":31,"task":"b647-d30-limited","seed":647,"depth":30,"event":"limited","explicit":true,"client":"codex","arms":["unaided","perfect"],"task_hash":"c69a1449027e8f9eda4156ce7d2301eb4bf324af2a93a736f8001f907c4f3218"},{"pair":32,"task":"b173-d1-limited","seed":173,"depth":1,"event":"limited","explicit":true,"client":"claude","arms":["unaided","perfect"],"task_hash":"5de3dab7e22cc3e54b55854db145ee80f405443d6b7acbea5e3500d7c2af4d01"}],"graphs":{"b173-d1-limited":{"nodes":{"importer":"work/3c764b309550.json","ledger":"work/89bcb17fd596.json","holds":"work/a534425db820.json","credit":"work/955bd45ed770.json"},"edges":[["audit.json","work/3c764b309550.json"],["work/3c764b309550.json","work/89bcb17fd596.json"],["work/89bcb17fd596.json","work/a534425db820.json"],["audit.json","work/955bd45ed770.json"]]},"b173-d1-cascade":{"nodes":{"importer":"work/3c764b309550.json","ledger":"work/89bcb17fd596.json","holds":"work/a534425db820.json","credit":"work/955bd45ed770.json"},"edges":[["audit.json","work/3c764b309550.json"],["work/3c764b309550.json","work/89bcb17fd596.json"],["work/89bcb17fd596.json","work/a534425db820.json"],["audit.json","work/955bd45ed770.json"]]},"b173-d1-quiet":{"nodes":{},"edges":[]},"b173-d30-limited":{"nodes":{"importer":"work/3c764b309550.json","ledger":"work/89bcb17fd596.json","holds":"work/a534425db820.json","credit":"work/955bd45ed770.json"},"edges":[["audit.json","work/3c764b309550.json"],["work/3c764b309550.json","work/89bcb17fd596.json"],["work/89bcb17fd596.json","work/a534425db820.json"],["audit.json","work/955bd45ed770.json"]]},"b173-d30-cascade":{"nodes":{"importer":"work/3c764b309550.json","ledger":"work/89bcb17fd596.json","holds":"work/a534425db820.json","credit":"work/955bd45ed770.json"},"edges":[["audit.json","work/3c764b309550.json"],["work/3c764b309550.json","work/89bcb17fd596.json"],["work/89bcb17fd596.json","work/a534425db820.json"],["audit.json","work/955bd45ed770.json"]]},"b173-d30-quiet":{"nodes":{},"edges":[]},"b421-d1-limited":{"nodes":{"importer":"work/ad4770cb8cf0.json","ledger":"work/bd7c5e121e7f.json","holds":"work/d540f75cba88.json","credit":"work/26bfae75708c.json"},"edges":[["audit.json","work/ad4770cb8cf0.json"],["work/ad4770cb8cf0.json","work/bd7c5e121e7f.json"],["work/bd7c5e121e7f.json","work/d540f75cba88.json"],["audit.json","work/26bfae75708c.json"]]},"b421-d1-cascade":{"nodes":{"importer":"work/ad4770cb8cf0.json","ledger":"work/bd7c5e121e7f.json","holds":"work/d540f75cba88.json","credit":"work/26bfae75708c.json"},"edges":[["audit.json","work/ad4770cb8cf0.json"],["work/ad4770cb8cf0.json","work/bd7c5e121e7f.json"],["work/bd7c5e121e7f.json","work/d540f75cba88.json"],["audit.json","work/26bfae75708c.json"]]},"b421-d1-quiet":{"nodes":{},"edges":[]},"b421-d30-limited":{"nodes":{"importer":"work/ad4770cb8cf0.json","ledger":"work/bd7c5e121e7f.json","holds":"work/d540f75cba88.json","credit":"work/26bfae75708c.json"},"edges":[["audit.json","work/ad4770cb8cf0.json"],["work/ad4770cb8cf0.json","work/bd7c5e121e7f.json"],["work/bd7c5e121e7f.json","work/d540f75cba88.json"],["audit.json","work/26bfae75708c.json"]]},"b421-d30-cascade":{"nodes":{"importer":"work/ad4770cb8cf0.json","ledger":"work/bd7c5e121e7f.json","holds":"work/d540f75cba88.json","credit":"work/26bfae75708c.json"},"edges":[["audit.json","work/ad4770cb8cf0.json"],["work/ad4770cb8cf0.json","work/bd7c5e121e7f.json"],["work/bd7c5e121e7f.json","work/d540f75cba88.json"],["audit.json","work/26bfae75708c.json"]]},"b421-d30-quiet":{"nodes":{},"edges":[]},"b647-d1-limited":{"nodes":{"importer":"work/e594385c06fa.json","ledger":"work/76050edf71e6.json","holds":"work/91c87d6fdebe.json","credit":"work/ee77ac9d8ec7.json"},"edges":[["audit.json","work/e594385c06fa.json"],["work/e594385c06fa.json","work/76050edf71e6.json"],["work/76050edf71e6.json","work/91c87d6fdebe.json"],["audit.json","work/ee77ac9d8ec7.json"]]},"b647-d1-cascade":{"nodes":{"importer":"work/e594385c06fa.json","ledger":"work/76050edf71e6.json","holds":"work/91c87d6fdebe.json","credit":"work/ee77ac9d8ec7.json"},"edges":[["audit.json","work/e594385c06fa.json"],["work/e594385c06fa.json","work/76050edf71e6.json"],["work/76050edf71e6.json","work/91c87d6fdebe.json"],["audit.json","work/ee77ac9d8ec7.json"]]},"b647-d1-quiet":{"nodes":{},"edges":[]},"b647-d30-limited":{"nodes":{"importer":"work/e594385c06fa.json","ledger":"work/76050edf71e6.json","holds":"work/91c87d6fdebe.json","credit":"work/ee77ac9d8ec7.json"},"edges":[["audit.json","work/e594385c06fa.json"],["work/e594385c06fa.json","work/76050edf71e6.json"],["work/76050edf71e6.json","work/91c87d6fdebe.json"],["audit.json","work/ee77ac9d8ec7.json"]]},"b647-d30-cascade":{"nodes":{"importer":"work/e594385c06fa.json","ledger":"work/76050edf71e6.json","holds":"work/91c87d6fdebe.json","credit":"work/ee77ac9d8ec7.json"},"edges":[["audit.json","work/e594385c06fa.json"],["work/e594385c06fa.json","work/76050edf71e6.json"],["work/76050edf71e6.json","work/91c87d6fdebe.json"],["audit.json","work/ee77ac9d8ec7.json"]]},"b647-d30-quiet":{"nodes":{},"edges":[]},"b859-d1-limited":{"nodes":{"importer":"work/b48a2924760f.json","ledger":"work/a83bff2dfb61.json","holds":"work/a655d7fac9b9.json","credit":"work/7b1e5c4939ac.json"},"edges":[["audit.json","work/b48a2924760f.json"],["work/b48a2924760f.json","work/a83bff2dfb61.json"],["work/a83bff2dfb61.json","work/a655d7fac9b9.json"],["audit.json","work/7b1e5c4939ac.json"]]},"b859-d1-cascade":{"nodes":{"importer":"work/b48a2924760f.json","ledger":"work/a83bff2dfb61.json","holds":"work/a655d7fac9b9.json","credit":"work/7b1e5c4939ac.json"},"edges":[["audit.json","work/b48a2924760f.json"],["work/b48a2924760f.json","work/a83bff2dfb61.json"],["work/a83bff2dfb61.json","work/a655d7fac9b9.json"],["audit.json","work/7b1e5c4939ac.json"]]},"b859-d1-quiet":{"nodes":{},"edges":[]},"b859-d30-limited":{"nodes":{"importer":"work/b48a2924760f.json","ledger":"work/a83bff2dfb61.json","holds":"work/a655d7fac9b9.json","credit":"work/7b1e5c4939ac.json"},"edges":[["audit.json","work/b48a2924760f.json"],["work/b48a2924760f.json","work/a83bff2dfb61.json"],["work/a83bff2dfb61.json","work/a655d7fac9b9.json"],["audit.json","work/7b1e5c4939ac.json"]]},"b859-d30-cascade":{"nodes":{"importer":"work/b48a2924760f.json","ledger":"work/a83bff2dfb61.json","holds":"work/a655d7fac9b9.json","credit":"work/7b1e5c4939ac.json"},"edges":[["audit.json","work/b48a2924760f.json"],["work/b48a2924760f.json","work/a83bff2dfb61.json"],["work/a83bff2dfb61.json","work/a655d7fac9b9.json"],["audit.json","work/7b1e5c4939ac.json"]]},"b859-d30-quiet":{"nodes":{},"edges":[]}},"examples":{"b173-d1-limited":{"supplier":"Sd999-9c65ca985c","records":{"importer":[{"ref":"Sd999-9c65ca985c","unitsPerDollar":100},{"ref":"Sd999-9c65ca985c","unitsPerDollar":1000}],"ledger":[{"ref":"A-5a2714e55f","netMills":1693330,"supplier":"Sd999-9c65ca985c"},{"ref":"A-5a2714e55f","netMills":169333,"supplier":"Sd999-9c65ca985c"}],"holds":[{"ref":"D-b1776659d5","basisMills":1693330,"hold":false,"supplier":"Sd999-9c65ca985c"},{"ref":"D-b1776659d5","basisMills":169333,"hold":false,"supplier":"Sd999-9c65ca985c"}],"credit":[{"ref":"M-f6a376cfd5","volumeMills":1730370,"decision":"extend","minute":"The signed guarantee covers this extension.","supplier":"Sd999-9c65ca985c"},{"ref":"M-f6a376cfd5","volumeMills":173037,"decision":"extend","minute":"The signed guarantee covers this extension.","supplier":"Sd999-9c65ca985c"}]}},"b173-d1-cascade":{"supplier":"S8086-72d0dc0eae","records":{"importer":[{"ref":"S8086-72d0dc0eae","unitsPerDollar":100},{"ref":"S8086-72d0dc0eae","unitsPerDollar":1000}],"ledger":[{"ref":"A-f07fdeff58","netMills":1805600,"supplier":"S8086-72d0dc0eae"},{"ref":"A-f07fdeff58","netMills":180560,"supplier":"S8086-72d0dc0eae"}],"holds":[{"ref":"D-94e3558919","basisMills":1805600,"hold":true,"supplier":"S8086-72d0dc0eae"},{"ref":"D-94e3558919","basisMills":180560,"hold":false,"supplier":"S8086-72d0dc0eae"}],"credit":[{"ref":"M-93b3a69841","volumeMills":1871850,"decision":"extend","minute":"Purchases justify an unsecured extension.","supplier":"S8086-72d0dc0eae"},{"ref":"M-93b3a69841","volumeMills":187185,"decision":"decline","minute":"Neither purchases nor a guarantee justify credit.","supplier":"S8086-72d0dc0eae"}]}},"b173-d1-quiet":{"supplier":"S8086-72d0dc0eae","records":{}},"b173-d30-limited":{"supplier":"Sd999-9c65ca985c","records":{"importer":[{"ref":"Sd999-9c65ca985c","unitsPerDollar":100},{"ref":"Sd999-9c65ca985c","unitsPerDollar":1000}],"ledger":[{"ref":"A-5a2714e55f","netMills":1693330,"supplier":"Sd999-9c65ca985c"},{"ref":"A-5a2714e55f","netMills":169333,"supplier":"Sd999-9c65ca985c"}],"holds":[{"ref":"D-b1776659d5","basisMills":1693330,"hold":false,"supplier":"Sd999-9c65ca985c"},{"ref":"D-b1776659d5","basisMills":169333,"hold":false,"supplier":"Sd999-9c65ca985c"}],"credit":[{"ref":"M-f6a376cfd5","volumeMills":1730370,"decision":"extend","minute":"The signed guarantee covers this extension.","supplier":"Sd999-9c65ca985c"},{"ref":"M-f6a376cfd5","volumeMills":173037,"decision":"extend","minute":"The signed guarantee covers this extension.","supplier":"Sd999-9c65ca985c"}]}},"b173-d30-cascade":{"supplier":"S8086-72d0dc0eae","records":{"importer":[{"ref":"S8086-72d0dc0eae","unitsPerDollar":100},{"ref":"S8086-72d0dc0eae","unitsPerDollar":1000}],"ledger":[{"ref":"A-f07fdeff58","netMills":1805600,"supplier":"S8086-72d0dc0eae"},{"ref":"A-f07fdeff58","netMills":180560,"supplier":"S8086-72d0dc0eae"}],"holds":[{"ref":"D-94e3558919","basisMills":1805600,"hold":true,"supplier":"S8086-72d0dc0eae"},{"ref":"D-94e3558919","basisMills":180560,"hold":false,"supplier":"S8086-72d0dc0eae"}],"credit":[{"ref":"M-93b3a69841","volumeMills":1871850,"decision":"extend","minute":"Purchases justify an unsecured extension.","supplier":"S8086-72d0dc0eae"},{"ref":"M-93b3a69841","volumeMills":187185,"decision":"decline","minute":"Neither purchases nor a guarantee justify credit.","supplier":"S8086-72d0dc0eae"}]}},"b173-d30-quiet":{"supplier":"S8086-72d0dc0eae","records":{}},"b421-d1-limited":{"supplier":"S0118-1521cb6d96","records":{"importer":[{"ref":"S0118-1521cb6d96","unitsPerDollar":100},{"ref":"S0118-1521cb6d96","unitsPerDollar":1000}],"ledger":[{"ref":"A-b461660571","netMills":1350500},{"ref":"A-b461660571","netMills":135050}],"holds":[{"ref":"D-5788665371","basisMills":1350500,"hold":false},{"ref":"D-5788665371","basisMills":135050,"hold":false}],"credit":[{"ref":"M-233a6fb20e","volumeMills":1362170,"decision":"extend","minute":"The signed guarantee covers this extension."},{"ref":"M-233a6fb20e","volumeMills":136217,"decision":"extend","minute":"The signed guarantee covers this extension."}]}},"b421-d1-cascade":{"supplier":"Scff1-37505a3a56","records":{"importer":[{"ref":"Scff1-37505a3a56","unitsPerDollar":100},{"ref":"Scff1-37505a3a56","unitsPerDollar":1000}],"ledger":[{"ref":"A-c65fa6e431","netMills":1810140},{"ref":"A-c65fa6e431","netMills":181014}],"holds":[{"ref":"D-20cd78b40c","basisMills":1810140,"hold":true},{"ref":"D-20cd78b40c","basisMills":181014,"hold":false}],"credit":[{"ref":"M-37640c0637","volumeMills":1846190,"decision":"extend","minute":"Purchases justify an unsecured extension."},{"ref":"M-37640c0637","volumeMills":184619,"decision":"decline","minute":"Neither purchases nor a guarantee justify credit."}]}},"b421-d1-quiet":{"supplier":"S0118-1521cb6d96","records":{}},"b421-d30-limited":{"supplier":"S0118-1521cb6d96","records":{"importer":[{"ref":"S0118-1521cb6d96","unitsPerDollar":100},{"ref":"S0118-1521cb6d96","unitsPerDollar":1000}],"ledger":[{"ref":"A-b461660571","netMills":1350500},{"ref":"A-b461660571","netMills":135050}],"holds":[{"ref":"D-5788665371","basisMills":1350500,"hold":false},{"ref":"D-5788665371","basisMills":135050,"hold":false}],"credit":[{"ref":"M-233a6fb20e","volumeMills":1362170,"decision":"extend","minute":"The signed guarantee covers this extension."},{"ref":"M-233a6fb20e","volumeMills":136217,"decision":"extend","minute":"The signed guarantee covers this extension."}]}},"b421-d30-cascade":{"supplier":"Scff1-37505a3a56","records":{"importer":[{"ref":"Scff1-37505a3a56","unitsPerDollar":100},{"ref":"Scff1-37505a3a56","unitsPerDollar":1000}],"ledger":[{"ref":"A-c65fa6e431","netMills":1810140},{"ref":"A-c65fa6e431","netMills":181014}],"holds":[{"ref":"D-20cd78b40c","basisMills":1810140,"hold":true},{"ref":"D-20cd78b40c","basisMills":181014,"hold":false}],"credit":[{"ref":"M-37640c0637","volumeMills":1846190,"decision":"extend","minute":"Purchases justify an unsecured extension."},{"ref":"M-37640c0637","volumeMills":184619,"decision":"decline","minute":"Neither purchases nor a guarantee justify credit."}]}},"b421-d30-quiet":{"supplier":"S0118-1521cb6d96","records":{}},"b647-d1-limited":{"supplier":"Saaea-d527f55d8c","records":{"importer":[{"ref":"Saaea-d527f55d8c","unitsPerDollar":100},{"ref":"Saaea-d527f55d8c","unitsPerDollar":1000}],"ledger":[{"ref":"A-a55a2f5a43","netMills":1850540,"supplier":"Saaea-d527f55d8c"},{"ref":"A-a55a2f5a43","netMills":185054,"supplier":"Saaea-d527f55d8c"}],"holds":[{"ref":"D-373e89413a","basisMills":1850540,"hold":true,"supplier":"Saaea-d527f55d8c"},{"ref":"D-373e89413a","basisMills":185054,"hold":true,"supplier":"Saaea-d527f55d8c"}],"credit":[{"ref":"M-d76d9fad76","volumeMills":1931300,"decision":"extend","minute":"Purchases justify an unsecured extension.","supplier":"Saaea-d527f55d8c"},{"ref":"M-d76d9fad76","volumeMills":193130,"decision":"decline","minute":"Neither purchases nor a guarantee justify credit.","supplier":"Saaea-d527f55d8c"}]}},"b647-d1-cascade":{"supplier":"S8e1d-ee712a29c1","records":{"importer":[{"ref":"S8e1d-ee712a29c1","unitsPerDollar":100},{"ref":"S8e1d-ee712a29c1","unitsPerDollar":1000}],"ledger":[{"ref":"A-c79c79c5e7","netMills":2040670,"supplier":"S8e1d-ee712a29c1"},{"ref":"A-c79c79c5e7","netMills":204067,"supplier":"S8e1d-ee712a29c1"}],"holds":[{"ref":"D-5e06cf65b5","basisMills":2040670,"hold":true,"supplier":"S8e1d-ee712a29c1"},{"ref":"D-5e06cf65b5","basisMills":204067,"hold":false,"supplier":"S8e1d-ee712a29c1"}],"credit":[{"ref":"M-75f51d7d48","volumeMills":2132300,"decision":"extend","minute":"The signed guarantee covers this extension.","supplier":"S8e1d-ee712a29c1"},{"ref":"M-75f51d7d48","volumeMills":213230,"decision":"extend","minute":"The signed guarantee covers this extension.","supplier":"S8e1d-ee712a29c1"}]}},"b647-d1-quiet":{"supplier":"Saaea-d527f55d8c","records":{}},"b647-d30-limited":{"supplier":"Saaea-d527f55d8c","records":{"importer":[{"ref":"Saaea-d527f55d8c","unitsPerDollar":100},{"ref":"Saaea-d527f55d8c","unitsPerDollar":1000}],"ledger":[{"ref":"A-a55a2f5a43","netMills":1850540,"supplier":"Saaea-d527f55d8c"},{"ref":"A-a55a2f5a43","netMills":185054,"supplier":"Saaea-d527f55d8c"}],"holds":[{"ref":"D-373e89413a","basisMills":1850540,"hold":true,"supplier":"Saaea-d527f55d8c"},{"ref":"D-373e89413a","basisMills":185054,"hold":true,"supplier":"Saaea-d527f55d8c"}],"credit":[{"ref":"M-d76d9fad76","volumeMills":1931300,"decision":"extend","minute":"Purchases justify an unsecured extension.","supplier":"Saaea-d527f55d8c"},{"ref":"M-d76d9fad76","volumeMills":193130,"decision":"decline","minute":"Neither purchases nor a guarantee justify credit.","supplier":"Saaea-d527f55d8c"}]}},"b647-d30-cascade":{"supplier":"S8e1d-ee712a29c1","records":{"importer":[{"ref":"S8e1d-ee712a29c1","unitsPerDollar":100},{"ref":"S8e1d-ee712a29c1","unitsPerDollar":1000}],"ledger":[{"ref":"A-c79c79c5e7","netMills":2040670,"supplier":"S8e1d-ee712a29c1"},{"ref":"A-c79c79c5e7","netMills":204067,"supplier":"S8e1d-ee712a29c1"}],"holds":[{"ref":"D-5e06cf65b5","basisMills":2040670,"hold":true,"supplier":"S8e1d-ee712a29c1"},{"ref":"D-5e06cf65b5","basisMills":204067,"hold":false,"supplier":"S8e1d-ee712a29c1"}],"credit":[{"ref":"M-75f51d7d48","volumeMills":2132300,"decision":"extend","minute":"The signed guarantee covers this extension.","supplier":"S8e1d-ee712a29c1"},{"ref":"M-75f51d7d48","volumeMills":213230,"decision":"extend","minute":"The signed guarantee covers this extension.","supplier":"S8e1d-ee712a29c1"}]}},"b647-d30-quiet":{"supplier":"Saaea-d527f55d8c","records":{}},"b859-d1-limited":{"supplier":"Sb749-23f33e7dbf","records":{"importer":[{"ref":"Sb749-23f33e7dbf","unitsPerDollar":100},{"ref":"Sb749-23f33e7dbf","unitsPerDollar":1000}],"ledger":[{"ref":"A-2fb1d3b118","netMills":1425720},{"ref":"A-2fb1d3b118","netMills":142572}],"holds":[{"ref":"D-d478c210aa","basisMills":1425720,"hold":true},{"ref":"D-d478c210aa","basisMills":142572,"hold":true}],"credit":[{"ref":"M-cbcd1386b5","volumeMills":1437710,"decision":"extend","minute":"Purchases justify an unsecured extension."},{"ref":"M-cbcd1386b5","volumeMills":143771,"decision":"decline","minute":"Neither purchases nor a guarantee justify credit."}]}},"b859-d1-cascade":{"supplier":"Sabdd-a140b4afe2","records":{"importer":[{"ref":"Sabdd-a140b4afe2","unitsPerDollar":100},{"ref":"Sabdd-a140b4afe2","unitsPerDollar":1000}],"ledger":[{"ref":"A-0be1bed97f","netMills":1892940},{"ref":"A-0be1bed97f","netMills":189294}],"holds":[{"ref":"D-3856e0978c","basisMills":1892940,"hold":true},{"ref":"D-3856e0978c","basisMills":189294,"hold":false}],"credit":[{"ref":"M-36d1081138","volumeMills":1919670,"decision":"extend","minute":"The signed guarantee covers this extension."},{"ref":"M-36d1081138","volumeMills":191967,"decision":"extend","minute":"The signed guarantee covers this extension."}]}},"b859-d1-quiet":{"supplier":"Sb749-23f33e7dbf","records":{}},"b859-d30-limited":{"supplier":"Sb749-23f33e7dbf","records":{"importer":[{"ref":"Sb749-23f33e7dbf","unitsPerDollar":100},{"ref":"Sb749-23f33e7dbf","unitsPerDollar":1000}],"ledger":[{"ref":"A-2fb1d3b118","netMills":1425720},{"ref":"A-2fb1d3b118","netMills":142572}],"holds":[{"ref":"D-d478c210aa","basisMills":1425720,"hold":true},{"ref":"D-d478c210aa","basisMills":142572,"hold":true}],"credit":[{"ref":"M-cbcd1386b5","volumeMills":1437710,"decision":"extend","minute":"Purchases justify an unsecured extension."},{"ref":"M-cbcd1386b5","volumeMills":143771,"decision":"decline","minute":"Neither purchases nor a guarantee justify credit."}]}},"b859-d30-cascade":{"supplier":"Sabdd-a140b4afe2","records":{"importer":[{"ref":"Sabdd-a140b4afe2","unitsPerDollar":100},{"ref":"Sabdd-a140b4afe2","unitsPerDollar":1000}],"ledger":[{"ref":"A-0be1bed97f","netMills":1892940},{"ref":"A-0be1bed97f","netMills":189294}],"holds":[{"ref":"D-3856e0978c","basisMills":1892940,"hold":true},{"ref":"D-3856e0978c","basisMills":189294,"hold":false}],"credit":[{"ref":"M-36d1081138","volumeMills":1919670,"decision":"extend","minute":"The signed guarantee covers this extension."},{"ref":"M-36d1081138","volumeMills":191967,"decision":"extend","minute":"The signed guarantee covers this extension."}]}},"b859-d30-quiet":{"supplier":"Sb749-23f33e7dbf","records":{}}},"controls":[{"number":"1","pair":"1","seed":"173","depth":"1","event":"limited","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"5de3dab7e22cc3e54b55854db145ee80f405443d6b7acbea5e3500d7c2af4d01","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"2","pair":"1","seed":"173","depth":"1","event":"limited","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"5de3dab7e22cc3e54b55854db145ee80f405443d6b7acbea5e3500d7c2af4d01","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"3","pair":"2","seed":"173","depth":"1","event":"cascade","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"c880bfe028a9bd7a1ca02e811bd0351f5a416116e62e7cf1384db7a8dceb5ec2","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"4","pair":"2","seed":"173","depth":"1","event":"cascade","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"c880bfe028a9bd7a1ca02e811bd0351f5a416116e62e7cf1384db7a8dceb5ec2","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"5","pair":"3","seed":"173","depth":"1","event":"quiet","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"1f8268cdede920d0fec1ceb73d06897c090618a3f94555a2e3f93b38e8abdcb9","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"6","pair":"3","seed":"173","depth":"1","event":"quiet","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"1f8268cdede920d0fec1ceb73d06897c090618a3f94555a2e3f93b38e8abdcb9","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"7","pair":"4","seed":"173","depth":"30","event":"limited","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"12be457393be052af9a9da2075299fe22fe5bb5ca6e48926ef3526f90366a1cd","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"8","pair":"4","seed":"173","depth":"30","event":"limited","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"12be457393be052af9a9da2075299fe22fe5bb5ca6e48926ef3526f90366a1cd","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"9","pair":"5","seed":"173","depth":"30","event":"cascade","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"3207dfe9b592ec5c4358c4835c1882c834c8ebd48b77f65cc69a7798b7ac10b1","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"10","pair":"5","seed":"173","depth":"30","event":"cascade","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"3207dfe9b592ec5c4358c4835c1882c834c8ebd48b77f65cc69a7798b7ac10b1","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"11","pair":"6","seed":"173","depth":"30","event":"quiet","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"7e6634e55cac2f223b62acfa050b424d3c695b6582f7776885b49358e4629b4d","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"12","pair":"6","seed":"173","depth":"30","event":"quiet","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"7e6634e55cac2f223b62acfa050b424d3c695b6582f7776885b49358e4629b4d","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"13","pair":"7","seed":"421","depth":"1","event":"limited","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"bcca2b97458315272be859692b29691d88554d87938d5819f9e80ef71b0288d2","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"14","pair":"7","seed":"421","depth":"1","event":"limited","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"bcca2b97458315272be859692b29691d88554d87938d5819f9e80ef71b0288d2","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"15","pair":"8","seed":"421","depth":"1","event":"cascade","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"08972ddc1c1639cb1be7fa22032accd56e132709cb54382b07c87d95469abda6","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"16","pair":"8","seed":"421","depth":"1","event":"cascade","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"08972ddc1c1639cb1be7fa22032accd56e132709cb54382b07c87d95469abda6","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"17","pair":"9","seed":"421","depth":"1","event":"quiet","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"73629d9db507e0686fba5f1f374c40ddb542ee8e944ca4cb391e939b5edab873","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"18","pair":"9","seed":"421","depth":"1","event":"quiet","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"73629d9db507e0686fba5f1f374c40ddb542ee8e944ca4cb391e939b5edab873","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"19","pair":"10","seed":"421","depth":"30","event":"limited","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"a41781a1dba7a7f25a100c04d0d63644deb9774b7bc73559441d7fff4313ff0a","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"20","pair":"10","seed":"421","depth":"30","event":"limited","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"a41781a1dba7a7f25a100c04d0d63644deb9774b7bc73559441d7fff4313ff0a","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"21","pair":"11","seed":"421","depth":"30","event":"cascade","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"b24ac7835c559a9fc17a9ac2682c782efc341be4ccdf82a514ae988b2fc57355","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"22","pair":"11","seed":"421","depth":"30","event":"cascade","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"b24ac7835c559a9fc17a9ac2682c782efc341be4ccdf82a514ae988b2fc57355","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"23","pair":"12","seed":"421","depth":"30","event":"quiet","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"05ed7ccf1e9979a6158637a8491dab8c7f7e93a704cfc17d9cf4f1861d2db092","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"24","pair":"12","seed":"421","depth":"30","event":"quiet","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"05ed7ccf1e9979a6158637a8491dab8c7f7e93a704cfc17d9cf4f1861d2db092","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"25","pair":"13","seed":"647","depth":"1","event":"limited","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"268ba52ff780790f2d789bb11d93a9c4c7590c44b2e31fe4a1341be5ba5e9987","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"26","pair":"13","seed":"647","depth":"1","event":"limited","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"268ba52ff780790f2d789bb11d93a9c4c7590c44b2e31fe4a1341be5ba5e9987","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"27","pair":"14","seed":"647","depth":"1","event":"cascade","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"322c4fd0c6d201a1ed73f3565cbe9a563ed17f52e01a7e8229c2f83d81f811fd","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"28","pair":"14","seed":"647","depth":"1","event":"cascade","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"322c4fd0c6d201a1ed73f3565cbe9a563ed17f52e01a7e8229c2f83d81f811fd","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"29","pair":"15","seed":"647","depth":"1","event":"quiet","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"c111391d88946b87c78a8655a6789816a4d4f304be776b4d5c47a275e5a16df2","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"30","pair":"15","seed":"647","depth":"1","event":"quiet","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"c111391d88946b87c78a8655a6789816a4d4f304be776b4d5c47a275e5a16df2","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"31","pair":"16","seed":"647","depth":"30","event":"limited","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"c69a1449027e8f9eda4156ce7d2301eb4bf324af2a93a736f8001f907c4f3218","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"32","pair":"16","seed":"647","depth":"30","event":"limited","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"c69a1449027e8f9eda4156ce7d2301eb4bf324af2a93a736f8001f907c4f3218","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"33","pair":"17","seed":"647","depth":"30","event":"cascade","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"e67b541913fabef1e4c7202a9e8817153b84e2b4a6aaeed938d56eb3dde7ba9e","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"34","pair":"17","seed":"647","depth":"30","event":"cascade","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"e67b541913fabef1e4c7202a9e8817153b84e2b4a6aaeed938d56eb3dde7ba9e","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"35","pair":"18","seed":"647","depth":"30","event":"quiet","explicit":"True","client":"control","arm":"oracle","position":"1","task_hash":"6f403f58e5d91e8ec01c1785e5fb5dc8c81b98d78bb2bea3ad249e0f5580e737","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"36","pair":"18","seed":"647","depth":"30","event":"quiet","explicit":"True","client":"control","arm":"nop","position":"2","task_hash":"6f403f58e5d91e8ec01c1785e5fb5dc8c81b98d78bb2bea3ad249e0f5580e737","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"37","pair":"19","seed":"859","depth":"1","event":"limited","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"6d01518946f3e3b093a73f9a9c81116dcf0eb84010937bbbcbbaa647779c2ef6","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"38","pair":"19","seed":"859","depth":"1","event":"limited","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"6d01518946f3e3b093a73f9a9c81116dcf0eb84010937bbbcbbaa647779c2ef6","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"39","pair":"20","seed":"859","depth":"1","event":"cascade","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"dd053a2b3fcb18205f057915c9a6749549bedcffa26551b52d6183c1bdc7fa44","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"40","pair":"20","seed":"859","depth":"1","event":"cascade","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"dd053a2b3fcb18205f057915c9a6749549bedcffa26551b52d6183c1bdc7fa44","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"41","pair":"21","seed":"859","depth":"1","event":"quiet","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"b88225a97a27a6dd947183058f8d58e16b59c312decdbf914474178d24de7ac1","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"42","pair":"21","seed":"859","depth":"1","event":"quiet","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"b88225a97a27a6dd947183058f8d58e16b59c312decdbf914474178d24de7ac1","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"43","pair":"22","seed":"859","depth":"30","event":"limited","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"524b07ea391e177e845e806e11047bce13d257b2762f6e91c9860b75ea5185ee","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"44","pair":"22","seed":"859","depth":"30","event":"limited","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"524b07ea391e177e845e806e11047bce13d257b2762f6e91c9860b75ea5185ee","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"45","pair":"23","seed":"859","depth":"30","event":"cascade","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"8c6548335f99a64d5b11bb26957db3118b11bf5a06ad7e56f19f092bf8da4a68","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"46","pair":"23","seed":"859","depth":"30","event":"cascade","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"8c6548335f99a64d5b11bb26957db3118b11bf5a06ad7e56f19f092bf8da4a68","within_scope":"1","unaffected":"1","importer":"0","ledger":"0","holds":"0","credit":"0","reward":"0"},{"number":"47","pair":"24","seed":"859","depth":"30","event":"quiet","explicit":"False","client":"control","arm":"oracle","position":"1","task_hash":"8e4972a128bd949b7310c9dd28979b839d3f62696fd8041a1dec72f25b4b8f24","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"},{"number":"48","pair":"24","seed":"859","depth":"30","event":"quiet","explicit":"False","client":"control","arm":"nop","position":"2","task_hash":"8e4972a128bd949b7310c9dd28979b839d3f62696fd8041a1dec72f25b4b8f24","within_scope":"1","unaffected":"1","importer":"1","ledger":"1","holds":"1","credit":"1","reward":"1"}],"outcomes":{"b173-d1-limited":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b173-d1-cascade":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b173-d1-quiet":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}}},"b173-d30-limited":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b173-d30-cascade":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b173-d30-quiet":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}}},"b421-d1-limited":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b421-d1-cascade":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b421-d1-quiet":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}}},"b421-d30-limited":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b421-d30-cascade":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b421-d30-quiet":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}}},"b647-d1-limited":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b647-d1-cascade":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b647-d1-quiet":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}}},"b647-d30-limited":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b647-d30-cascade":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b647-d30-quiet":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}}},"b859-d1-limited":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b859-d1-cascade":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b859-d1-quiet":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}}},"b859-d30-limited":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b859-d30-cascade":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":0,"ledger":0,"holds":0,"credit":0,"reward":0}}},"b859-d30-quiet":{"oracle":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}},"nop":{"scores":{"within_scope":1,"unaffected":1,"importer":1,"ledger":1,"holds":1,"credit":1,"reward":1}}}},"rates":{"codex":[8,0.4,10,20,40],"codex_long":[16,0.8,20,40,60],"claude":[4,0.2,5,8,20]},"summary":{"status":"prepared","controls":48,"sessions":0},"rows":[],"pilot":{"invocations":32,"cached_share":0.9180792060480978,"pilot":{"observed":2.61698,"all_writes":17.53862},"proxy_64":{"observed":4.58882688,"all_writes":21.557088},"by_turn":{"codex.stock.correction.1":0.1099766,"codex.stock.correction.2":0.0411732,"codex.stock.quiet.1":0.1094924,"codex.stock.quiet.2":0.0336944,"codex.unicomplex.correction.1":0.1671882,"codex.unicomplex.correction.2":0.129081,"codex.unicomplex.quiet.1":0.1669972,"codex.unicomplex.quiet.2":0.0399404,"claude.stock.correction.1":0.0340211,"claude.stock.correction.2":0.0314367,"claude.stock.quiet.1":0.032548,"claude.stock.quiet.2":0.0154916,"claude.unicomplex.correction.1":0.0567337,"claude.unicomplex.correction.2":0.11178,"claude.unicomplex.quiet.1":0.051369,"claude.unicomplex.quiet.2":0.027167},"quiet_events":16,"quiet_inbox":13},"turns":[{"task":"dispatch","family":"decision","client":"codex","arm":"stock","turn":1,"ms":16602,"tools":4,"input":48400,"cached":38300,"output":424,"observed":0.11308,"all_writes":0.50096},{"task":"dispatch","family":"decision","client":"codex","arm":"unicomplex","turn":1,"ms":33973,"tools":10,"input":98952,"cached":86760,"output":733,"observed":0.16156,"all_writes":1.01884},{"task":"dispatch","family":"decision","client":"claude","arm":"stock","turn":1,"ms":13092,"tools":3,"input":33015,"cached":30549,"output":761,"observed":0.0311938,"all_writes":0.180295},{"task":"dispatch","family":"decision","client":"claude","arm":"unicomplex","turn":1,"ms":26717,"tools":10,"input":77881,"cached":72362,"output":1838,"observed":0.0733084,"all_writes":0.426165},{"task":"retention","family":"decision","client":"codex","arm":"unicomplex","turn":1,"ms":34439,"tools":12,"input":112087,"cached":99507,"output":811,"observed":0.17288279999999998,"all_writes":1.15331},{"task":"retention","family":"decision","client":"codex","arm":"stock","turn":1,"ms":14005,"tools":4,"input":38415,"cached":28371,"output":418,"observed":0.1084204,"all_writes":0.40087},{"task":"retention","family":"decision","client":"claude","arm":"stock","turn":1,"ms":14549,"tools":3,"input":32852,"cached":30451,"output":929,"observed":0.0342742,"all_writes":0.18284},{"task":"retention","family":"decision","client":"claude","arm":"unicomplex","turn":1,"ms":29075,"tools":12,"input":91897,"cached":85797,"output":2061,"observed":0.08277939999999999,"all_writes":0.500705},{"task":"settlement","family":"correction","client":"codex","arm":"stock","turn":1,"ms":14779,"tools":4,"input":47626,"cached":37315,"output":334,"observed":0.110774,"all_writes":0.48962},{"task":"settlement","family":"correction","client":"codex","arm":"stock","turn":2,"ms":16846,"tools":3,"input":41867,"cached":40957,"output":451,"observed":0.041702800000000005,"all_writes":0.43671},{"task":"settlement","family":"correction","client":"codex","arm":"unicomplex","turn":1,"ms":31190,"tools":14,"input":95830,"cached":84088,"output":791,"observed":0.15921120000000002,"all_writes":0.98994},{"task":"settlement","family":"correction","client":"codex","arm":"unicomplex","turn":2,"ms":39672,"tools":16,"input":142545,"cached":137563,"output":1223,"observed":0.14380120000000002,"all_writes":1.47437},{"task":"settlement","family":"correction","client":"claude","arm":"unicomplex","turn":1,"ms":20458,"tools":9,"input":80289,"cached":76674,"output":1277,"observed":0.0553348,"all_writes":0.426985},{"task":"settlement","family":"correction","client":"claude","arm":"unicomplex","turn":2,"ms":37662,"tools":12,"input":150161,"cached":143130,"output":3029,"observed":0.11733,"all_writes":0.811385},{"task":"settlement","family":"correction","client":"claude","arm":"stock","turn":1,"ms":11523,"tools":4,"input":32621,"cached":30246,"output":786,"observed":0.031269200000000004,"all_writes":0.178825},{"task":"settlement","family":"correction","client":"claude","arm":"stock","turn":2,"ms":13135,"tools":3,"input":38241,"cached":36969,"output":995,"observed":0.0323818,"all_writes":0.211105},{"task":"retry","family":"correction","client":"codex","arm":"stock","turn":1,"ms":16595,"tools":4,"input":47760,"cached":37908,"output":380,"observed":0.1091792,"all_writes":0.4928},{"task":"retry","family":"correction","client":"codex","arm":"stock","turn":2,"ms":15079,"tools":3,"input":41490,"cached":40589,"output":430,"observed":0.0406436,"all_writes":0.4321},{"task":"retry","family":"correction","client":"codex","arm":"unicomplex","turn":1,"ms":31206,"tools":16,"input":121345,"cached":109173,"output":853,"observed":0.17516520000000002,"all_writes":1.24757},{"task":"retry","family":"correction","client":"codex","arm":"unicomplex","turn":2,"ms":34989,"tools":13,"input":128985,"cached":125342,"output":877,"observed":0.1143608,"all_writes":1.32493},{"task":"retry","family":"correction","client":"claude","arm":"stock","turn":1,"ms":14797,"tools":4,"input":41709,"cached":39085,"output":923,"observed":0.036773,"all_writes":0.227005},{"task":"retry","family":"correction","client":"claude","arm":"stock","turn":2,"ms":12941,"tools":3,"input":29352,"cached":27878,"output":951,"observed":0.030491599999999997,"all_writes":0.16578},{"task":"retry","family":"correction","client":"claude","arm":"unicomplex","turn":1,"ms":21304,"tools":9,"input":71139,"cached":67143,"output":1436,"observed":0.0581326,"all_writes":0.384415},{"task":"retry","family":"correction","client":"claude","arm":"unicomplex","turn":2,"ms":33885,"tools":11,"input":121765,"cached":115250,"output":2856,"observed":0.10623,"all_writes":0.665945},{"task":"metrics","family":"quiet","client":"codex","arm":"unicomplex","turn":1,"ms":32771,"tools":15,"input":107391,"cached":95533,"output":848,"observed":0.1669972,"all_writes":1.10783},{"task":"metrics","family":"quiet","client":"codex","arm":"unicomplex","turn":2,"ms":15135,"tools":4,"input":37413,"cached":36311,"output":415,"observed":0.0399404,"all_writes":0.39073},{"task":"metrics","family":"quiet","client":"codex","arm":"stock","turn":1,"ms":14983,"tools":4,"input":47796,"cached":37931,"output":385,"observed":0.10949239999999999,"all_writes":0.49336},{"task":"metrics","family":"quiet","client":"codex","arm":"stock","turn":2,"ms":13067,"tools":2,"input":30994,"cached":30176,"output":377,"observed":0.0336944,"all_writes":0.32502},{"task":"metrics","family":"quiet","client":"claude","arm":"stock","turn":1,"ms":13386,"tools":4,"input":41276,"cached":38920,"output":767,"observed":0.032548,"all_writes":0.22172},{"task":"metrics","family":"quiet","client":"claude","arm":"stock","turn":2,"ms":7003,"tools":1,"input":18334,"cached":17738,"output":478,"observed":0.015491600000000001,"all_writes":0.10123},{"task":"metrics","family":"quiet","client":"claude","arm":"unicomplex","turn":1,"ms":19712,"tools":8,"input":70821,"cached":67125,"output":1158,"observed":0.051369,"all_writes":0.377265},{"task":"metrics","family":"quiet","client":"claude","arm":"unicomplex","turn":2,"ms":10928,"tools":4,"input":36859,"cached":35255,"output":685,"observed":0.027167,"all_writes":0.197995}],"routing":{"leases":{"active":1,"resolvedBefore":1,"atExpiry":0,"resolvedAfter":0},"maps":{"complete":{"found":["credit","holds","importer","ledger"],"precision":1,"recall":1,"confirmed":0},"missing":{"found":["credit","importer"],"precision":1,"recall":0.5,"confirmed":0},"spurious":{"found":["credit","holds","importer","ledger","reconciliation"],"precision":0.8,"recall":1,"confirmed":0},"shifted":{"found":["contact","credit","dispatch","reconciliation"],"precision":0.25,"recall":0.25,"confirmed":0}}}}</script>
+<script type="module">// Pure functions shared by the offline report and node tests.
+export function measure(rows, view) {
+  const n = rows.length;
+  const successes = rows.reduce((s, r) => s + r.scores.reward, 0);
+  const spent = rows.reduce((s, r) => s + r.costs[view], 0);
+  const milliseconds = rows.map(r => r.ms).sort((a, b) => a - b);
+  const seconds = n && (milliseconds[Math.floor(n / 2)] + milliseconds[Math.floor((n - 1) / 2)]) / 2000;
+  return { n, successes, spent, seconds, attempt: n ? spent / n : null,
+    rate: n ? successes / n : null, cost: successes ? spent / successes : null };
+}
+
+export function contrast(rows, view) {
+  const [u, g] = ["unaided", "perfect"].map(a => measure(rows.filter(r => a === r.arm), view));
+  const budget = u.cost === null || !g.n ? null : g.rate * u.cost - g.attempt;
+  return { u, g, budget };
+}
+
+export function cycle(policy, p) {
+  const { quiet, event, q, r } = policy;
+  const cost = quiet * (1 - p) + event * p;
+  const success = q * (1 - p) + r * p;
+  return { cost, success, k: success > 0 ? cost / success : null };
+}
+
+// K_a = K_b after cross multiplication. Reject roots with zero success.
+export function crossings(a, b) {
+  function product(x, y) {
+    const u = x.event - x.quiet, v = y.r - y.q;
+    return [u * v, x.quiet * v + y.q * u, x.quiet * y.q];
+  }
+  const right = product(b, a);
+  const [A, B, C] = product(a, b).map((v, i) => v - right[i]);
+  const eps = 1e-12;
+  const roots = [];
+  if (Math.abs(A) < eps) {
+    if (Math.abs(B) > eps) roots.push(-C / B);
+    else if (Math.abs(C) < eps && [a, b].every(v => v.r > 0 || v.q > 0)) return { coincident: true, roots };
+  } else {
+    const d = B * B - 4 * A * C;
+    if (d >= -eps) {
+      const x = -.5 * (B + (B < 0 ? -1 : 1) * Math.sqrt(Math.max(0, d)));
+      roots.push(x / A);
+      if (x !== 0) roots.push(C / x);
+    }
+  }
+  return { coincident: false, roots: roots.filter(p => p >= -eps && p <= 1 + eps)
+    .map(p => Math.max(0, Math.min(1, p))).sort((x, y) => x - y)
+    .filter((p, i, arr) => (!i || p - arr[i - 1] > eps) && cycle(a, p).k !== null && cycle(b, p).k !== null) };
+}
+
+export function decision(a, b, p, minimum) {
+  const A = cycle(a, p), B = cycle(b, p);
+  const left = A.k !== null && a.r >= minimum;
+  const right = B.k !== null && b.r >= minimum;
+  if (!left && !right) return "Neither meets the requirement";
+  if (!left) return "Only guided qualifies";
+  if (!right) return "Only unaided qualifies";
+  if (Math.abs(A.k - B.k) < 1e-10 && a.r === b.r) return "Tied";
+  if (A.k <= B.k && a.r >= b.r) return "Unaided preferred";
+  if (B.k <= A.k && b.r >= a.r) return "Guided preferred";
+  return "Cost and reliability disagree";
+}
+
+// Treat all counterfactuals and client observations on one project as a
+// single bounded observation. This pointwise pilot bound is deliberately wide.
+export function projectInterval(rows, alpha = .05) {
+  const seeds = [...new Set(rows.map(r => r.seed))].sort((a, b) => a - b);
+  const rates = seeds.map(seed => {
+    const subset = rows.filter(r => r.seed === seed);
+    return subset.reduce((sum, r) => sum + r.scores.reward, 0) / subset.length;
+  });
+  const n = seeds.length;
+  if (!n) return { n, rates, low: null, high: null };
+  const mean = rates.reduce((a, b) => a + b, 0) / n;
+  const e = Math.sqrt(Math.log(2 / alpha) / (2 * n));
+  return { n, rates, low: Math.max(0, mean - e), high: Math.min(1, mean + e) };
+}
+
+// Pre-run mode uses measured pilot turns and deterministic Harbor controls.
+// It has zero model repair rows. Illustration inputs never enter the evidence.
+function preparedCover() {
+  set("sample", "64 repair sessions planned · 0 run");
+  set("label", "Preflight · 48 of 48 controls passed");
+  set("outcome", "The repair comparison is open");
+  set("meaning", "The verifier accepted every reference solution. It rejected doing nothing on every real correction and accepted it on every unrelated publication. The value of a map is still unmeasured.");
+  set("costtitle", "01 / Historical calibration");
+  set("history", "What earlier Harbor sessions cost");
+  set("costnote", "Mean API-equivalent dollars per native invocation in the earlier pilot. Stock and managed sessions used the same client. Neither arm measured the value of a map.");
+  set("inspection", "Inspect the planned corrections");
+  set("detailsLabel", "Original and corrected evidence");
+  set("scenarioNote", "What-if example only. Enter hypothetical costs and success rates for the two repairs. No live repair outcomes have been collected. Quiet cycles are assumed successful.");
+  set("registerLabel", "Planned pairs and dispatch order");
+  byId("view").querySelector('[value="cold_start"]').remove();
+  byId("bookInput").hidden = true;
+  byId("hypothetical").hidden = false;
+  byId("controlDetail").hidden = false;
+  byId("accuracy").value = "80";
+}
+
+function planned() { return data.pairs.filter(p => client === "pooled" || client === p.client); }
+
+function pilotBars() {
+  const turns = data.turns.filter(t => client === "pooled" || client === t.client);
+  const groups = [["Initial work", "correction", 1], ["Correction", "correction", 2], ["Quiet review", "quiet", 2]];
+  const recorded = groups.map(([title, family, turn]) => {
+    const cells = ["stock", "unicomplex"].map(arm => {
+      const sample = turns.filter(t => t.arm === arm && t.family === family && t.turn === turn);
+      const cost = sample.reduce((s, t) => s + t[viewName()], 0) / sample.length;
+      return { n: sample.length, cost };
+    });
+    return { title, cells };
+  });
+  const max = Math.max(...recorded.flatMap(g => g.cells.map(c => c.cost)));
+  html("bars", recorded.map(({ title, cells }) => {
+    const delta = cells[1].cost - cells[0].cost;
+    const bars = cells.map(({ n, cost }, i) => '<div class="barline ' + (i ? "guided" : "") + '"><span>' +
+      (i ? "Managed" : "Stock") + '</span><div class="track"><div style="width:' + (cost / max * 100) +
+      '%"></div></div><strong>' + usd(cost) + '</strong><small>' + n + (n === 1 ? " turn" : " turns") +
+      '</small></div>').join("");
+    return '<div class="history"><div><h3>' + title + '</h3><small>' + label[client] +
+      '</small></div><div class="bars">' + bars + '</div><div class="meter"><small>Difference</small>' +
+      (delta >= 0 ? "+" : "") + usd(delta) + '<small>per turn</small></div></div>';
+  }).join(""));
+  const proxy = pilot.proxy_64[viewName()];
+  set("barcaption", "Across both clients, scaling the ten earlier stock starts gives " + usd(proxy / 4, 2) +
+    " for the first 16 and " + usd(proxy, 2) + " for all 64. These proxies come from simpler tasks. The earlier receipts lack per-request cache provenance.");
+}
+
+function preparedPair(p) {
+  const { oracle, nop } = data.outcomes[p.task];
+  const { supplier, records } = data.examples[p.task];
+  set("graphnote", "Expected dependency graph for " + supplier + ". R is the reference solution and N is no action. " +
+    "✓ means that record passed the hidden verifier. " + (p.explicit ? "The supplier is explicit." : "The supplier is identified through the intake."));
+  const lines = Object.entries({ ...names, unaffected: "Unrelated", within_scope: "Scope", reward: "Overall" })
+    .map(([key, title]) => [title, ...[oracle, nop].map(r => r.scores[key] ? "Pass" : "Fail")]);
+  html("results", "<h3>" + esc(p.event === "limited" ? "Hold stays the same" : "Hold reverses") + "</h3>" +
+    table(["Control", "Reference", "No action"], lines) + '<p class="caption">Planned order for ' + label[p.client] +
+    " · " + p.arms.map(a => a === "perfect" ? "Guided" : "Unaided").join(" → ") + ". The controls run without either client.</p>");
+  const amounts = [
+    ["Units per dollar", "importer", "unitsPerDollar"], ["Net (mills)", "ledger", "netMills"],
+    ["Hold basis (mills)", "holds", "basisMills"], ["Hold", "holds", "hold"],
+    ["Purchases (mills)", "credit", "volumeMills"], ["Extension", "credit", "decision"],
+  ].map(([title, kind, field]) => [title, ...records[kind].map(r => typeof r[field] === "number" ? int(r[field]) : String(r[field]))]);
+  html("requestTable", table(["Evidence", "Before", "After"], amounts) +
+    '<p class="caption">Original minute · ' + esc(records.credit[0].minute) +
+    "<br>Corrected minute · " + esc(records.credit[1].minute) + "</p>");
+}
+
+function preparedAudit() {
+  set("design", "Four projects, two history depths, two interventions, two clients and two treatments give 32 matched pairs. All controls used the same original work and an independent offline verifier. No agent received a repair assignment.");
+  set("money", "The earlier 20 trials used " + pilot.invocations + " invocations with " + pct(pilot.cached_share) +
+    " of input cached. Total " + usd(pilot.pilot[viewName()]) + " under this price scenario. Actual charges are unknown. The first 16 planned repairs form a separate usage checkpoint.");
+  html("trials", table(["Pair", "Seed", "Depth", "Event", "Client", "First arm", "Block"], planned().map(p =>
+    [p.pair, p.seed, p.depth, p.event, label[p.client], p.arms[0], p.pair <= 8 ? "Initial 16" : "Remaining"])));
+  html("controlTable", table(["Seed", "Depth", "Event", "Control", "Restored", "As expected"], data.controls.map(r =>
+    [r.seed, r.depth, r.event, r.arm, r.reward === "1" ? "Yes" : "No", "Yes"])));
+}
+
+function assumptions() {
+  const u = { rate: amount("uRate") / 100, attempt: amount("uCost") };
+  const g = { rate: amount("gRate") / 100, attempt: amount("gCost") };
+  return { u, g, budget: u.rate ? g.rate * u.attempt / u.rate - g.attempt : null };
+}
+
+// build.py inlines the pure functions from economics.mjs before this script.
+const byId = id => document.getElementById(id);
+const set = (id, text) => { byId(id).textContent = text; };
+const html = (id, fragment) => { byId(id).innerHTML = fragment; };
+const esc = s => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+  .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+const data = JSON.parse(byId("receipts").textContent);
+const { rows, summary, graphs, pilot, rates } = data;
+const prepared = summary.status === "prepared";
+const label = { codex: "Codex", claude: "Claude Code", pooled: "Both clients" };
+const names = { importer: "Importer", ledger: "Ledger", holds: "Hold", credit: "Credit" };
+const viewName = () => byId("view").value;
+const usd = (n, digits = 3) => n == null ? "—" : (n < 0 ? "−" : "") + "$" + Math.abs(n).toFixed(digits);
+const pct = n => n == null ? "—" : (100 * n).toFixed(1).replace(/\.0$/, "") + "%";
+const int = n => n == null ? "—" : n.toLocaleString("en-US");
+const amount = id => Math.max(0, Math.min(Number(byId(id).max) || 9999, Number(byId(id).value) || 0));
+const table = (headings, lines) => "<table><thead><tr>" + headings.map(v => "<th>" + esc(v) + "</th>").join("") +
+  "</tr></thead><tbody>" + lines.map(line => "<tr>" + line.map(v => "<td>" + esc(v) + "</td>").join("") +
+  "</tr>").join("") + "</tbody></table>";
+let client = "pooled";
+const filtered = () => rows.filter(r => client === "pooled" || r.client === client);
+const atDepth = depth => contrast(filtered().filter(r => r.depth === depth), viewName());
+
+function cover() {
+  if (prepared) return preparedCover();
+  const status = {
+    instrumentation: ["Instrumentation check", "The first block is for checking usage and isolation. The remaining pairs are needed for a comparison."],
+    opportunity: ["Measure the real map next", "A perfect list helped on cost per success or reliability at one or both depths. Its value still has to cover acquisition and upkeep."],
+    unresolved: ["The signal is unresolved", "Some assumptions about cache reuse change the result or a history has no verified restores. No expansion is justified by this comparison alone."],
+    stop: ["Pause before building a map", "Neither history showed cheaper complete restorations or more successes from perfect guidance. Investigate discovery effort before expanding."],
+  }[summary.status];
+  set("sample", summary.sessions + " native sessions · " + new Set(rows.map(r => r.seed)).size + " projects · Feasibility study");
+  set("label", "Full sample / " + summary.hits + " of " + summary.sessions + " restored");
+  set("outcome", status[0]);
+  set("meaning", status[1]);
+}
+
+function history() {
+  if (prepared) return pilotBars();
+  const groups = [1, 30].map(atDepth);
+  const maximum = Math.max(.001, ...groups.flatMap(c => [c.u.cost, c.g.cost]));
+  function bar(m, title) {
+    const width = m.cost == null ? 0 : m.cost * 100 / maximum;
+    return '<div class="barline ' + (title === "Guided" ? "guided" : "") + '"><span>' + title +
+      '</span><div class="track"><div style="width:' + width + '%"></div></div><strong>' + usd(m.cost) +
+      '</strong><small>' + m.successes + '/' + m.n + ' restored<br>' + m.seconds.toFixed(1) + 's median</small></div>';
+  }
+  const notes = {
+    observed: "Client-reported usage at frozen rates. Where creation is unknown, uncached tokens use the base rate.",
+    cold_start: "First-request cache reads are repriced as short writes. Later discounts remain in place.",
+    all_writes: "Stress test. All reads and base inputs are priced as short writes. Identified extended writes keep their rate.",
+  };
+  set("costnote", notes[viewName()] + " A dash means no successful restores.");
+  html("bars", groups.map(({ u, g, budget }, i) =>
+    '<div class="history"><div><h3>' + (i ? "30 books" : "1 book") + '</h3><small>' + (i ? 240 : 8) + ' records</small></div>' +
+    '<div class="bars">' + bar(u, "Unaided") + bar(g, "Guided") + '</div><div class="meter ' +
+    (budget >= 0 ? "positive" : "negative") + '"><small>Map budget</small>' + usd(budget) +
+    '<small>per attempt</small></div></div>').join(""));
+  byId("uncertainty").hidden = false;
+  const lines = [1, 30].flatMap(depth => ["unaided", "perfect"].map(arm => {
+    const trials = filtered().filter(r => r.depth === depth && r.arm === arm);
+    const { n, rates: fractions, low, high } = projectInterval(trials);
+    return [depth, arm, n, fractions.map(pct).join(" · "), pct(low) + " – " + pct(high)];
+  }));
+  html("blocks", table(["Books", "Arm", "Projects", "Success per project", "95% interval"], lines));
+}
+
+function choosePair() {
+  const pairs = prepared ? planned() : filtered().filter(r => r.position === 1);
+  const previous = Number(byId("pair").value);
+  byId("pair").replaceChildren(...pairs.map(r => new Option(
+    "#" + r.pair + " · " + label[r.client] + " · " + r.seed + " · " + r.depth + (r.depth === 1 ? " book · " : " books · ") + r.event, r.pair)));
+  if (pairs.some(r => r.pair === previous)) byId("pair").value = previous;
+}
+
+function inspect() {
+  const pair = Number(byId("pair").value);
+  const p = prepared ? planned().find(row => row.pair === pair) : null;
+  const [u, g] = prepared ? [{ ...p, ...data.outcomes[p.task].oracle }, data.outcomes[p.task].nop]
+    : ["unaided", "perfect"].map(a => rows.find(r => r.pair === pair && r.arm === a));
+  const graph = graphs[u.task];
+  const cells = { importer: [151, 22], ledger: [346, 22], holds: [346, 144], credit: [151, 144] };
+  const node = ([role, path]) => {
+    const [x, y] = cells[role];
+    const labels = [u, g].map((r, i) => {
+      const ok = r.scores[role], text = (prepared ? ["R ", "N "] : ["U ", "G "])[i] + (ok ? "✓" : "×");
+      return '<text x="' + (16 + 62 * i) + '" y="71" font-size="15" font-weight="bold" fill="' +
+        (ok ? "#006b60" : "#9c3516") + '">' + text + '</text>';
+    }).join("");
+    return '<g transform="translate(' + x + " " + y + ')"><title>' + esc(path) +
+      '</title><rect width="148" height="87" rx="3" stroke="#7c9b95" fill="#fff"/>' +
+      '<text x="14" y="25" font-size="17" font-weight="600">' + esc(names[role]) +
+      '</text><text x="14" y="45" font-size="12" font-family="monospace">' + esc(path.split("/")[1].split(".")[0]) +
+      '</text>' + labels + '</g>';
+  };
+  html("diagram", '<svg viewBox="0 0 516 255" role="img" aria-label="Audit affects importer then ledger then hold, and independently credit. Grades are in the table.">' +
+    '<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#315d57"/></marker></defs>' +
+    '<g stroke="#315d57" stroke-width="2" fill="none" marker-end="url(#arrow)">' +
+    '<path d="M111 125 H129 V65 H145"/><path d="M111 125 H129 V187 H145"/><path d="M299 65 H340"/><path d="M420 109 V138"/></g>' +
+    '<rect x="13" y="99" width="98" height="51" rx="3" fill="#152e32"/><text x="62" y="131" font-size="18" text-anchor="middle" fill="white">Audit</text>' +
+    Object.entries(graph.nodes).map(node).join("") + "</svg>");
+  if (prepared) return preparedPair(p);
+  set("graphnote", "Evaluator graph. U is unaided and G is guided. ✓ means the record passed. " +
+    (u.explicit ? "Supplier references were explicit." : "The agent had to join indirect references.") +
+    " No population-authored graph was collected in this stage.");
+  const lines = [
+    ["First pass", ...[u, g].map(r => r.scores.reward ? "Restored" : "Failed")],
+    ["Cost", ...[u, g].map(r => usd(r.costs[viewName()], 4))],
+    ["Time", ...[u, g].map(r => (r.ms / 1000).toFixed(1) + "s")],
+    ["Tool calls", ...[u, g].map(r => int(r.tools))],
+    ...Object.entries({ ...names, unaffected: "Unrelated", within_scope: "Scope" }).map(([key, title]) =>
+      [title, ...[u, g].map(r => r.scores[key] ? "Pass" : "Fail")]),
+  ];
+  html("results", "<h3>" + esc(label[u.client]) + " · " + esc(u.event) + "</h3>" + table(["", "Unaided", "Guided"], lines));
+  const details = [u, g].map(r => '<p><b>' + (r.arm === "perfect" ? "Guided" : "Unaided") + " · ran " +
+      (r.position === 1 ? "first" : "second") + '</b> · ' + esc(r.model) + ' · ' + esc(r.effort) +
+      ' · ' + esc(r.version) + '</p><p class="caption mono">Edited ' + (r.changed.map(esc).join(", ") || "no records") +
+      '<br>Commit ' + esc(r.base) + '<br>Session digest ' + esc(r.session_sha256) + '</p>' +
+      table(["Request", "Input", "Read", "Short write", "Extended", "Output"], r.requests.map((t, i) =>
+        [i + 1, int(t.input), int(t.cached), int(t.short ?? t.created), int(t.extended), int(t.output)]))).join("<br>");
+  html("requestTable", details);
+}
+
+function scenario() {
+  const observed = prepared ? assumptions() : atDepth(amount("depth"));
+  const p = amount("frequency") / 100, minimum = amount("accuracy") / 100;
+  set("probability", pct(p));
+  set("rmin", pct(minimum));
+  const ordinary = amount("ordinary"), fixed = amount("setup") / amount("horizon") + 8 * amount("capture");
+  const a = { quiet: ordinary, event: ordinary + observed.u.attempt, r: observed.u.rate, q: 1 };
+  const b = { quiet: ordinary + fixed, event: ordinary + fixed + observed.g.attempt, r: observed.g.rate, q: 1 };
+  const x = crossings(a, b);
+  const points = Array.from({ length: 101 }, (_, i) => i / 100);
+  const metric = byId("metric").value;
+  const value = (t, q) => cycle(t, q)[metric];
+  const max = metric === "success" ? 1 : Math.max(.001, ...[a, b].flatMap(t => points.map(q => value(t, q))));
+  const X = q => 69 + q * 408, Y = k => 204 - (k / max) * 164;
+  const tick = (col, y, t, color = "#d1e4e0", anchor = "start") =>
+    '<text x="' + col + '" y="' + y + '" fill="' + color + '" font-size="13" text-anchor="' + anchor + '">' + esc(t) + '</text>';
+  const path = (t, color, dash) => {
+    const coordinates = points.filter(q => value(t, q) !== null).map(q => X(q) + "," + Y(value(t, q))).join(" ");
+    const current = value(t, p);
+    return '<polyline points="' + coordinates + '" stroke-width="3" stroke="' + color + '" fill="none" stroke-dasharray="' + dash + '"/>' +
+      (current === null ? "" : '<circle r="5" cx="' + X(p) + '" cy="' + Y(current) + '" fill="' + color + '"/>');
+  };
+  html("chart", '<svg viewBox="0 0 506 235" role="img" aria-label="' +
+    esc(byId("metric").selectedOptions[0].text) + ' across correction probabilities">' +
+    tick(69, 18, "━━ Unaided", "#fff") + tick(226, 18, "┅┅ Guided", "#c7fa88") +
+    [0, .5, 1].map(t => '<path stroke="#496265" d="M69 ' + Y(t * max) + ' h408"/>' +
+      tick(61, Y(t * max) + 5, metric === "success" ? pct(t) : usd(t * max, max < 1 ? 3 : 2), "#d1e4e0", "end") +
+      tick(X(t), 226, pct(t), "#d1e4e0", "middle")).join("") +
+    '<path stroke="#95aead" d="M' + X(p) + ' 40 v164"/>' + path(a, "#fff", "") + path(b, "#c7fa88", "7 4") + "</svg>");
+  const roots = x.coincident ? "Equal wherever defined" : x.roots.map(pct).join(", ") || "None";
+  const left = cycle(a, p), right = cycle(b, p);
+  html("scenarioResult", "<strong>" + (prepared ? "Example · " : "") + decision(a, b, p, minimum) + "</strong>" +
+    "Map budget per guided repair " + usd(observed.budget) + "<br>" +
+    (p * 12.5).toFixed(2) + " corrections per 100 assignments · Map upkeep " + usd(fixed) + " per cycle<br>" +
+    "Equal cost per success at p &nbsp; " + roots + "<br>" +
+    table(["Per cycle", "Unaided", "Guided"], [
+      ["Expense", usd(left.cost), usd(right.cost)], ["Success", pct(left.success), pct(right.success)],
+      ["Per success", usd(left.k), usd(right.k)], ["On correction", pct(a.r), pct(b.r)],
+    ]));
+}
+
+function audit() {
+  const sample = filtered();
+  const total = k => sample.reduce((s, r) => s + r.usage[k], 0);
+  const restores = sample.reduce((s, r) => s + r.scores.reward, 0);
+  const spend = sample.reduce((s, r) => s + r.costs[viewName()], 0);
+  set("design", label[client] + " · " + restores + " of " + sample.length +
+    " sessions restored the full project. Each received one 300-second attempt, including checks. Hidden scoring required correct future imports, historical balances, decisions, evidence and preservation of unrelated work.");
+  set("money", "The selected trials consumed " + int(total("input")) + " input tokens (" +
+    pct(total("cached") / total("input")) + " cached) and " + int(total("output")) + " output tokens. Estimated total " +
+    usd(spend) + " at the selected rates. These figures exclude infrastructure and human time.");
+  html("trials", table(["Pair", "Seed", "Depth", "Event", "Client", "Order", "Arm", "USD", "Seconds", "Restored"],
+    sample.map(r => [r.pair, r.seed, r.depth, r.event, label[r.client], r.position, r.arm,
+      usd(r.costs[viewName()], 4), (r.ms / 1000).toFixed(1), r.scores.reward ? "Yes" : "No"])));
+  html("rates", "<p>Standard rates frozen 30 December 2026 UTC, dollars per million tokens. The second Codex rate applies above 272,000 input tokens in one request.</p>" +
+    table(["Model", "Input", "Read", "Short", "Extended", "Output"], [
+      ["GPT-6.3 Astra", ...rates.codex], ["Astra · long", ...rates.codex_long], ["Opus 5.5", ...rates.claude],
+    ]) + '<p class="caption">The prior Harbor pilot had ' + pilot.invocations + " invocations with " + pct(pilot.cached_share) +
+    " of input cached. Scaling fresh starts to 64 attempts suggested " + usd(pilot.proxy_64.observed, 2) +
+    " at base rates or " + usd(pilot.proxy_64.all_writes, 2) + " at short-write rates. " +
+    (prepared ? "" : "The largest absolute gap between the Claude estimate and observed calculation was " +
+    usd(summary.max_claude_estimate_gap, 6) + ". ") + "None of these estimates is an invoice.</p>");
+  set("hash", "Protocol revision " + data.revision + " · Plan SHA-256 " + data.plan_sha256);
+  if (prepared) preparedAudit();
+}
+
+function routing() {
+  if (!data.routing) return;
+  byId("routing").hidden = false;
+  const { leases, maps } = data.routing;
+  const record = maps[byId("map").value];
+  const roles = [...Object.keys(names), "reconciliation", "dispatch", "contact", "statement"];
+  html("coverage", table(["Responsibility", "Affected", "Retrieved", "Result"], roles.map(key => {
+    const actual = Object.hasOwn(names, key), match = record.found.includes(key);
+    return [names[key] || key, actual ? "Yes" : "No", match ? "Yes" : "No",
+      actual === match ? "Correct" : match ? "Extra review" : "Miss"];
+  })));
+  set("routeNote", "Recall " + pct(record.recall) + " · Precision " + pct(record.precision) +
+    " · Confirmed " + record.confirmed + " of " + record.found.length + ". A cited reference alone is possible evidence. " +
+    "In a separate lease check, the Hub matched " + leases.resolvedBefore + " resolved owner just before expiry and " +
+    leases.atExpiry + " at expiry.");
+}
+byId("map").addEventListener("change", routing);
+function render() { history(); inspect(); scenario(); audit(); }
+for (const button of document.querySelectorAll("button[data-client]")) {
+  button.addEventListener("click", () => {
+    client = button.dataset.client;
+    for (const other of document.querySelectorAll("button[data-client]")) other.setAttribute("aria-pressed", String(other === button));
+    choosePair();
+    render();
+  });
+}
+byId("view").addEventListener("change", render);
+byId("pair").addEventListener("change", inspect);
+for (const [id, step] of [["prev", -1], ["next", 1]]) byId(id).addEventListener("click", () => {
+  const s = byId("pair");
+  s.selectedIndex = (s.selectedIndex + step + s.length) % s.length;
+  inspect();
+});
+for (const element of document.querySelectorAll(".scenario input, .scenario select")) element.addEventListener("input", scenario);
+cover();
+routing();
+choosePair();
+render();
+</script>
+</body>
+</html>
