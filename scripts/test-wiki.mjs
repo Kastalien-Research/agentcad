@@ -204,7 +204,7 @@ test("simultaneous replacements through two servers cannot fork one decision", a
 test("an ignored wiki is shared by linked worktrees and code paths use the editing worktree", async t => {
   const main = fixture(t);
   const other = join(main, "../worktree");
-  const git = (...args) => execFileSync("git", ["-C", main, "-c", "core.hooksPath=/dev/null",
+  const git = (...args) => execFileSync("git", ["-C", main,
     "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args],
     { stdio: "pipe" });
   git("init", "-q");

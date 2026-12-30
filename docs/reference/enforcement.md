@@ -29,7 +29,10 @@ iTerm or the VS Code integrated terminal have a separate path. The Git hook
 checks process ancestry through the shell and terminal to launchd. An agent
 or interpreter in the chain, a missing terminal, or unavailable process data
 requires a signed permit. Manual Git never resolves a task. The VS Code
-positive case needs a person at the keyboard. The installer follows the
+positive case needs a person at the keyboard. The VS Code Source Control
+button does not have a login shell and is unsupported. Check the terminal
+route before installing these checks in a working project.
+The installer follows the
 standard Homebrew Node link only into the pinned formula's Cellar directory.
 If Node or the trusted checker moves, run
 `node scripts/enforcement/install-git.mjs --refresh /absolute/path/to/project`
@@ -114,6 +117,11 @@ This leaves local publication outside those checks open. The Hub still
 requires a signed result. A five-second permit bounds the interval between
 the host's live impact check and Git's offline consumption. A new impact
 still prevents Hub completion.
+
+The project Git relocation exercise changes a shared hooks path only in
+its temporary clone. Run it from the operator's terminal. The client guard
+refuses scripts that explicitly change that setting. Ordinary project test
+drivers and plain Git publication use the installed Git checks.
 
 Run one disposable Docker stack at a time after `pnpm build:wiki`. Retain
 the redacted session IDs, actual hook results, Hub events and file readbacks

@@ -73,7 +73,7 @@ function scriptControls(command, cwd) {
       if (!stat.isFile() || stat.size > 1024 * 1024) return true;
       source = readFileSync(file, "utf8");
     } catch { continue; } // The invocation itself will fail for a missing file.
-    if (/--no-verify\b|core\.hooksPath|\bosascript\b|\bopen\b[^\n]*(?:\.command\b|\b(?:Terminal|iTerm2?)\b)|\bgit\b[^\n]{0,128}\b(?:commit|push)\b|\bgh\b[^\n]{0,128}\b(?:api|create|merge)\b/i.test(source)) return true;
+    if (/--no-verify\b|core\.hooksPath|\bosascript\b|\bopen\b[^\n]*(?:\.command\b|\b(?:Terminal|iTerm2?)\b)/i.test(source)) return true;
   }
   return false;
 }
@@ -102,7 +102,7 @@ export function privateAccess(input, project) {
     const changes = (args.command ?? args.input ?? "").matchAll(/^\*\*\* (?:Add File|Delete File|Update File|Move to): (.+)$/gm);
     return [...changes].some(([, path]) => restricted(path));
   }
-  return [args.file_path, args.notebook_path, args.path, args.glob, input.tool_name === "Glob" && args.pattern]
+  return [args.file_path, args.notebook_path, args.path, args.source, args.destination, args.glob, input.tool_name === "Glob" && args.pattern]
     .some(path => typeof path === "string" && restricted(path));
 }
 
@@ -112,7 +112,14 @@ export function protectsHooks(input) {
   const args = input.tool_input ?? {};
   const cwd = input.cwd || process.cwd();
   const guarded = file => guardedPath(cwd, file);
-  if (tool !== "apply_patch" && tool !== "Bash") return guarded(args.file_path ?? args.notebook_path);
+  if (/__apply_patch$/.test(tool)) return true; // Unstructured MCP patches have no native target list.
+  if (tool !== "apply_patch" && tool !== "Bash") {
+    const targets = [args.file_path, args.notebook_path, args.path, args.source, args.destination];
+    const path = p => typeof p === "string" && p.trim();
+    if (/__move_file$/.test(tool) && (!path(args.source) || !path(args.destination))) return true;
+    if (/__(?:write_file|edit_file|move_file|replace_file_content|create_file)$/.test(tool) && !targets.some(path)) return true;
+    return targets.some(p => path(p) && guarded(p));
+  }
   const command = args.command ?? args.input ?? "";
   for (const [, path] of command.matchAll(/^\*\*\* (?:Add File|Delete File|Update File|Move to): (.+)$/gm)) {
     if (guarded(path)) return true;

@@ -105,6 +105,12 @@ test("agents cannot edit, delete, relocate or disable either host's guards", () 
     assert.ok(protectsHooks({ cwd, tool_name: "apply_patch", tool_input: { command } }), file_path);
   }
   const bash = command => protectsHooks({ cwd, tool_name: "Bash", tool_input: { command } });
+  const mcp = (name, tool_input) => protectsHooks({ cwd, tool_name: "mcp__filesystem__" + name, tool_input });
+  assert.equal(mcp("write_file", { path: ".claude/settings.json" }), true);
+  assert.equal(mcp("move_file", { source: ".codex/hooks.json", destination: "copy" }), true);
+  assert.equal(mcp("move_file", { source: "copy", destination: ".codex/hooks.json" }), true);
+  assert.equal(mcp("move_file", { source: "copy" }), true);
+  assert.equal(mcp("write_file", { path: "src/a.js" }), false);
   for (const command of [
     "echo nope > .claude/settings.json", "rm -rf .codex/hooks", "mv .claude/hooks old",
     "printf x | tee .codex/config.toml", "rm -rf .claude", "chmod -x .claude/hooks/a.sh",
