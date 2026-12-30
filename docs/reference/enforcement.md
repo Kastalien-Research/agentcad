@@ -1,5 +1,13 @@
 # What can authorize a result
 
+**Deployment blocker. Ordinary host sessions share the verifier's account.**
+A program running as that account can read the private key indirectly
+and sign its own approval. The cell checks a signature, but that signature
+cannot establish who ran the review while the key is accessible to the
+implementer. Treat these deployments as unverified. A trusted service in
+a separate security boundary must own the signing key, obtain its own
+measurements and run the opposite-family reviewer before signing.
+
 A problem stays open unless the deployed workspace verifies the host signature
 over the exact output, reviewer, evidence, workspace, owner, generation and
 team run. The owner must hold a current intent and have no pending blocking
@@ -113,10 +121,12 @@ client settings. A process with unrestricted host-account access remains
 trusted. The shell hook checks directly named scripts for literal publication
 commands and attempts to disable hooks. An indirect script can still invoke
 Git with `--no-verify`, automate another application or use a remote API.
-This leaves local publication outside those checks open. The Hub still
-requires a signed result. A five-second permit bounds the interval between
+This leaves local publication outside those checks open. A five-second
+permit bounds the interval between
 the host's live impact check and Git's offline consumption. A new impact
-in that interval may miss the commit check. It still prevents Hub completion.
+in that interval may miss the commit check. The Hub independently checks
+pending impacts when processing a terminal command. Those checks cannot
+establish the authenticity of review with a compromised signing key.
 
 The project Git relocation exercise changes a shared hooks path only in
 its temporary clone. Run it from the operator's terminal. The client guard
