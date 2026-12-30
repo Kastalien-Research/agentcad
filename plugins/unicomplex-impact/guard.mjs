@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
@@ -60,6 +60,24 @@ function guardedPath(cwd, file, privatePath) {
 
 export const readTool = input => ["Read", "Grep", "Glob"].includes(input.tool_name);
 
+// Inspect an explicitly named script as well as its invocation. This
+// catches a local wrapper containing a literal bypass. This is not an
+// interpreter sandbox and cannot constrain arbitrary generated code.
+function scriptControls(command, cwd) {
+  const launch = /(?:^|[;&|\n(])\s*(?:[\w]+=[^\s]+\s+)*(?:(?:\S*\/)?(?:node|python3?|ruby|bash|sh|zsh)\s+)?["']?([^'"\s;|&()]+\.(?:[cm]?js|ts|sh|py|rb|command))(?=["'\s;|&)]|$)/g;
+  for (const [, name] of command.matchAll(launch)) {
+    let source;
+    try {
+      const file = realpathSync(resolve(cwd, name));
+      const stat = lstatSync(file);
+      if (!stat.isFile() || stat.size > 1024 * 1024) return true;
+      source = readFileSync(file, "utf8");
+    } catch { continue; } // The invocation itself will fail for a missing file.
+    if (/--no-verify\b|core\.hooksPath|\bosascript\b|\bopen\b[^\n]*(?:\.command\b|\b(?:Terminal|iTerm2?)\b)|\bgit\b[^\n]{0,128}\b(?:commit|push)\b|\bgh\b[^\n]{0,128}\b(?:api|create|merge)\b/i.test(source)) return true;
+  }
+  return false;
+}
+
 // Raw host storage is never an agent-facing read interface. Check these
 // before even read-only Bash and wiki callbacks, including resolved symlinks.
 export function privateAccess(input, project) {
@@ -100,6 +118,10 @@ export function protectsHooks(input) {
     if (guarded(path)) return true;
   }
   if (tool === "apply_patch") return false;
+  if (scriptControls(command, cwd)) return true;
+  // The operator's independent terminal must never be used as a client
+  // tool. Reject Apple events and executable document launches here too.
+  if (/\bosascript\b|\bopen\b[^\n]*(?:\.command\b|\b(?:Terminal|iTerm2?)\b)/i.test(command)) return true;
   if (/(?:clear-abandoned|completion|install-git)\.mjs|\/scripts\/enforcement\/key\.mjs/.test(command)) return true;
   if (/--no-verify\b|\b(?:GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_\d+)|GIT_DIR|GIT_INDEX_FILE)\s*=|core\.hooksPath\b/i.test(command)) return true;
   if (actionFor("pre-tool-use", input) === undefined) return false;

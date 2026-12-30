@@ -294,13 +294,20 @@ function manualTerminal() {
       return { ppid: Number(ppid), tty, file };
     };
     const git = parent(process.ppid);
-    if (!git.file.endsWith("/git") || !/^ttys\d+$/.test(git.tty)) return false;
+    if (!/(?:^|\/)git$/.test(git.file) || !/^ttys\d+$/.test(git.tty)) return false;
     const shell = parent(git.ppid);
-    if (shell.tty !== git.tty || !/^\/(?:bin\/(?:zsh|bash|sh)|(?:opt\/homebrew|usr\/local)\/bin\/(?:zsh|bash|fish))$/.test(shell.file)) return false;
+    if (shell.tty !== git.tty || !/^(?:-|\/bin\/|\/(?:opt\/homebrew|usr\/local)\/bin\/)(?:zsh|bash|sh|fish)$/.test(shell.file)) return false;
     let app = parent(shell.ppid);
-    if (app.file === "/usr/bin/login") app = parent(app.ppid);
-    return ["/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal",
-      "/Applications/iTerm.app/Contents/MacOS/iTerm2"].includes(app.file);
+    if (app.file === "/usr/bin/login" || app.file === "login") app = parent(app.ppid);
+    const code = "/Applications/Visual Studio Code.app/Contents/";
+    if (app.file === code + "Frameworks/Code Helper.app/Contents/MacOS/Code Helper") {
+      app = parent(app.ppid);
+      if (app.file !== code + "MacOS/Code") return false;
+    } else if (!["/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal",
+      "/Applications/iTerm.app/Contents/MacOS/iTerm2"].includes(app.file)) return false;
+    // Reject extra ancestors, including an agent launching its own copy
+    // of the application. The observed GUI process is owned by launchd.
+    return app.ppid === 1;
   } catch { return false; }
 }
 

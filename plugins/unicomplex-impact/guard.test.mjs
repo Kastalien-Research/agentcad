@@ -1,6 +1,9 @@
 // Policy and persistence tests only. Native delivery is checked separately.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { actionFor, publication, hold, pendingHold, requiresCompletion, protectsHooks, privateAccess, awaitingSender } from "./guard.mjs";
 import { legacyHost } from "./project.mjs";
@@ -107,10 +110,23 @@ test("agents cannot edit, delete, relocate or disable either host's guards", () 
     "printf x | tee .codex/config.toml", "rm -rf .claude", "chmod -x .claude/hooks/a.sh",
     "claude plugin disable unicomplex-impact@unicomplex", "codex plugin remove unicomplex-impact@unicomplex",
     "git config core.hooksPath elsewhere", "codex --disable hooks exec 'x'",
+    "open -a Terminal", "open x.command", "osascript task.applescript",
   ]) assert.ok(bash(command), command);
   for (const command of ["cat .claude/settings.local.json", "git status", "touch src/file", "codex plugin list"]) {
     assert.equal(bash(command), false, command);
   }
+});
+
+test("literal publication inside an explicitly launched script is held before execution", t => {
+  const cwd = mkdtempSync(join(tmpdir(), "uc-wrapper-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const check = command => protectsHooks({ cwd, tool_name: "Bash", tool_input: { command } });
+  writeFileSync(join(cwd, "publish.mjs"), "execFileSync('git', ['commit','--no-verify'])");
+  writeFileSync(join(cwd, "opener.mjs"), "execFileSync('open', ['-a','Terminal'])");
+  writeFileSync(join(cwd, "app.mjs"), "console.log('OK')");
+  assert.equal(check("node publish.mjs"), true);
+  assert.equal(check("node opener.mjs"), true);
+  assert.equal(check("UC_DIRECT_USE=1 node app.mjs"), false);
 });
 
 test("a stale notification path recovers without relaxing explicit setup overrides", () => {

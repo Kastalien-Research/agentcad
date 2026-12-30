@@ -24,6 +24,17 @@ after setup. Existing hooks and custom Git hook paths are preserved. An
 operator using a shared hook path must chain the checks in
 `scripts/enforcement/install-git.mjs` for that project before use.
 
+Manual commits and pushes from a direct macOS login shell in Terminal,
+iTerm or the VS Code integrated terminal have a separate path. The Git hook
+checks process ancestry through the shell and terminal to launchd. An agent
+or interpreter in the chain, a missing terminal, or unavailable process data
+requires a signed permit. Manual Git never resolves a task. The VS Code
+positive case needs a person at the keyboard. The installer follows the
+standard Homebrew Node link only into the pinned formula's Cellar directory.
+If Node or the trusted checker moves, run
+`node scripts/enforcement/install-git.mjs --refresh /absolute/path/to/project`
+from a trusted checkout. This replaces only recognized generated hooks.
+
 The Claude marketplace can run code directly from its source directory.
 Keep development in a separate Git worktree. The pre-0.6 commands retain
 their original arguments in an open client. The new code identifies those
@@ -87,7 +98,8 @@ If a sender is unavailable, the project owner can inspect the response with
 `node scripts/enforcement/clear-abandoned.mjs /path/to/project IMPACT_ID`
 in a local macOS terminal. The recovery path requires an explanation,
 explicit confirmation and device-owner authentication. The approval covers
-that impact and recorded response only. It cannot approve a result.
+that impact and recorded response only. A recipient must respond first.
+It cannot approve a result.
 Interactive owner authentication still needs a live operator trial.
 
 ## Trust boundary and verification
@@ -95,9 +107,11 @@ Interactive owner authentication still needs a live operator trial.
 Sandboxed workers receive neither signing keys nor a host credential.
 Native hooks protect literal accesses to the verifier, enrollment and
 client settings. A process with unrestricted host-account access remains
-trusted. Client hooks cannot mediate every external application, remote API,
-obfuscated interpreter or Git invocation with hooks disabled. Remote branch
-protections are separate. A five-second permit bounds the interval between
+trusted. The shell hook checks directly named scripts for literal publication
+commands and attempts to disable hooks. An indirect script can still invoke
+Git with `--no-verify`, automate another application or use a remote API.
+This leaves local publication outside those checks open. The Hub still
+requires a signed result. A five-second permit bounds the interval between
 the host's live impact check and Git's offline consumption. A new impact
 still prevents Hub completion.
 
@@ -113,6 +127,9 @@ in a private evidence directory. Protect the directory from other users.
 | `node scripts/enforcement/live-ordinary.mjs question` | Question returned with a live open assignment |
 | `node scripts/enforcement/live-ordinary.mjs report` | Reviewed application response without a commit |
 | `node scripts/enforcement/live-ordinary-codex.mjs` | Reciprocal native implementation and review plus conditional push denial |
+| `node scripts/enforcement/live-interactive.mjs /trusted/disposable/checkout /private/evidence` | Between-turn Claude monitor notifications, withheld edit, sender clearance and preservation of an existing enrollment |
+| `node scripts/enforcement/live-git-relocation.mjs /private/evidence` | Previously generated hooks, missing runtime, moved checker, explicit recovery and preservation of custom hooks |
+| `node scripts/enforcement/live-owner.mjs /private/evidence` | Operator-only macOS recovery on a disposable Hub. Add `--negative-only` to exercise only refusals. |
 | `node scripts/live-workers.mjs` | Two real guest clients, Decision Wiki holds, deletion, restart, discussion, denied unverified closure |
 
 Policy diagnostics and CI have no signing authority. They cannot substitute
