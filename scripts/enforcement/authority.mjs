@@ -44,6 +44,13 @@ function owned(name, directory, mode = 0o077) {
   return s;
 }
 
+export function configuredApplications(state) {
+  owned(state, true);
+  const file = join(state, "policy.json");
+  owned(file, false);
+  return config.parse(JSON.parse(readFileSync(file, "utf8"))).applications;
+}
+
 function activeBinding(file) {
   owned(file, false);
   const bound = enrollment.parse(JSON.parse(readFileSync(file, "utf8")));

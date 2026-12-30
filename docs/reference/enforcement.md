@@ -92,7 +92,13 @@ credential location in `enrollment.json`. It pins the public descriptor,
 enables the managed route for all worktrees of this enrollment and never
 creates a vault. Host tools in managed mode are restricted to Unicomplex
 coordination. Native editing, shell, unknown tools and other host sessions
-are denied. Stop remains available. These hooks cannot prevent an operator
+are denied. Stop remains available. A session opened in a different folder
+also checks direct file targets, move endpoints, patch headers, linked
+worktrees and literal shell paths. The check follows symbolic links and
+existing parents of new paths. Private verifier storage is covered before
+an unenrolled session can return. This does not resolve arbitrary code in
+scripts, dynamically constructed names, hard-link aliases or filesystem
+changes after the check. These hooks cannot prevent an operator
 running a different program or disabling the plugin outside a session.
 
 The supervisor opens the verifier on the first review, checks a signed
@@ -330,6 +336,7 @@ in a private evidence directory. Protect the directory from other users.
 
 | Command | Observe |
 | --- | --- |
+| `node scripts/enforcement/live-continuity.mjs /private/evidence` | Sequential Codex and Claude workers, default guest access checks, refused host submissions for each worker, two measured display outputs, independently signed results, a verifier restart and unchanged Hub ID |
 | `node scripts/enforcement/live-impact.mjs` | Both native senders and recipients, saved cursor on queue failure, sender warning, retry, two denied edits, sender clearance and corrected disk contents |
 | `node scripts/enforcement/live-upgrade.mjs` | One open Claude process across an upgrade, enrollment identity, normal edits, refused hook edits and private reads |
 | `node scripts/enforcement/live-ordinary.mjs` | Git denial, native denial, app bytes, independent review, trailer, commit and signed readback |
@@ -340,6 +347,13 @@ in a private evidence directory. Protect the directory from other users.
 | `node scripts/enforcement/live-git-relocation.mjs /private/evidence` | Previously generated hooks, missing runtime, moved checker, explicit recovery and preservation of custom hooks |
 | `node scripts/enforcement/live-owner.mjs /private/evidence` | Operator-only macOS recovery on a disposable Hub. Add `--negative-only` to exercise only refusals. |
 | `node scripts/live-workers.mjs` | Two real guest clients, Decision Wiki holds, deletion, restart, discussion, denied unverified closure |
+
+The continuity driver checks both existing profiles before acquiring a
+single-trial lock. It prepares a new mirror, private request and key and
+never asks to create accounts. Its permission checks run as the default
+guest. It submits invalid examples through the host for that worker's
+identity. This does not prove that a native worker can reach the Hub or
+that its attempted submission was blocked at the guest boundary.
 
 Policy diagnostics and CI have no signing authority. They cannot substitute
 for those observations. The command-position checks use the earlier

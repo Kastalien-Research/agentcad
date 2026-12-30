@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { callbackHost, explicitBinding, hookActor, managedHost, projectLocation, supervisorActivity } from "./project.mjs";
 import { offer } from "./notices.mjs";
+import { protectedTarget } from "./managed-targets.mjs";
 import { actionFor, awaitingSender, hold, pendingHold, privateAccess, protectsHooks, readTool, requiresCompletion } from "./guard.mjs";
 
 const require = createRequire(import.meta.url);
@@ -57,7 +58,12 @@ export async function hostHook(host, event, input) {
         return hold(event, "Host tools are limited to Unicomplex coordination. Delegate this work to a SandVault worker.");
       }
       if (!/__(launch_worker|resume_worker|review_worker|finish_worker|accept_outcome)$/.test(input.tool_name)) return;
-    } else if (event === "pre-tool-use" && !covered.test(input.tool_name)) return;
+    } else if (event === "pre-tool-use") {
+      const target = protectedTarget(project, { ...input, cwd });
+      if (target === "managed") return hold(event, "This target belongs to a managed Unicomplex project. Delegate work through its SandVault supervisor.");
+      if (target === "private") return hold(event, "Unicomplex protects private verification and enrollment state. Use the Hub and review tools.");
+      if (!covered.test(input.tool_name)) return;
+    }
     if (!project.file && !explicitBinding("codex") && !explicitBinding("claude")) return;
     if (event === "pre-tool-use" && privateAccess(input, project)) {
       return hold(event, "Unicomplex protects the private verification key, direct-use evidence and enrollment. Use the Hub and review tools.");
