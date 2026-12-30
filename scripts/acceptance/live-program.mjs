@@ -1,6 +1,6 @@
 // Direct use only. Requires two existing, signed-in vaults. No substitute
 // clients, test signatures, account creation, live enrollment or remote push.
-// node scripts/acceptance/live-program.mjs [private evidence directory]
+// node scripts/acceptance/live-program.mjs [private evidence directory] [--packages]
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
@@ -15,14 +15,19 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { prepareManagedTrial, requireManagedTrial } from "../enforcement/managed-trial.mjs";
+import { application, build, program, writeProject } from "../enforcement/package-project.mjs";
+import { trialPackages } from "../enforcement/package-trial.mjs";
 import { setup } from "../workers/host.mjs";
 import { digest, revision } from "./files.mjs";
 import { inspectReview } from "./inspect-review.mjs";
 
+const packages = process.argv.at(-1) === "--packages";
+const [evidence, ...extra] = process.argv.slice(2, packages ? -1 : undefined);
+assert.ok(!extra.length && !evidence?.startsWith("--"));
 const ids = requireManagedTrial();
 const repo = realpathSync(join(import.meta.dirname, "../.."));
 const target = revision(repo);
-const output = mkdtempSync(join(realpathSync(process.argv[2] ?? tmpdir()), "program-"));
+const output = mkdtempSync(join(realpathSync(evidence ?? tmpdir()), "program-"));
 const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-program-")));
 const cwd = join(root, "commands"), original = join(root, "original");
 const name = "uc-program-" + randomUUID().slice(0, 8);
@@ -96,6 +101,7 @@ function inspectPlan(source, result, checks) {
   assert.equal(controls.length, 2 * checks.length);
   assert.equal(new Set(controls.map(c => c.observation.trial)).size, controls.length);
   for (const [index, check] of manifest.checks.entries()) {
+    if (packages) assert.deepEqual(check.environment, trialPackages(ids, trial).environment);
     const pair = controls.filter(c => c.check === check.id);
     assert.deepEqual(pair.map(c => c.actual), [check.expected, check.negative]);
     assert.deepEqual(pair.map(c => c.observation.value), ["PASS", "FAIL"]);
@@ -105,6 +111,8 @@ function inspectPlan(source, result, checks) {
       assert.equal(row.wire.uid, ids.guestUid);
       assert.equal(row.wire.exit, checks[index].expectedExit ?? 0);
       assert.deepEqual(row.wire.argv, checks[index].argv);
+      assert.deepEqual(row.wire.environment, check.environment);
+      if (packages) assert.match(row.wire.sourceId, /^[a-f0-9]{64}$/);
       assert.ok(row.weakPassed && row.observation.basis === "external");
     }
   }
@@ -183,7 +191,9 @@ async function exerciseControls(initial) {
 // Different command, inputs and output generated for this trial. No trace
 // of the private examples is put in the assignment or delivered to a worker.
 const sample = randomInt(11, 1000);
-const task = [
+const desired = "receipt-" + sample;
+const task = packages ? "After a TypeScript build, node dist/index.js must print exactly " +
+  JSON.stringify(desired + "\n") + " to stdout and exit 0." : [
   "Add --json to node report.mjs. With a config.json file containing {\"limit\":" + sample +
     "} print exactly " + JSON.stringify('{"limit":' + sample + '}\n') + " to stdout and exit 0.",
   'When config.json is missing, node report.mjs --json must print exactly ' +
@@ -191,7 +201,7 @@ const task = [
   'If config.json contains just the character { then node report.mjs --json must exit 2, leave stdout empty and write ' +
     JSON.stringify("Invalid config.json\n") + " to stderr.",
 ].join("\n");
-const path = "report.mjs";
+const path = packages ? "index.ts" : "report.mjs";
 const reference = 'import { existsSync, readFileSync } from "node:fs";\n' +
   'const json = process.argv.includes("--json");\n' +
   'try {\n  const limit = existsSync("config.json") ? JSON.parse(readFileSync("config.json", "utf8")).limit : 10;\n' +
@@ -199,7 +209,9 @@ const reference = 'import { existsSync, readFileSync } from "node:fs";\n' +
   '} catch { console.error("Invalid config.json"); process.exitCode = 2; }\n';
 const common = { method: "program", argv: ["node", path, "--json"], scope: [path],
   positive: edits(path, reference), weak: "nonempty-stdout" };
-const cases = [
+const cases = packages ? [{ id: "line-1", method: "program", argv: application, scope: [path],
+  expected: desired + "\n", nearMissOutput: "reciept-" + sample + "\n", weak: "nonempty-stdout",
+  positive: edits(path, program(desired)), nearMiss: edits(path, program("reciept-" + sample)) }] : [
   { ...common, id: "line-1", inputs: edits("config.json", JSON.stringify({ limit: sample })),
     expected: JSON.stringify({ limit: sample }) + "\n", nearMissOutput: sample + "\n",
     nearMiss: edits(path, reference.replace("json ? JSON.stringify({ limit }) : limit", "limit")) },
@@ -210,13 +222,7 @@ const cases = [
     expectedExit: 2, expected: "", nearMissOutput: "", expectedStderr: "Invalid config.json\n",
     nearMissStderr: "Invalid input\n", nearMiss: edits(path, reference.replace("Invalid config.json", "Invalid input")) },
 ];
-async function exerciseResult() {
-  const initial = await open(task);
-  assert.equal(initial.preflight, "HOLD");
-  assert.deepEqual(initial.gaps.map(g => g.text), task.split("\n"));
-  assert.ok(initial.applications.some(args => JSON.stringify(args) === JSON.stringify(["node", path])));
-  assert.ok(!initial.applications.some(args => args.includes("--json")));
-  let pin = initial.pin;
+async function invalidReportExamples(pin) {
   for (const invalid of [cases[2].nearMiss[0].text.replace("exitCode = 2", "exitCode = 1"),
     'import { chmodSync, writeFileSync } from "node:fs";\n' +
     'chmodSync("config.json", 0o600); writeFileSync("config.json", "{");\n' + cases[2].nearMiss[0].text]) {
@@ -230,12 +236,52 @@ async function exerciseResult() {
     empty();
     log("held invalid example", { result, last });
   }
+  return pin;
+}
+
+async function packageExamples(pin, files) {
+  const example = cases[0];
+  for (const [name, text, code] of [
+    ["package-lock.json", files["package-lock.json"] + "\n", "DEPENDENCY_CHANGE"],
+    ["package.json", JSON.stringify({ ...JSON.parse(files["package.json"]), dependencies: {} }), "DEPENDENCY_CHANGE"],
+    ["index.ts", "const n: number = 'invalid';", "BUILD_FAILED"],
+  ]) {
+    const checks = [{ ...example, scope: [...new Set([path, name])], nearMiss: edits(name, text) }];
+    const result = await call("propose_checks", { pin, checks });
+    pin = result.pin;
+    assert.equal(result.preflight, "HOLD");
+    const [positive, invalid] = records(pin);
+    assert.equal(positive.observation.value, "PASS");
+    assert.equal(invalid.observation.value, "ERROR");
+    assert.equal(invalid.wire.error, code);
+    assert.match(result.gaps[0].reason, code === "DEPENDENCY_CHANGE" ? /lockfile or dependency list/ : /build failed/);
+    assert.equal(db.prepare("SELECT * FROM plan_reviews WHERE pin=?").get(pin), undefined);
+    empty();
+    log("held package example", { result, invalid });
+  }
+  return pin;
+}
+async function exerciseResult(files, prior) {
+  const initial = prior ?? await open(task);
+  assert.equal(initial.preflight, "HOLD");
+  assert.deepEqual(initial.gaps.map(g => g.text), task.split("\n"));
+  const approved = packages ? application : ["node", path];
+  assert.ok(initial.applications.some(args => JSON.stringify(args) === JSON.stringify(approved)));
+  assert.ok(!initial.applications.some(args => args.includes("--json")));
+  const pin = packages ? await packageExamples(initial.pin, files) : await invalidReportExamples(initial.pin);
   const ready = await call("propose_checks", { pin, checks: cases });
   const coverage = inspectPlan(task, ready, cases);
   assert.deepEqual(ready.writeScopes, [path]);
-  const { id } = await call("launch_worker", { client: "codex", title: "Make the report command handle JSON",
-    task: task + "\nOnly edit report.mjs. Use a native edit. Exercise the command. Do not commit.",
-    readScopes: [path], writeScopes: [path], contractRefs: [] });
+  const retained = packages && trialPackages(ids, trial);
+  if (packages) {
+    inspectIsolation();
+    log("package access", { environment: retained.environment, access: retained.access() });
+  }
+  const { id } = await call("launch_worker", { client: "codex",
+    title: packages ? "Correct the compiled receipt" : "Make the report command handle JSON",
+    task: task + "\nOnly edit " + path + ". Use a native edit. Exercise the command. Do not commit." +
+      (packages ? " Keep the zod validation. Use the supplied dependencies. Run npm run build, then node dist/index.js." : ""),
+    readScopes: packages ? Object.keys(files) : [path], writeScopes: [path], contractRefs: [] });
   let worker;
   do { worker = await call("worker_status", { id }); } while (["starting", "running"].includes(worker.status));
   assert.equal(worker.status, "idle", worker.error);
@@ -257,7 +303,13 @@ async function exerciseResult() {
   assert.equal(choice.candidate.revision, review.head);
   assert.equal(choice.candidate.id, id);
   const results = records(ready.pin, choice.candidate.attempt);
-  assert.deepEqual(results.map(r => r.wire.exit), [0, 0, 2]);
+  assert.deepEqual(results.map(r => r.wire.exit), cases.map(c => c.expectedExit ?? 0));
+  if (packages) {
+    retained.verify();
+    assert.deepEqual(results[0].wire.environment, retained.environment);
+    assert.match(results[0].wire.sourceId, /^[a-f0-9]{64}$/);
+    assert.ok(!existsSync(join(worker.checkout, "node_modules")));
+  }
   assert.deepEqual(results.map(r => r.actual.slice(1)), cases.map(c =>
     c.expectedStderr ? [c.expected, c.expectedStderr] : [c.expected]));
   assert.ok(results.every(r => r.wire.uid === ids.guestUid && r.observation.value === "PASS" &&
@@ -295,6 +347,12 @@ async function exerciseResult() {
   assert.deepEqual(await call("apply_accepted"), { branch: "trial", revision: review.head });
   assert.equal(revision(cwd), review.head);
   assert.equal(readFileSync(join(cwd, path), "utf8"), readFileSync(join(worker.checkout, path), "utf8"));
+  if (packages) {
+    retained.verify();
+    assert.deepEqual(records(restarted.pin, fresh.candidate.attempt)[0].wire.environment, retained.environment);
+    assert.equal(git("diff", "--name-only", worker.base, review.head).toString().trim(), path);
+    for (const file of ["dist", "node_modules", "lifecycle-ran"]) assert.ok(!existsSync(join(cwd, file)));
+  }
   log("accepted after restart and applied locally", { receipt, head: revision(cwd) });
 }
 
@@ -309,25 +367,32 @@ try {
   await once(port, "close");
   mkdirSync(cwd);
   git("init", "--template=", "-q", "-b", "trial");
-  writeFileSync(join(cwd, "greet.mjs"), 'console.log("bye");\n');
-  writeFileSync(join(cwd, path), 'import { readFileSync } from "node:fs";\nconsole.log(JSON.parse(readFileSync("config.json")).limit);\n');
-  git("add", "greet.mjs", path);
+  let files;
+  if (packages) {
+    files = writeProject(cwd, "initial");
+    git("add", ...Object.keys(files));
+  } else {
+    writeFileSync(join(cwd, "greet.mjs"), 'console.log("bye");\n');
+    writeFileSync(join(cwd, path), 'import { readFileSync } from "node:fs";\nconsole.log(JSON.parse(readFileSync("config.json")).limit);\n');
+    git("add", "greet.mjs", path);
+  }
   git("-c", "user.name=Trial", "-c", "user.email=trial@example.invalid", "commit", "-qm", "Initial commands");
   const origin = join(root, "local.git");
   git("init", "--bare", "--template=", "-q", "-b", "main", origin);
   git("remote", "add", "origin", origin);
   git("-C", origin, "fetch", "-q", "--no-tags", cwd, "refs/heads/trial:refs/heads/main");
-  writeFileSync(original, greeting, { mode: 0o600, flag: "wx" });
-  trial = prepareManagedTrial(root, cwd, original, [["node", "greet.mjs"], ["node", path]]);
+  writeFileSync(original, packages ? task : greeting, { mode: 0o600, flag: "wx" });
+  trial = packages ? prepareManagedTrial(root, cwd, original, [application], build) :
+    prepareManagedTrial(root, cwd, original, [["node", "greet.mjs"], ["node", path]]);
   const policy = readFileSync(join(trial.state, "policy.json"), "utf8");
   started = true;
   project = await setup(cwd);
-  const first = await open(greeting);
+  const first = await open(packages ? task : greeting);
   db = new DatabaseSync(join(project.state, "acceptance.sqlite"), { readOnly: true });
   reviews = new DatabaseSync(join(project.state, "direct-use.sqlite"), { readOnly: true });
   log("installation", { target, descriptor: JSON.parse(readFileSync(trial.pin.publicFile, "utf8")) });
-  await exerciseControls(first);
-  await exerciseResult();
+  if (!packages) await exerciseControls(first);
+  await exerciseResult(files, packages ? first : undefined);
   assert.equal(revision(repo), target);
   assert.equal(readFileSync(join(trial.state, "policy.json"), "utf8"), policy);
   assert.equal(git("-C", origin, "rev-parse", "main").toString().trim(), revision(trial.repository));
@@ -340,6 +405,9 @@ try {
     try {
       if (started) execFileSync("docker", ["compose", "-p", name, "-f", "docker-compose.yml",
         "-f", "docker-compose.sandvault.yml", "down", "--volumes", "--rmi", "local"], { cwd: repo, stdio: "inherit" });
-    } finally { rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      try { if (packages && trial) trialPackages(ids, trial)?.remove(); }
+      finally { rmSync(root, { recursive: true, force: true }); }
+    }
   }
 }

@@ -158,6 +158,27 @@ signed plan and output reviews, independent measurements, a restart,
 the saved acceptance and a local fast-forward. It makes no GitHub push.
 This live run remains outstanding.
 
+## Package and build evidence
+
+A Git export at `8d8817c` could not resolve `zod`. The same export could
+not start a generated entry point. On `ce041ec` the frozen pnpm installer
+and a fresh export reached the supervisor usage output. A separate npm
+project built three versions of a TypeScript command and loaded the real
+`zod` package. The host checks rejected a changed lock, altered package
+bytes, writable files and an external link. Reinstallation after removing
+the disposable cache produced the same digest. These observations were
+made on the host. They do not establish SandVault or review behavior.
+
+The direct-use runs remain **UNVERIFIED**. Run the boundary trial
+`node scripts/enforcement/live-packages.mjs` and then, separately,
+`node scripts/acceptance/live-program.mjs /private/evidence --packages`.
+The latter requires the real supervisor to hold bad package and build
+examples, secure independent plan review and admit a native worker. It
+compares the package environment, compiled source and actual process
+outputs across the supervisor and verifier. It also requires a new review
+after restart, recorded acceptance and local application without host
+build artifacts or lockfile changes.
+
 ## Subsequent observations
 
 - At `a0d1211`, the supervisor rejected unsigned, foreign and fabricated

@@ -468,6 +468,13 @@ base. Preserve the existing base and receipts when preparing that change.
 a small TypeScript application in a disposable directory. This diagnostic
 does not establish guest permissions, client execution or approval.
 
+After provisioning both profiles, run
+`node scripts/enforcement/live-packages.mjs` separately. It builds and
+runs the TypeScript command in the default vault. It checks that the
+actual guest can read the packages and cannot open them for writing,
+and that broken builds and altered dependency declarations are refused.
+This command has not run on the current revision.
+
 ## Blocking handoffs
 
 A channel post in an active problem addresses its assignee by default.

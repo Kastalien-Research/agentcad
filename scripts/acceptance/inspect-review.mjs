@@ -54,10 +54,14 @@ export function inspectReview(problem, record, source) {
         assert.deepEqual(fact.controls.map(c => c.observation.reason), [null, "mismatch"]);
         assert.equal(fact.wire.exit, fact.conditions.exit);
         assert.equal(fact.wire.inputId, measured.wire.inputId);
+        assert.deepEqual(fact.wire.environment, measured.wire.environment);
+        assert.equal(fact.wire.sourceId, measured.wire.sourceId);
         for (const [i, c] of fact.controls.entries()) {
           assert.ok(c.weakPassed);
           assert.equal(c.wire.exit, fact.conditions.exit);
           assert.equal(c.wire.inputId, measured.controls[i].wire.inputId);
+          assert.deepEqual(c.wire.environment, measured.controls[i].wire.environment);
+          assert.equal(c.wire.sourceId, measured.controls[i].wire.sourceId);
           assert.notEqual(c.observation.trial, measured.controls[i].observation.trial);
         }
       } else {

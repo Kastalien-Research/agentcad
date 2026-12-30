@@ -36,7 +36,7 @@ export function requireManagedTrial() {
   return ids;
 }
 
-export function prepareManagedTrial(root, cwd, request, applications = []) {
+export function prepareManagedTrial(root, cwd, request, applications = [], build) {
   assert.ok(lock, "Check the real profiles and acquire the trial lock first.");
   const { clientUid, guestUid } = reviewIdentity();
   const env = process.env;
@@ -65,7 +65,8 @@ export function prepareManagedTrial(root, cwd, request, applications = []) {
   execFileSync("/usr/bin/git", ["clone", "--quiet", "--no-local", "--bare", "--template=", cwd, repository],
     { cwd: root, timeout: 15000, env: { PATH: "/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" } });
   assert.equal(revision(repository), base);
-  const policy = { clientUid, guestUid, repository, base, managedRequest: request, applications, delivery: "local" };
+  const policy = { clientUid, guestUid, repository, base, managedRequest: request, applications, delivery: "local",
+    ...(build && { build }) };
   writeFileSync(join(state, "policy.json"), JSON.stringify(policy), { flag: "wx", mode: 0o600 });
   env.UNICOMPLEX_VERIFIER_STATE = state;
   const publicFile = execFileSync(process.execPath,
