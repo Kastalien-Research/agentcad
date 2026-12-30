@@ -29,6 +29,7 @@ export interface CellProblem {
   resolution?: string;
   /** Structured completion payload (e.g. the canary's { paymentMethodIdType, sourceImpactId }). */
   output?: Record<string, JsonValue>;
+  completion?: JsonValue;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,9 +40,21 @@ export interface CellMember {
   joinedAt: string;
 }
 
+// Transport observations never satisfy discussion, clearance or completion.
+export interface NoticeDelivery {
+  recordedAt: string;
+  queueFailedAt?: string;
+  queuedAt?: string;
+  hookOfferedAt?: string;
+}
+
 export interface CellChannelMessage {
   id: string;
   agentId: string;
+  recipientAgentId?: string;
+  delivery?: NoticeDelivery;
+  failureOf?: string;
+  finishedOverlapOf?: string;
   content: string;
   timestamp: string;
   ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string };
@@ -76,18 +89,25 @@ export interface ImpactMatchingReason {
 
 export interface ImpactV1 {
   impactId: string;
+  delivery?: NoticeDelivery;
   changeId: string;
   targetAgentId: string;
   targetProblemId: string;
   targetNativeTaskId?: string;
   targetIntentGeneration: number;
   severity: ImpactSeverity;
-  status: 'pending' | 'acknowledged';
+  status: 'pending' | 'acknowledged' | 'withdrawn';
   matchingReasons: ImpactMatchingReason[];
   disposition?: 'accepted' | 'not_applicable';
   note?: string;
   detectedAt: string;
+  respondedAt?: string;
+  clearedBy?: string;
+  clearanceNote?: string;
   acknowledgedAt?: string;
+  withdrawnAt?: string;
+  withdrawnBy?: string;
+  withdrawalNote?: string;
 }
 
 export interface WorkChangeV1 {
@@ -101,6 +121,14 @@ export interface WorkChangeV1 {
   assumptionIds: string[];
   severity: ImpactSeverity;
   recordedAt: string;
+  finishedOverlaps?: Array<{
+    problemId: string;
+    status: CellProblemStatus;
+    assignedTo: string | null;
+    supervisor?: string;
+    messageId?: string;
+    publishedOn?: string;
+  }>;
 }
 
 export interface CellWorkspaceState {
@@ -159,9 +187,12 @@ export const CELL_EVENT_TYPES = [
   'problem_claimed',
   'problem_status_changed',
   'message_posted',
+  'notice_delivery_recorded',
   'work_intent_declared',
   'work_change_recorded',
   'impact_detected',
+  'impact_responded',
+  'impact_withdrawn',
   'impact_acknowledged',
 ] as const;
 

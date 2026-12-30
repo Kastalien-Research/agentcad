@@ -42,20 +42,25 @@ function configuration(client, script, socket, cwd) {
   return { hooks, mcp: { command: process.execPath, args: [script, "mcp", socket] } };
 }
 
-export async function clientCommand({ client, session, resume, cwd, script, socket }) {
+export async function clientCommand({ client, session, resume, cwd, script, socket, readOnly }) {
   const config = configuration(client, script, socket, cwd);
+  if (readOnly) {
+    // Deny the entire matched native tool call, including shell commands
+    // without a statically recognizable target. Never parse it as a patch.
+    config.hooks.PreToolUse[0].hooks[0].command = command([process.execPath, script, "deny-write"]);
+  }
   const bin = binaries[client];
   if (client === "codex") {
     const reviewed = await inspectCodex(bin, cwd, config);
     return { bin, args: codexArgs(config, reviewed), config };
   }
   const allowed = Object.keys(workerTools).map(name => "mcp__unicomplex_worker__" + name);
-  return claudeCommand(session, resume, config.hooks, { unicomplex_worker: config.mcp }, allowed);
+  return claudeCommand(session, resume, config.hooks, { unicomplex_worker: config.mcp }, allowed, readOnly);
 }
 
-export function claudeCommand(session, resume, hooks, mcpServers, allowed) {
+export function claudeCommand(session, resume, hooks, mcpServers, allowed, readOnly = false) {
   const bin = binaries.claude;
-  const tools = "Read,Glob,Grep,Edit,Write,Bash";
+  const tools = readOnly ? "Read,Glob,Grep" : "Read,Glob,Grep,Edit,Write,Bash";
   return { bin, args: ["-p", resume ? "--resume" : "--session-id", session,
     "--output-format", "stream-json", "--verbose", "--setting-sources", "",
     "--settings", JSON.stringify({ hooks }), "--strict-mcp-config",

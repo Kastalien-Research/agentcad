@@ -51,6 +51,7 @@ export const HUB_SDK_METHODS: Record<string, string> = {
   declareWorkIntent: "declare_work_intent",
   recordWorkChange: "record_work_change",
   listImpacts: "list_impacts",
+  recordDelivery: "record_delivery",
   acknowledgeImpact: "acknowledge_impact",
   readWorkspaceEvents: "read_workspace_events",
 };

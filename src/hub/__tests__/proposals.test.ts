@@ -6,7 +6,7 @@ import { createIdentityManager } from '../identity.js';
 import { createInMemoryHubStorage, createInMemoryThoughtStore } from './test-helpers.js';
 import type { HubStorage } from '../hub-types.js';
 
-describe('Proposals', () => {
+describe('Filesystem diagnostics (in-memory) — proposals', () => {
   let storage: HubStorage;
   let thoughtStore: ReturnType<typeof createInMemoryThoughtStore>;
   let identity: ReturnType<typeof createIdentityManager>;
@@ -219,15 +219,12 @@ describe('Proposals', () => {
     expect(mergeThought).not.toBeNull();
     expect(mergeThought!.thought).toBe('Accepted: Redis is the right caching layer');
 
-    // Linked problem should be resolved
     const problem = await storage.getProblem(workspaceId, problemId);
-    expect(problem!.status).toBe('resolved');
+    expect(problem).toMatchObject({ status: 'in-progress', assignedTo: bobId });
+    expect(problem!.resolution).toBeUndefined();
   });
 
-  // claimProblem sets currentWork; nothing used to unset it. After a merge
-  // auto-resolves the linked problem the assignee reads as still working on
-  // it, so every roster view points teammates at finished work.
-  it('merge clears currentWork for the agent assigned to the resolved problem', async () => {
+  it('merging a proposal cannot clear the linked assignment or certify its completion', async () => {
     const before = await storage.getWorkspace(workspaceId);
     expect(before!.agents.find(a => a.agentId === bobId)!.currentWork).toBe(problemId);
 
@@ -242,7 +239,7 @@ describe('Proposals', () => {
     });
 
     const after = await storage.getWorkspace(workspaceId);
-    expect(after!.agents.find(a => a.agentId === bobId)!.currentWork).toBeUndefined();
+    expect(after!.agents.find(a => a.agentId === bobId)!.currentWork).toBe(problemId);
     // Alice was never on this problem, so her slot is untouched.
     expect(after!.agents.find(a => a.agentId === aliceId)!.currentWork).toBeUndefined();
   });
@@ -266,7 +263,7 @@ describe('Proposals', () => {
     });
 
     const after = await storage.getWorkspace(workspaceId);
-    expect(after!.agents.find(a => a.agentId === bobId)!.currentWork).toBeUndefined();
+    expect(after!.agents.find(a => a.agentId === bobId)!.currentWork).toBe(problemId);
     expect(after!.agents.find(a => a.agentId === aliceId)!.currentWork).toBe(other.problemId);
   });
 

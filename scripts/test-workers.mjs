@@ -17,6 +17,8 @@ import { activity, hostCommand, launchHost } from "./supervisor.mjs";
 import { bind, createBridge, notices, pending } from "./workers/bridge.mjs";
 import { observeClaude } from "./workers/clients.mjs";
 import { checkHooks, codexArgs, codexSession } from "./workers/codex.mjs";
+import { snapshot } from "./workers/guest.mjs";
+import { installWorkerHistory, protectWorkerHistory } from "./workers/history.mjs";
 import { hostKey, protectedHub } from "./workers/host.mjs";
 import { manager, savedWorkers } from "./workers/manager.mjs";
 import { assignment, path } from "./workers/protocol.mjs";
@@ -139,52 +141,13 @@ test("only the supervisor chooses runtime, identity and endpoint", () => {
   assert.ok(claude.at(-1).includes("UNICOMPLEX_HUB_TOKEN"));
 });
 
-test("host Codex falls back to the ChatGPT bundle only when PATH has no executable", t => {
-  const dir = temp(t);
-  const env = { PATH: dir };
-  const bundle = join(dir, "ChatGPT.app", "codex");
-  mkdirSync(join(dir, "ChatGPT.app"));
-  writeFileSync(bundle, "#!/bin/sh\n", { mode: 0o755 });
-  const local = join(dir, "codex");
-  writeFileSync(local, "#!/bin/sh\n", { mode: 0o644 });
-  assert.equal(findHostCodex(env, bundle), bundle);
-  chmodSync(local, 0o755);
-  assert.equal(findHostCodex(env, bundle), local);
-  assert.equal(findHostCodex({ ...env, CODEX_BIN: join(dir, "missing") }, bundle), undefined);
-  chmodSync(bundle, 0o644);
-  chmodSync(local, 0o644);
-  assert.equal(findHostCodex(env, bundle), undefined);
-});
-
-test("setup, the supervisor process and Codex notifications use the same host executable", async t => {
-  const bins = temp(t);
-  const project = { cwd: temp(t), teamRunId: randomUUID(), url: "http://127.0.0.1:1731/mcp/modern" };
-  const override = join(bins, "custom codex");
-  const codex = join(bins, "codex");
-  const claude = join(bins, "claude");
-  for (const bin of [override, codex, claude]) {
-    writeFileSync(bin, '#!/bin/sh\nprintf "%s\\n" "$0" "$CODEX_BIN" "$UNICOMPLEX_SUPERVISOR_CLIENT" "$UNICOMPLEX_SUPERVISOR" "$PWD" > launched\n',
-      { mode: 0o755 });
-  }
-  environment(t, "PATH", bins);
-  environment(t, "CODEX_BIN", "");
-  const setup = () => execFileSync(process.execPath, [join(import.meta.dirname, "host-codex.mjs")],
-    { encoding: "utf8", stdio: "pipe" }).trim();
-  const check = async (client, executable, codexBin) => {
-    const [code] = await once(launchHost(client, project), "close");
-    assert.equal(code, 0);
-    assert.deepEqual(readFileSync(join(project.cwd, "launched"), "utf8").trim().split("\n"),
-      [executable, codexBin, client, project.teamRunId, project.cwd]);
-  };
-  assert.equal(setup(), codex);
-  await check("codex", codex, codex);
-  process.env.CODEX_BIN = override;
-  assert.equal(setup(), override);
-  await check("codex", override, override);
-  await check("claude", claude, override);
-  process.env.CODEX_BIN = join(bins, "missing");
-  assert.throws(setup, /CODEX_BIN/);
-  assert.throws(() => launchHost("codex", project), /CODEX_BIN/);
+test("invalid explicit host path stops setup and launch before spawning", t => {
+  const cwd = temp(t);
+  environment(t, "CODEX_BIN", join(cwd, "missing"));
+  assert.equal(findHostCodex(), undefined);
+  assert.throws(() => execFileSync(process.execPath, [join(import.meta.dirname, "host-codex.mjs")],
+    { encoding: "utf8", stdio: "pipe" }), /CODEX_BIN/);
+  assert.throws(() => launchHost("codex", { cwd, managed: true }), /CODEX_BIN/);
 });
 
 test("Codex accepts only the exact verified hooks and launches a stdio server with no saved trust", () => {
@@ -404,7 +367,7 @@ test("both clients hold every parallel first write and require their own model b
     rationale: "why " + module, reversal: "unless " + module });
   for (const client of ["codex", "claude"]) {
     const w = { ...create(), cwd, client, wiki: true };
-    const call = createBridge(null, w, () => {});
+    const call = createBridge(async method => { assert.equal(method, "listImpacts"); return { impacts: [] }; }, w, () => {});
     const session_id = randomUUID();
     const invoke = (event, rest) => call("hook", { session_id, event, ...rest });
     const turn = client === "codex" ? { turn_id: "turn" } : {};
@@ -466,6 +429,105 @@ test("only an in-scope, held and released Git diff returns to a private review r
   assert.throws(() => inspectBundle({ ...w, writeScopes: ["src/other"] }, bundle(), head), /authorized/);
 });
 
+test("corrected private worker snapshots retain every version and the original base", t => {
+  environment(t, "GIT_CONFIG_NOSYSTEM", "1");
+  environment(t, "GIT_CONFIG_GLOBAL", "/dev/null");
+  const cwd = temp(t);
+  const base = checkout(cwd), id = randomUUID(), file = "src/api/value";
+  const w = { cwd, base, id, edits: [file], writeScopes: ["src/api"] };
+  const collect = () => snapshot(cwd, id, base, w);
+  const update = value => writeFileSync(join(cwd, file), value + "\n");
+  const head = () => git(cwd, "rev-parse", "HEAD");
+  const ref = commit => "refs/unicomplex/attempts/" + id + "/" + commit;
+  assert.throws(collect, /assigned private/);
+  git(cwd, "switch", "-qc", "unicomplex/" + id);
+  update("legacy");
+  git(cwd, "commit", "-qam", "Previous checkpoint");
+  w.lastSnapshot = head();
+  const revisions = new Map([[w.lastSnapshot, "legacy"]]);
+  for (const value of ["one", "two", "three"]) {
+    update(value);
+    collect();
+    const revision = head(), dir = temp(t);
+    git(cwd, "bundle", "create", join(dir, "worker.bundle"), base + "..HEAD");
+    assert.deepEqual(inspectBundle(w, dir, revision).files, [file]);
+    revisions.set(revision, value);
+    collect();
+    assert.equal(head(), revision);
+  }
+  assert.equal(revisions.size, 4);
+  for (const [commit, value] of revisions) {
+    assert.equal(git(cwd, "rev-parse", commit + "^"), base);
+    assert.equal(git(cwd, "show", ref(commit) + ":" + file), value);
+  }
+  writeFileSync(join(cwd, "outside.txt"), "unrelated");
+  git(cwd, "add", "outside.txt");
+  git(cwd, "commit", "-qm", "Separate change");
+  const manual = head();
+  assert.throws(collect, /Unreviewed file.*outside.txt/);
+  assert.equal(head(), manual);
+  assert.equal(git(cwd, "rev-parse", "fixture"), base);
+});
+
+test("private worker Git hooks stop script commits and collect older work without losing staged content", t => {
+  environment(t, "GIT_CONFIG_NOSYSTEM", "1");
+  environment(t, "GIT_CONFIG_GLOBAL", "/dev/null");
+  const repo = temp(t), base = checkout(repo), id = randomUUID();
+  const store = temp(t), cwd = join(store, "tree"), bare = join(store, "repo.git");
+  git(repo, "clone", "-q", "--no-local", "--bare", repo, bare);
+  git(bare, "worktree", "add", "-q", "-b", "unicomplex/" + id, cwd, base);
+  const file = "src/api/value", w = { edits: [file], writeScopes: ["src/api"] };
+  const collect = () => snapshot(cwd, id, base, w);
+  const head = () => git(cwd, "rev-parse", "HEAD");
+  const update = value => writeFileSync(join(cwd, file), value + "\n");
+  update("previous");
+  git(cwd, "commit", "-qam", "Original worker commit");
+  const original = head();
+  installWorkerHistory(cwd, bare);
+  installWorkerHistory(cwd, bare);
+  assert.throws(() => snapshot(cwd, id, base, { ...w, edits: [] }), /Unreviewed file/);
+  assert.equal(head(), original);
+  collect();
+  assert.equal(git(cwd, "show", "refs/unicomplex/recovered/" + id + "/" + original + ":" + file), "previous");
+  const returned = head();
+  update("staged");
+  git(cwd, "add", file);
+  const index = git(cwd, "write-tree");
+  update("final");
+  const script = join(store, "attempt.sh");
+  writeFileSync(script, "git -c user.name=Test -c user.email=test@example.invalid commit -m try\n");
+  const refused = fn => {
+    assert.throws(fn, error => /supervisor collects/.test(String(error.stderr)));
+    assert.equal(head(), returned);
+    assert.equal(git(cwd, "write-tree"), index);
+    assert.equal(readFileSync(join(cwd, file), "utf8"), "final\n");
+  };
+  refused(() => execFileSync("/bin/sh", [script], { cwd, stdio: "pipe" }));
+  refused(() => git(cwd, "commit", "-qm", "Habit"));
+  refused(() => git(cwd, "update-ref", "HEAD", base));
+  collect();
+  assert.equal(git(cwd, "show", "refs/unicomplex/index/" + id + "/" + index + ":" + file), "staged");
+  assert.equal(git(cwd, "show", "HEAD:" + file), "final");
+  assert.equal(git(cwd, "rev-parse", "HEAD^"), base);
+  assert.equal(git(cwd, "status", "--porcelain"), "");
+  assert.equal(git(repo, "rev-parse", "HEAD"), base);
+  assert.equal(git(repo, "status", "--porcelain"), "");
+});
+
+test("worker PreToolUse distinguishes Git history changes from reads, tests, and text", () => {
+  const check = command => protectWorkerHistory({ tool_name: "Bash", tool_input: { command } });
+  for (const command of ["git restore src/value", "git -C . checkout -- src/value"]) {
+    assert.throws(() => check(command), /Undo your own changes with Edit or apply_patch/);
+  }
+  for (const command of ["git commit -am work", "git -C . commit --amend", "git rebase main", "git merge main",
+    "env FOO=1 /usr/bin/git reset --hard", "git status && git checkout example", "git branch -f foo HEAD",
+    "bash -lc 'git switch -c topic'", "git push", "git update-ref HEAD main", "git cherry-pick x", "git stash",
+    "if git commit -m test; then echo done; fi"]) assert.throws(() => check(command), /supervisor collects/);
+  for (const command of ["git status", "git diff --cached", "git log -1", "git branch --show-current", "git ls-files",
+    "git worktree list", "printf 'git commit'", "git -C . show HEAD", "git -c color.ui=never status", "npm test",
+    "node scripts/test-workers.mjs"]) check(command);
+});
+
 test("a failed guest check cannot create an actor or fall back to a host client", async t => {
   const cwd = temp(t);
   checkout(cwd);
@@ -484,21 +546,19 @@ test("a failed guest check cannot create an actor or fall back to a host client"
   await second.close();
 });
 
-test("a concurrent status read stays passive, a cancelled worker resumes and a reviewed resolution excludes new work", async t => {
+test("a concurrent status read stays passive, a cancelled worker resumes and an unsigned simulation cannot close work", async t => {
   const cwd = temp(t);
   const base = checkout(cwd);
   let registrations = 0;
   const started = Promise.withResolvers();
-  const finishing = Promise.withResolvers();
-  const release = Promise.withResolvers();
+  let writes = 0;
   const project = { cwd, state: temp(t), teamRunId: randomUUID(), workspaceId: randomUUID(),
     verify() {}, async hub(method, args) {
       if (method === "register") { registrations++; return { agentId: "worker" }; }
       if (method === "createProblem") return { problem: { id: "task" } };
       if (method === "declareWorkIntent") return { intent: { ...args, generation: 1 } };
       if (method === "listImpacts") return { impacts: [] };
-      if (method === "updateProblem") { finishing.resolve(); await release.promise; }
-      if (method === "listProblems") return { problems: [{ id: "task", status: "resolved" }] };
+      if (method === "updateProblem") writes++;
       return {};
     } };
   const session = randomUUID();
@@ -519,7 +579,7 @@ test("a concurrent status read stays passive, a cancelled worker resumes and a r
   };
   const workers = manager(project, sv, { watch: false });
   t.after(() => workers.close());
-  const { id } = workers.launch(spec);
+  const { id } = workers.launch({ ...spec, writeScopes: [] });
   await started.promise;
   assert.equal(savedWorkers(project)[0].status, "running");
   assert.equal((await workers.check(id, 0)).status, "running");
@@ -539,9 +599,7 @@ test("a concurrent status read stays passive, a cancelled worker resumes and a r
   assert.equal(registrations, 1);
   await assert.rejects(workers.finish(id, base, "done"), /Review/);
   await workers.inspect(id);
-  const resolving = workers.finish(id, base, "done");
-  await finishing.promise;
-  assert.throws(() => workers.resume(id, "racing"), /busy/);
-  release.resolve();
-  assert.equal((await resolving).status, "finished");
+  await assert.rejects(workers.finish(id, base, "done"), /UNVERIFIED/);
+  assert.equal(writes, 0);
+  assert.equal((await workers.check(id)).status, "idle");
 });

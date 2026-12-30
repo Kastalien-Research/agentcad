@@ -81,9 +81,8 @@ describe('reducer — claim_problem', () => {
     const cell = setupWorkspace();
     const { problemId } = createProblem(cell);
     cell.accept(buildCommand({ operation: 'claim_problem', actorId: 'bob', payload: { problemId } }));
-    cell.accept(
-      buildCommand({ operation: 'update_problem', actorId: 'bob', payload: { problemId, status: 'resolved' } }),
-    );
+    // Legacy snapshot fixture. Only a signed live assignment can create a new resolution.
+    cell.state()!.problems[problemId]!.status = 'resolved';
 
     const outcome = cell.reject(
       buildCommand({ operation: 'claim_problem', actorId: 'alice', payload: { problemId } }),
@@ -152,7 +151,7 @@ describe('reducer — update_problem completion gates', () => {
     const cell = setupWorkspace();
     const { problemId } = setupClaimedProblemWithIntent(cell);
     const outcome = cell.reject(
-      buildCommand({ operation: 'update_problem', actorId: 'bob', payload: { problemId, status: 'resolved' } }),
+      buildCommand({ operation: 'update_problem', context: { teamRunId: 'run-1' }, actorId: 'bob', payload: { problemId, status: 'resolved' } }),
     );
     expect(outcome.rejection.code).toBe('WORK_INTENT_GENERATION_STALE');
   });
@@ -162,7 +161,7 @@ describe('reducer — update_problem completion gates', () => {
     const { problemId } = setupClaimedProblemWithIntent(cell);
     const outcome = cell.reject(
       buildCommand({
-        operation: 'update_problem',
+        operation: 'update_problem', context: { teamRunId: 'run-1' },
         actorId: 'bob',
         payload: { problemId, status: 'resolved', intentGeneration: 999 },
       }),
@@ -194,7 +193,7 @@ describe('reducer — update_problem completion gates', () => {
 
     const outcome = cell.reject(
       buildCommand({
-        operation: 'update_problem',
+        operation: 'update_problem', context: { teamRunId: 'run-1' },
         actorId: 'bob',
         payload: { problemId, status: 'resolved', intentGeneration: generation },
       }),
@@ -203,7 +202,7 @@ describe('reducer — update_problem completion gates', () => {
     expect(outcome.rejection.details).toEqual({ impactIds });
   });
 
-  it('succeeds after the blocking impact is acknowledged, storing resolution/output and emitting problem_status_changed', () => {
+  it('still requires independent verification after acknowledgment', () => {
     const cell = setupWorkspace();
     const { problemId, generation } = setupClaimedProblemWithIntent(cell);
     const changeOutcome = cell.accept(
@@ -225,22 +224,21 @@ describe('reducer — update_problem completion gates', () => {
     cell.accept(
       buildCommand({ operation: 'acknowledge_impact', actorId: 'bob', payload: { impactId, disposition: 'accepted' } }),
     );
+    cell.accept(buildCommand({ operation: 'acknowledge_impact', actorId: 'alice',
+      payload: { impactId: impactId, disposition: 'cleared', note: 'Confirmed' } }));
 
-    const outcome = cell.accept(
+    const outcome = cell.reject(
       buildCommand({
-        operation: 'update_problem',
+        operation: 'update_problem', context: { teamRunId: 'run-1' },
         actorId: 'bob',
         payload: { problemId, status: 'resolved', resolution: 'done', output: { paymentMethodIdType: 'card' }, intentGeneration: generation },
       }),
     );
-    const problem = outcome.result.problem as unknown as CellProblem;
-    expect(problem.status).toBe('resolved');
-    expect(problem.resolution).toBe('done');
-    expect(problem.output).toEqual({ paymentMethodIdType: 'card' });
-    expect(outcome.events[0]?.type).toBe('problem_status_changed');
+    expect(outcome.rejection.message).toContain('verification hook');
+    expect(cell.state()!.problems[problemId]!.output).toBeUndefined();
   });
 
-  it('advisory impacts do not block completion', () => {
+  it('advisory impacts allow reaching the independent verification gate', () => {
     const cell = setupWorkspace();
     const { problemId, generation } = setupClaimedProblemWithIntent(cell);
     const changeOutcome = cell.accept(
@@ -257,23 +255,23 @@ describe('reducer — update_problem completion gates', () => {
     );
     expect(changeOutcome.result.impactCount).toBe(1);
 
-    const outcome = cell.accept(
+    const outcome = cell.reject(
       buildCommand({
-        operation: 'update_problem',
+        operation: 'update_problem', context: { teamRunId: 'run-1' },
         actorId: 'bob',
         payload: { problemId, status: 'resolved', intentGeneration: generation },
       }),
     );
-    expect(outcome.ok).toBe(true);
+    expect(outcome.rejection.message).toContain('verification hook');
   });
 
-  it('an actor with no intent for the problem completes without any generation gate', () => {
+  it('an actor with no intent for the problem cannot complete without assignment', () => {
     const cell = setupWorkspace();
     const { problemId } = createProblem(cell, 'alice');
     // alice created the problem but never declared a work intent on it.
-    const outcome = cell.accept(
-      buildCommand({ operation: 'update_problem', actorId: 'alice', payload: { problemId, status: 'resolved' } }),
+    const outcome = cell.reject(
+      buildCommand({ operation: 'update_problem', context: { teamRunId: 'run-1' }, actorId: 'alice', payload: { problemId, status: 'resolved' } }),
     );
-    expect(outcome.ok).toBe(true);
+    expect(outcome.rejection.message).toContain('assigned owner');
   });
 });

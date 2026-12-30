@@ -149,7 +149,7 @@ interface TB {
     getProfilePrompt(args: { profile: HubProfile }): Promise<unknown>;
     createProblem(args: { workspaceId: string; title: string; description: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     claimProblem(args: { workspaceId: string; problemId: string; branchId?: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
-    /** intentGeneration is required when completing (resolved/closed) a problem you hold a work intent on (celld backend) — cite the current generation from declareWorkIntent, else WORK_INTENT_GENERATION_STALE. */
+    /** Use the host review and finish hooks for terminal status, output and resolution. Clients can only advance nonterminal status. */
     updateProblem(args: { workspaceId: string; problemId: string; status: "open" | "in-progress" | "resolved" | "closed"; resolution?: string; output?: Record<string, unknown>; intentGeneration?: number; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     listProblems(args: { workspaceId: string; agentId?: string; status?: "open" | "in-progress" | "resolved" | "closed"; assignedTo?: string }): Promise<unknown>;
     addDependency(args: { workspaceId: string; problemId: string; dependsOnProblemId: string; agentId?: string }): Promise<unknown>;
@@ -165,8 +165,8 @@ interface TB {
     markConsensus(args: { workspaceId: string; name: string; description: string; thoughtRef: number; branchId?: string; agentId?: string }): Promise<unknown>;
     endorseConsensus(args: { workspaceId: string; consensusId: string; agentId?: string }): Promise<unknown>;
     listConsensus(args: { workspaceId: string }): Promise<unknown>;
-    postMessage(args: { workspaceId: string; problemId: string; content: string; ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string }; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
-    readChannel(args: { workspaceId: string; problemId: string; agentId?: string; since?: string }): Promise<unknown>;
+    postMessage(args: { workspaceId: string; problemId: string; content: string; recipientAgentId?: string; ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string }; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
+    readChannel(args: { workspaceId: string; problemId: string; messageId?: string; discussionImpactId?: string; limit?: number; agentId?: string; since?: string }): Promise<unknown>;
     postSystemMessage(args: { workspaceId: string; problemId: string; content: string; ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string } }): Promise<unknown>;
     workspaceStatus(args: { workspaceId: string }): Promise<unknown>;
     workspaceDigest(args: { workspaceId: string }): Promise<unknown>;
@@ -197,11 +197,11 @@ interface TB {
     /** leaseUntil (ISO 8601) is required; the intent is treated as expired for matching after it passes. */
     declareWorkIntent(args: { workspaceId: string; problemId: string; readScopes?: string[]; writeScopes?: string[]; contractRefs?: string[]; assumptionIds?: string[]; branchId?: string; leaseUntil: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     /** Matches against every OTHER agent's active, unexpired work intents; the change author is excluded. 'blocking' severity gates that agent's problem completion until acknowledged. */
-    recordWorkChange(args: { workspaceId: string; kind: string; summary: string; scopes?: string[]; contractRefs?: string[]; assumptionIds?: string[]; severity: "blocking" | "advisory"; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
+    recordWorkChange(args: { workspaceId: string; kind: string; summary: string; scopes?: string[]; contractRefs?: string[]; assumptionIds?: string[]; severity: "blocking" | "advisory"; publication?: { signed: string; signature: string }; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     /** Returns { impacts, count, coordination }. Set targetAgentId to scope the results to that recipient. Each impact includes its impactId, changeId, targetProblemId and targetIntentGeneration. */
-    listImpacts(args: { workspaceId: string; agentId?: string; targetAgentId?: string; status?: "pending" | "acknowledged" }): Promise<unknown>;
+    listImpacts(args: { workspaceId: string; agentId?: string; targetAgentId?: string; problemId?: string; channelNotices?: "hook" | "queue"; blockingReports?: boolean; finishedChangeId?: string; finishedOffset?: number; status?: "pending" | "acknowledged" | "withdrawn" }): Promise<unknown>;
     /** Durable; must precede completing a problem with a pending blocking impact against it. */
-    acknowledgeImpact(args: { workspaceId: string; impactId: string; disposition: "accepted" | "not_applicable"; note?: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
+    acknowledgeImpact(args: { workspaceId: string; impactId: string; disposition: "accepted" | "not_applicable" | "cleared" | "withdrawn"; note?: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     /** Returns { events, count, coordination } from the durable journal. Rows include eventId, sequence, type and data. Page forward with the last sequence; after defaults to 0, limit defaults to 100. */
     readWorkspaceEvents(args: { workspaceId: string; agentId?: string; after?: number; limit?: number }): Promise<unknown>;
   };

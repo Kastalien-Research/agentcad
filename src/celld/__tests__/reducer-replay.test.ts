@@ -22,7 +22,7 @@ function collectIsoStrings(value: unknown, out: Set<string>): void {
 /**
  * Runs the RFC 0001 replay-invariant scenario:
  * create -> join x2 -> create_problem x3 -> claim -> post_message ->
- * declare intents x2 -> record change w/ impacts -> acknowledge -> update to resolved.
+ * declare intents x2 -> record change w/ impacts -> acknowledge -> update nonterminal status.
  *
  * Returns, per accepted command, the state immediately before it and the
  * accepted outcome — the exact pairing the replay invariant checks.
@@ -90,7 +90,7 @@ function runReplayScenario() {
     buildCommand({
       operation: 'update_problem',
       actorId: 'bob',
-      payload: { problemId: problem1Id, status: 'resolved', intentGeneration: 1 },
+      payload: { problemId: problem1Id, status: 'open' },
     }),
   );
 

@@ -252,6 +252,7 @@ export type HubOperation =
   | 'declare_work_intent'
   | 'record_work_change'
   | 'list_impacts'
+  | 'record_delivery'
   | 'acknowledge_impact'
   | 'read_workspace_events';
 
@@ -293,7 +294,7 @@ export const STAGE_OPERATIONS: Record<DisclosureStage, HubOperation[]> = {
     // workspace the handler rejects them with OPERATION_REQUIRES_CELLD_BACKEND
     // before any storage call.
     'declare_work_intent', 'record_work_change', 'list_impacts',
-    'acknowledge_impact', 'read_workspace_events',
+    'acknowledge_impact', 'record_delivery', 'read_workspace_events',
   ],
 };
 

@@ -48,20 +48,66 @@ export function query(
       }
       const all = state.channels[problemId] ?? [];
       const limit = typeof payload.limit === 'number' && payload.limit > 0 ? Math.floor(payload.limit) : undefined;
-      const messages = limit === undefined ? all : all.slice(-limit);
+      let selected = payload.messageId === undefined ? all : all.filter(m => m.id === payload.messageId);
+      // Apply the response filter before the page limit. Unrelated posts
+      // in a busy channel must not displace the recipient's discussion.
+      if (payload.discussionImpactId !== undefined) {
+        const id = payload.discussionImpactId;
+        const impact = typeof id === 'string' ? state.impacts[id] : undefined;
+        if (!impact || impact.targetProblemId !== problemId) {
+          return { ok: false, rejection: rejection('NOT_FOUND', 'Impact not found in this channel.') };
+        }
+        selected = selected.filter(m => m.agentId === impact.targetAgentId && m.content.startsWith('[' + impact.impactId + '] '));
+      }
+      const messages = limit === undefined ? selected : selected.slice(-limit);
       return {
         ok: true,
         result: { problemId, messages: messages as unknown as JsonValue, count: messages.length, total: all.length },
       };
     }
     case 'list_impacts': {
+      if (payload.finishedChangeId !== undefined) {
+        const id = payload.finishedChangeId;
+        const offset = payload.finishedOffset ?? 0;
+        if (typeof id !== 'string' || !Object.hasOwn(state.changes, id) || typeof offset !== 'number' ||
+            !Number.isSafeInteger(offset) || offset < 0) {
+          return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Select a recorded change and nonnegative offset.') };
+        }
+        const change = state.changes[id]!;
+        const rows = change.finishedOverlaps ?? [];
+        return { ok: true, result: { changeId: id, sender: change.agentId, total: rows.length,
+          finishedOverlaps: rows.slice(offset, offset + 10) as unknown as JsonValue,
+          nextFinishedOffset: offset + 10 < rows.length ? offset + 10 : null } };
+      }
       const targetAgentId = payload.targetAgentId;
       const status = payload.status;
       const impacts = Object.values(state.impacts)
         .filter(i => targetAgentId === undefined || i.targetAgentId === targetAgentId)
         .filter(i => status === undefined || i.status === status)
         .sort((a, b) => a.detectedAt.localeCompare(b.detectedAt) || a.impactId.localeCompare(b.impactId));
-      return { ok: true, result: { impacts: impacts as unknown as JsonValue, count: impacts.length } };
+      const result: Record<string, JsonValue> = { impacts: impacts as unknown as JsonValue, count: impacts.length };
+      if (payload.blockingReports === true) {
+        // Independently of the incoming filter, only return open holds
+        // raised by this actor. Never trust a guest-supplied author ID.
+        result.blockingReports = Object.values(state.impacts).filter(i =>
+          i.status === 'pending' && i.severity === 'blocking' &&
+          state.changes[i.changeId]?.agentId === actorId) as unknown as JsonValue;
+      }
+      if (payload.channelNotices === 'hook' || payload.channelNotices === 'queue') {
+        const notices: JsonValue[] = [];
+        for (const [problemId, messages] of Object.entries(state.channels)) {
+          if (payload.problemId && payload.problemId !== problemId) continue;
+          for (const m of messages) {
+            if (m.recipientAgentId !== actorId || !m.delivery ||
+                (payload.channelNotices === 'queue' ? m.delivery.queuedAt : m.delivery.hookOfferedAt)) continue;
+            notices.push({ messageId: m.id, problemId });
+            if (notices.length === 8) break;
+          }
+          if (notices.length === 8) break;
+        }
+        result.channelNotices = notices;
+      }
+      return { ok: true, result };
     }
     case 'workspace_status': {
       const problems = Object.values(state.problems);

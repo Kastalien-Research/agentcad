@@ -13,7 +13,6 @@ import type {
   ReviewVerdict,
 } from './hub-types.js';
 import { proposalHasApproval, statusAfterReview } from './hub-types.js';
-import { clearCurrentWorkOn } from './current-work.js';
 import type { ThoughtData } from '../persistence/types.js';
 
 export interface ThoughtStoreForProposals {
@@ -146,19 +145,7 @@ export function createProposalsManager(
       proposal.updatedAt = new Date().toISOString();
       await storage.saveProposal(proposal);
 
-      // Resolve linked problem if any
-      if (proposal.problemId) {
-        const problem = await storage.getProblem(workspaceId, proposal.problemId);
-        if (problem) {
-          problem.status = 'resolved';
-          problem.resolution = mergeMessage;
-          problem.updatedAt = new Date().toISOString();
-          await storage.saveProblem(problem);
-          // Auto-resolution is still a resolution: the assignee stops working
-          // on it here, so the roster has to stop saying they are.
-          await clearCurrentWorkOn(storage, workspaceId, proposal.problemId);
-        }
-      }
+      // A proposal vote never certifies or closes the linked assignment.
 
       return { mergeThoughtNumber, proposal };
     },

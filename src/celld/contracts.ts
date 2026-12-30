@@ -140,11 +140,12 @@ export const CELLD_SUPPORTED_EXISTING_OPERATIONS = [
   'workspace_digest',
 ] as const;
 
-/** The five canary operations (catalog 35 → 40). */
+/** Celld-only operations, including recipient transport observations. */
 export const CELLD_NEW_OPERATIONS = [
   'declare_work_intent',
   'record_work_change',
   'list_impacts',
+  'record_delivery',
   'acknowledge_impact',
   'read_workspace_events',
 ] as const;
@@ -159,6 +160,7 @@ export const CELLD_MUTATION_OPERATIONS = [
   'post_message',
   'declare_work_intent',
   'record_work_change',
+  'record_delivery',
   'acknowledge_impact',
 ] as const;
 

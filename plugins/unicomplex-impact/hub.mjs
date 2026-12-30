@@ -1,7 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { channelNotices } from "./notices.mjs";
 
 const version = "2026-07-28";
 const extension = "io.modelcontextprotocol/events";
+
+const isId = value => typeof value === "string" && value.trim().length > 0;
+const pause = page => page.hasMore ? 0 : Math.min(30_000, Math.max(250, page.nextPollMs || 1000));
 
 const impactEvent = "impact_detected";
 
@@ -24,7 +28,7 @@ export function connectHub(url, token = process.env.UNICOMPLEX_HUB_TOKEN) {
       },
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params: { ...params, _meta: {
         "io.modelcontextprotocol/protocolVersion": version,
-        "io.modelcontextprotocol/clientInfo": { name: "unicomplex-impact", version: "0.4.1" },
+        "io.modelcontextprotocol/clientInfo": { name: "unicomplex-impact", version: "0.6.0" },
         "io.modelcontextprotocol/clientCapabilities": { extensions: { [extension]: {} } },
       } } }),
       signal: AbortSignal.timeout(30_000),
@@ -47,39 +51,81 @@ export function connectHub(url, token = process.env.UNICOMPLEX_HUB_TOKEN) {
 
   async function initialImpactCursor(scope) {
     const first = await rpc("events/poll", { name: impactEvent, arguments: scope, cursor: null });
-    if (!first.cursor || first.truncated || first.hasMore || first.events?.length !== 0) {
+    if (!isId(first.cursor) || first.truncated !== false || first.hasMore !== false || first.events?.length !== 0) {
       throw new Error("Invalid initial impact cursor.");
     }
     return first.cursor;
+  }
+
+  // One queue action per cursor commit. Validate every field before returning
+  // the IDs. Never forward free text, instructions or unknown payload fields.
+  async function poll(scope, cursor) {
+    const page = await rpc("events/poll", { name: impactEvent, arguments: scope, cursor, maxEvents: 1 });
+    if (!Array.isArray(page.events) || page.events.length > 1 || !isId(page.cursor) ||
+        typeof page.truncated !== "boolean" || typeof page.hasMore !== "boolean" ||
+        (page.nextPollMs !== undefined && (!Number.isSafeInteger(page.nextPollMs) || page.nextPollMs < 0)) ||
+        (page.events.length && page.cursor === cursor) || (page.hasMore && page.cursor === cursor)) {
+      throw new Error("Invalid impact event page. The saved cursor was retained.");
+    }
+    const notices = page.events.map(event => {
+      const { impactId } = event.data ?? {};
+      if (event.name !== impactEvent || !isId(event.eventId) || !isId(impactId) || Object.keys(event.data).length !== 1) {
+        throw new Error("Invalid impact occurrence.");
+      }
+      return { impactId };
+    });
+    return { cursor: page.cursor, notices, truncated: page.truncated, wait: pause(page) };
   }
 
   async function* impactPages(scope, cursor) {
     for (;;) {
       let page;
       try {
-        page = await rpc("events/poll", { name: impactEvent, arguments: scope, cursor, maxEvents: 1 });
+        page = await poll(scope, cursor);
       } catch (error) {
-        if (!error.retryable && error.name !== "TimeoutError" && !(error instanceof TypeError && error.cause)) throw error;
+        if (!retryable(error)) throw error;
         await delay(2000);
         continue;
       }
-
-      if (!Array.isArray(page.events) || !page.cursor || page.truncated || (page.events.length && page.cursor === cursor)) {
-        throw new Error("Invalid impact event page. The saved cursor was retained.");
-      }
+      if (page.truncated) throw new Error("Reconcile pending impacts before continuing after a gap.");
       if (page.cursor !== cursor) {
-        const impactIds = page.events.map(occurrence => {
-          const id = occurrence.data?.impactId;
-          if (occurrence.name !== impactEvent || !occurrence.eventId || typeof id !== "string" || !id.trim()) {
-            throw new Error("Invalid impact occurrence.");
-          }
-          return id;
-        });
-        yield { previousCursor: cursor, cursor: page.cursor, impactIds };
+        yield { previousCursor: cursor, cursor: page.cursor, impactIds: page.notices.map(n => n.impactId) };
         cursor = page.cursor;
       }
-      if (!page.hasMore) await delay(Math.min(30_000, Math.max(250, page.nextPollMs || 1000)));
+      if (page.wait) await delay(page.wait);
     }
+  }
+
+  // Code Mode may clip larger lists and journal pages. Use the same
+  // authenticated, data-only Hub route as the managed host.
+  async function data(method, args) {
+    if (!/^[a-zA-Z]+$/.test(method)) throw new Error("Invalid Hub method");
+    const operation = method.replace(/[A-Z]/g, c => "_" + c.toLowerCase());
+    const response = await fetch(new URL("/hub/api", url), {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(7000),
+      headers: { ...(token ? { authorization: "Bearer " + token } : {}), "content-type": "application/json" },
+      body: JSON.stringify({ ...args, operation }),
+    });
+    if (!response.ok) throw new Error(method + " returned HTTP " + response.status);
+    const result = await response.json();
+    if (!result || result.error || result.truncated) throw new Error("Incomplete " + method + " result.");
+    return result;
+  }
+
+  async function inbox(scope, channel = "hook") {
+    const result = await data("listImpacts", { ...scope, targetAgentId: scope.agentId, status: "pending",
+      channelNotices: channel });
+    const rows = result.impacts;
+    if (!Array.isArray(rows) || rows.length !== result.count || result.next ||
+        rows.some(row => !isId(row.impactId) || !isId(row.changeId) || !isId(row.targetProblemId) ||
+          row.targetAgentId !== scope.agentId || row.status !== "pending" || !["blocking", "advisory"].includes(row.severity))) {
+      throw new Error("Invalid pending impact list.");
+    }
+    return { impacts: rows, messages: channelNotices(result), transport: Object.hasOwn(result, "channelNotices") };
+  }
+
+  async function attention(scope) {
+    return (await inbox(scope)).impacts;
   }
 
   async function hub(method, args) {
@@ -95,5 +141,8 @@ export function connectHub(url, token = process.env.UNICOMPLEX_HUB_TOKEN) {
     return value.result;
   }
 
-  return { hub, rpc, initialImpactCursor, impactPages };
+  return { hub, data, rpc, initialImpactCursor, impactPages, poll, attention, inbox };
 }
+
+export const retryable = error =>
+  error.retryable || error.name === "TimeoutError" || (error instanceof TypeError && !!error.cause);

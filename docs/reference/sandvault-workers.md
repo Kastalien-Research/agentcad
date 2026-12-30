@@ -7,6 +7,11 @@ Hub key and the authority to review and publish work.
 
 ## Prepare the Mac
 
+This draft requires an operator-supplied verification policy and an
+independent SandVault review profile for new managed setup. Follow the
+[deployment and recovery guide](enforcement.md#managed-installations)
+before setup. Existing active projects keep their current routing.
+
 Use a trusted, host-owned Unicomplex checkout with pnpm, Docker, Git, Node
 22.13 or newer, and at least one host client. The managed adapter currently
 targets Apple Silicon Homebrew paths. Install SandVault and build its default
@@ -50,7 +55,7 @@ Git project root with a commit.
 ```sh
 ./scripts/setup-project.sh --sandvault /path/to/project
 pnpm supervisor doctor /path/to/project
-pnpm supervisor codex /path/to/project
+pnpm supervisor codex /path/to/project --request /private/path/to/request
 ```
 
 Use `pnpm supervisor claude /path/to/project` for Claude Code instead.
@@ -63,9 +68,11 @@ On macOS the setup script selects SandVault by default. Review the installed
 host plugin and its [decision hooks](decision-wiki.md#client-check) in the host
 client. Keep one supervisor open per enrollment. A supervisor retains its own
 workspace identity across restarts. The native Codex subagent switch is off
-and Claude's Agent tool is disallowed in these launches. The supervisor is
-trusted and still has host access. Opening a client directly, existing sessions
-and other programs are outside this routing.
+and Claude's Agent tool is disallowed in these launches. The supervisor
+program is trusted. Its model receives only coordination tools. On a managed
+enrollment, host hooks refuse direct work from both ordinary sessions and
+the orchestrator. Programs outside these clients still have the user's
+privileges.
 
 Ask the supervisor to delegate, for example, “Have Claude review the API
 and Codex update its unit tests. Show me both results before publishing.”
@@ -166,9 +173,32 @@ diff is truncated. Review the patch as data before applying it on a trusted
 feature branch. If HEAD or files change after review, review again. A new
 supervisor decision may be needed for gated modules.
 
+After a correction, the supervisor returns the complete change against
+the original base. Only the assigned private guest branch can replace
+its own snapshot. The guest keeps each previous version under
+`refs/unicomplex/attempts/<worker-id>/<commit>`. These refs help with
+recovery. The host still checks the returned bundle and obtains fresh
+evidence for every attempt. A single prior snapshot from an older
+version can be retained when the host recorded its exact commit.
+The native PreToolUse hook refuses commands that would change the assigned
+branch. Git hooks in the private guest repository also reject direct
+commits, ordinary scripts using `--no-verify` and unmatched ref updates.
+They leave other repositories alone. A guest can change its own Git
+configuration, so no guest hook or ref establishes approval.
+
+If the worker already committed, the supervisor checks committed, staged
+and outstanding paths against the edit receipts and assignment. It retains
+the original history under `refs/unicomplex/recovered/<worker-id>/<commit>`
+and any distinct staged tree under `refs/unicomplex/index/<worker-id>/<tree>`.
+The collected snapshot has the original assignment base as its only
+parent. Merges, unrelated history, missing edit receipts and out-of-scope
+changes stop collection without discarding the work.
+
 An open supervisor checks the durable pending inbox on startup and while a
-worker is idle. An impact arriving mid-turn waits for the next turn. The
-same native session resumes to read the evidence, reply and acknowledge.
+worker is idle. A blocking impact arriving mid-turn holds the next covered mutation. The
+same native session can read the evidence, reply and acknowledge. The
+sender clears the hold after reviewing the response. See the
+[enforcement guide](enforcement.md) for host verification and readback.
 On Hubs that track directed questions, each answer links to a question
 the worker read. A new question can wake that worker again even after
 the original impact has been acknowledged.
@@ -214,5 +244,7 @@ project, runs both workers concurrently and checks held writes and a deletion
 against the files on disk. Each worker runs a guest test process. The test
 checks its saved result and the worker's change report in the Hub. It then
 disconnects the supervisor, creates an impact, restarts and verifies the
-saved replies, acknowledgments, commits and unchanged host tree. The test
-removes its own Docker volumes on exit.
+saved replies, acknowledgments, commits and unchanged host tree. Each private checkout contains only part of the request. The driver
+checks that neither can be ranked or completed and that no acceptance
+was saved. It requires the separate review profile and removes its own
+Docker volumes on exit.

@@ -12,6 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Identify the scope of this check
+        run: echo 'Supplemental diagnostics only. This job does not exercise signed-in native clients or authorize Unicomplex completion.' >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -22,11 +25,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Test installed wiki tools and hooks
+      - name: Check wiki tools and direct hook calls
         run: pnpm test:wiki
 
-      - name: Test SandVault worker routing and handoff
+      - name: Check worker routing and handoff offline
         run: pnpm test:workers
+
+      - name: Test managed acceptance
+        run: pnpm test:acceptance
 
       - name: Test Harbor fixtures and scoring offline
         run: pnpm test:harbor
