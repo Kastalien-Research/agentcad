@@ -139,7 +139,23 @@ export function runner(project, workers) {
     evaluate: compare,
   } : project;
   let current;
-  try { current = generation(project, workers, db, initial, adapters, () => equal(resolve(), initial)); }
+  try {
+    // Restore proposed inputs only. Resolve the original facts again and
+    // recalibrate every check. A saved observation cannot admit any work.
+    let manifest = initial;
+    if (initial && args) {
+      const last = db.prepare("SELECT manifest FROM plans WHERE source=? ORDER BY rowid DESC LIMIT 1")
+        .get(digest(initial.source));
+      const prior = last && JSON.parse(last.manifest);
+      if (prior?.proposal && prior.base === initial.base) {
+        try {
+          const checks = proposal.shape.checks.parse(prior.proposal);
+          manifest = resolveProposal(project.cwd, initial, checks);
+        } catch { /* An unsupported proposal must be repaired before use. */ }
+      }
+    }
+    current = generation(project, workers, db, manifest, adapters, () => equal(resolve(), initial));
+  }
   catch (error) { db.close(); throw error; }
   function propose(raw) {
     const { pin, checks } = proposal.parse(raw);
@@ -156,6 +172,7 @@ export function runner(project, workers) {
     admitted: w => current.admitted(w),
     measure: (w, review) => current.measure(w, review), evidence: w => current.evidence(w),
     rank: () => current.rank(), nominate: raw => current.nominate(raw),
+    accepted: attempt => !!db.prepare("SELECT 1 FROM acceptances WHERE attempt=?").get(attempt),
     accept: (raw, guard) => current.accept(raw, guard), close: () => db.close(),
   };
 }
@@ -273,7 +290,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
   function measure(w, review) {
     if (!bound(w) || !w.writeScopes.length || w.reviewed !== review.head || outcome().preflight !== "READY") return;
     const candidate = { id: w.id, revision: review.head, attempt: randomUUID(), start: ++seq };
-    const read = file => readTree(review.bundle ? dirname(review.bundle) : project.cwd, review.head, file);
+    const read = file => readTree(review.repository ?? (review.bundle ? dirname(review.bundle) : project.cwd), review.head, file);
     const proofs = transaction(db, () => {
       const records = [];
       for (const check of checks) {
@@ -336,18 +353,28 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
       const reason = mismatch(workers.get(selected.candidate.id));
       if (reason) stale(reason);
       const input = snapshot();
-      if (!offer || !equal(selected, offer.selected) || digest(input) !== offer.fingerprint ||
-          !guard() || project.authorize?.(structuredClone(selected)) !== true) stale();
+      if (!offer || !equal(selected, offer.selected) || digest(input) !== offer.fingerprint) stale();
+      const approval = guard();
+      if (!approval || project.authorize?.(structuredClone(selected)) !== true) stale();
       const result = decide({ ...input, nomination: selected, grant: selected });
       if (!result.mayRecordAcceptance) stale();
       const evidence = input.results.filter(r => r.candidate.attempt === attempt)
         .map(r => ({ check: r.check, trial: r.observation.trial }));
       const saved = { selected, evidence, actor: project.agentId, at: Date.now() };
-      db.prepare("INSERT INTO acceptances VALUES (?,?)").run(attempt, json(saved));
+      if (project.managed) {
+        if (!approval.attempt || !approval.pin || !approval.reviewId ||
+            approval.manifestId !== digest(manifest) || approval.worker !== selected.candidate.id ||
+            approval.revision !== selected.candidate.revision) stale();
+        saved.approval = approval;
+      }
+      // A restart can create many new measurements for a single signed
+      // assignment. Consume its original attempt at most once.
+      db.prepare("INSERT INTO acceptances VALUES (?,?)").run(saved.approval?.attempt ?? attempt, json(saved));
       return saved;
     });
     offer = undefined;
-    const stored = JSON.parse(db.prepare("SELECT receipt FROM acceptances WHERE attempt=?").get(attempt).receipt);
+    const stored = JSON.parse(db.prepare("SELECT receipt FROM acceptances WHERE attempt=?")
+      .get(receipt.approval?.attempt ?? attempt).receipt);
     if (!equal(stored, receipt)) stale();
     return stored;
   }

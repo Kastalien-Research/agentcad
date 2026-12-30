@@ -105,7 +105,7 @@ export async function supervisorServer(project, workers) {
   };
   const run = {
     propose_checks: args => workers.propose(args),
-    managed_outcome: () => workers.outcome(),
+    managed_outcome: async () => { await workers.restore(); return workers.outcome(); },
     rank_outcome: () => workers.rank(),
     nominate_outcome: args => workers.nominate(args),
     accept_outcome: args => workers.accept(args),

@@ -49,6 +49,11 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   try { lock.exec("BEGIN IMMEDIATE"); }
   catch { lock.close(); throw new Error("Another supervisor is managing this project."); }
   const workers = new Map();
+  // A re-evaluation gets a fresh runner identity. Never rewrite the
+  // finished worker's original pin, attempt, review or checkout.
+  const evaluations = new Map();
+  const rechecks = new Map();
+  const recoveryIssues = new Map();
   const active = new Map();
   const save = w => {
     const file = join(state, w.id + ".json");
@@ -60,7 +65,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   const journal = new DatabaseSync(join(state, "direct-use.sqlite"));
   let saved, gate, release;
   try {
-    gate = runner(project, workers);
+    gate = runner(project, evaluations);
     release = releaseHook(project, gate, journal);
     saved = records(project);
   }
@@ -71,6 +76,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       save(w);
     }
     workers.set(w.id, w);
+    evaluations.set(w.id, w);
   }
   const get = id => {
     const w = workers.get(id);
@@ -178,6 +184,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     const w = { ...spec, id, cwd, teamRunId, workspaceId, base, branch: "unicomplex/" + id, wiki: !!wiki,
       activity: { modelTurns: 0, tools: 0, completedRuns: 0, incompleteRuns: 0 }, notified: [] };
     workers.set(id, w);
+    evaluations.set(id, w);
     return start(w);
   }
   async function wait(id) {
@@ -327,26 +334,89 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     if (name === "read_impact") discussions.get(id).add(input.impactId);
     return result;
   }
+  let recovery;
+  async function recoverFinished() {
+    if (!project.managed || !project.sourceArgs || closing) return;
+    const waiting = [];
+    const pin = gate.pin;
+    let base;
+    for (const w of workers.values()) {
+      if (!["finished", "interrupted"].includes(w.status) || !w.attempt || !w.reviewed ||
+          w.pin === pin || gate.accepted(w.attempt) || evaluations.get(w.id) !== w) continue;
+      base ??= execFileSync("/usr/bin/git", ["rev-parse", "HEAD"], { cwd, encoding: "utf8" }).trim();
+      if (w.sourceId !== gate.sourceId) recoveryIssues.set(w.id, "Different source.");
+      else if (w.base !== base) {
+        recoveryIssues.set(w.id, "Different base.");
+      } else waiting.push(w);
+    }
+    if (!waiting.length) return;
+    await project.verify();
+    const { problems } = await hub("listProblems", { workspaceId, agentId: project.agentId });
+    for (const w of waiting) {
+      if (closing || gate.pin !== pin || active.has(w.id) || !["finished", "interrupted"].includes(w.status)) continue;
+      const problem = problems.find(p => p.id === w.problemId && p.status === "resolved");
+      if (!problem && w.status === "interrupted") continue;
+      const fresh = { ...w, pin, attempt: undefined };
+      evaluations.set(w.id, fresh);
+      try {
+        if (!problem) throw new Error("Missing signed Hub result.");
+        const measured = release.recover(fresh, w, problem);
+        w.status = "finished";
+        w.completionSignature = problem.completion.signature;
+        save(w);
+        journal.exec("CREATE TABLE IF NOT EXISTS rechecks(attempt TEXT PRIMARY KEY, body TEXT NOT NULL)");
+        const body = JSON.stringify({ ...measured, pin, worker: w.id, originalAttempt: w.attempt, revision: w.reviewed });
+        journal.prepare("INSERT INTO rechecks VALUES (?,?)").run(fresh.attempt, body);
+        if (journal.prepare("SELECT body FROM rechecks WHERE attempt=?").get(fresh.attempt)?.body !== body) {
+          throw new Error("Fresh measurement was not saved.");
+        }
+        rechecks.set(fresh.attempt, body);
+        recoveryIssues.delete(w.id);
+      } catch (error) {
+        evaluations.set(w.id, w);
+        release.invalidate(w.id);
+        recoveryIssues.set(w.id, error.message);
+      }
+    }
+  }
+  const restore = () => recovery ??= recoverFinished().finally(() => { recovery = undefined; });
+  function outcome() {
+    const result = gate.outcome();
+    if (recoveryIssues.size) result.recovery = [...recoveryIssues].map(([id, reason]) => ({ id, reason }));
+    return result;
+  }
   async function accept(selected) {
     const w = get(selected.candidate.id);
+    const evaluated = evaluations.get(w.id);
     await project.verify();
-    let confirmed = false;
+    let confirmed;
     if (w.status === "finished" && w.completionSignature) {
       const { problems } = await hub("listProblems", { workspaceId, agentId: w.agentId });
-      confirmed = problems.some(p => p.id === w.problemId && p.assignedTo === w.agentId &&
-        p.status === "resolved" && p.output?.attempt === selected.candidate.attempt &&
-        p.output?.revision === selected.candidate.revision && p.output?.pin === selected.pin &&
+      confirmed = problems.find(p => p.id === w.problemId && p.assignedTo === w.agentId &&
+        p.status === "resolved" && p.output?.attempt === w.attempt &&
+        p.output?.revision === selected.candidate.revision && p.output?.pin === w.pin &&
         p.completion?.signature === w.completionSignature);
     }
-    const current = await sv.prepare(w);
-    if ((await pending(hub, w)).length) throw new Error("Pending impacts.");
-    return gate.accept(selected, () => !!release.requireCurrent(w) && !closing && !active.has(w.id) &&
-      confirmed && w.status === "finished" && !current.dirty && current.head === w.reviewed &&
-      current.head === selected.candidate.revision && !w.decisionRequest &&
-      !wikiFor(w)?.review("sv-" + w.id + "-" + w.session, w.reviewedFiles ?? []).length);
+    // Recovered candidates use the retained mirror. A mutable guest checkout
+    // can never replace the Git object signed into the finished assignment.
+    const current = evaluated === w ? await sv.prepare(w) : null;
+    if (outstanding(await workerInbox(hub, w)).length) throw new Error("Pending impacts.");
+    return gate.accept(selected, () => {
+      release.requireCurrent(evaluated);
+      if (!confirmed || closing || active.has(w.id) || w.status !== "finished" ||
+          (current && (current.dirty || current.head !== w.reviewed)) ||
+          evaluated.attempt !== selected.candidate.attempt || evaluated.pin !== selected.pin ||
+          w.reviewed !== selected.candidate.revision || w.decisionRequest ||
+          wikiFor(w)?.review("sv-" + w.id + "-" + w.session, w.reviewedFiles ?? []).length) return false;
+      if (evaluated !== w && (!rechecks.has(evaluated.attempt) ||
+          journal.prepare("SELECT body FROM rechecks WHERE attempt=?").get(evaluated.attempt)?.body !==
+            rechecks.get(evaluated.attempt))) return false;
+      return release.approval(evaluated, confirmed);
+    });
   }
   return {
-    outcome: gate.outcome, propose: gate.propose, rank: gate.rank, nominate: gate.nominate, accept, readImpact,
+    outcome, restore, propose: gate.propose, rank: async () => { await restore(); return gate.rank(); },
+    nominate: gate.nominate, accept, readImpact,
     launch, wait, stop, inspect, finish, reconcile, list, check,
     resume: (id, message) => start(get(id), message),
     async close() {
@@ -354,7 +424,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       closing = true;
       clearInterval(interval);
       for (const { controller } of active.values()) controller.abort(new Error("Supervisor disconnected."));
-      await Promise.all([polling, ...[...active.values()].map(run => run.done)]);
+      await Promise.all([polling, recovery, ...[...active.values()].map(run => run.done)]);
       await release.close();
       gate.close();
       journal.close();

@@ -10,6 +10,7 @@ import { proposal } from "../acceptance/proposals.mjs";
 import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { commitId, currentMain, delta, oid, ownerBase, publishedReviews, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
 import { exercise, measureManaged } from "./observer.mjs";
+import { settingsId, checkSettings } from "./review-proof.mjs";
 
 const id = z.string().min(1).max(768);
 const family = z.enum(["claude", "codex"]);
@@ -63,7 +64,8 @@ async function current(hub, r, resolved = false) {
   }
   if (intent?.generation !== r.generation || intent.teamRunId !== r.teamRunId ||
       !(Date.parse(intent.leaseUntil) > Date.now())) hold();
-  return { task: problem.description, scopes: intent.writeScopes, lease: intent.leaseUntil };
+  return { task: problem.description, scopes: intent.writeScopes, lease: intent.leaseUntil,
+    scopeId: digest([intent.readScopes, intent.writeScopes, intent.contractRefs]) };
 }
 
 export function decisions(authority) {
@@ -122,7 +124,7 @@ export function decisions(authority) {
     });
     const subject = { ...binding(q), tree: q.tree, base: q.base, kind: c.kind, assignment: digest(fact),
       ...(managed && { worker: c.worker, answer: c.answer, attempt: c.attempt, pin: c.pin, supervisor: c.supervisor,
-        manifestId: c.plan.manifestId }),
+        manifestId: c.plan.manifestId, scopeId: fact.scopeId, sourceId: c.sourceId, settingsId: settingsId(policy) }),
       ...(c.kind === "report" && { answer: packet.artifact }) };
     const { receipt, reports } = await request({ method: "inspect", subject, packet });
     authority.check();
@@ -190,6 +192,7 @@ export function decisions(authority) {
             claim.reviewId !== r.id || claim.update.output.revision !== q.head || claim.update.output.tree !== r.tree ||
             claim.workspaceId !== policy.workspaceId || claim.teamRunId !== policy.teamRunId) hold();
         if (r.kind === "managed") {
+          checkSettings(policy, r);
           if (q.agentId !== r.supervisor || q.agentId !== policy.supervisor ||
               (await hub.attention(identity({ ...r, agentId: q.agentId }))).some(i => i.severity === "blocking")) hold();
         }

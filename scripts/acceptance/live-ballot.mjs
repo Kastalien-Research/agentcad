@@ -368,50 +368,50 @@ try {
   assert.notEqual(reopened.pin, priorPin);
   assert.equal(reopened.preflight, "READY");
   await call("review_worker", { id }, true);
-  await ballot("");
+  const [recovered] = reopened.eligible;
+  assert.equal(reopened.eligible.length, 1);
+  assert.equal(recovered.id, c.worker.id);
+  assert.equal(recovered.revision, c.choice.candidate.revision);
+  assert.notEqual(recovered.attempt, c.choice.candidate.attempt);
+  const priorC = c.choice;
+  candidates.C = { worker: c.worker, choice: { pin, candidate: recovered } };
+  await ballot("C");
   await call("accept_outcome", next.choice, true);
   const untouched = await call("worker_status", { id, waitSeconds: 0 });
   assert.equal(untouched.attempt, next.choice.candidate.attempt);
   assert.equal(untouched.reviewed, next.review.head);
   assert.deepEqual(untouched.activity, repaired.activity);
   assert.deepEqual(read(untouched.checkout), labels);
-  assert.deepEqual(db.prepare("SELECT worker FROM attempts WHERE pin=?").all(pin), []);
+  assert.deepEqual(db.prepare("SELECT worker FROM attempts WHERE pin=?").all(pin).map(r => r.worker), [c.worker.id]);
   noAcceptance();
   log("restart", { priorPin, pin, held: id, attempt: untouched.attempt, revision: untouched.reviewed });
-  // A fresh assignment under the new plan must still be usable. Only this
-  // final case can request acceptance. Recheck the earlier choices against
-  // the new ballot before considering the fresh assignment.
-  await produce("E");
-  await observe("E");
-  const fresh = candidates.E;
-  for (const previous of [next.choice, c.choice]) {
-    await ballot("E");
+  // Only the completed result is recoverable. D has the same contents,
+  // but lacks an immutable signed completion. Both old ballots must fail.
+  for (const previous of [next.choice, priorC]) {
+    await ballot("C");
     assert.equal((await call("nominate_outcome", previous)).selected, null);
     await call("accept_outcome", previous, true);
-    await observe("E");
+    await observe("C");
   }
-  await ballot("E");
-  assert.deepEqual((await call("nominate_outcome", fresh.choice)).selected, fresh.choice);
-  await call("finish_worker", { id: fresh.worker.id, head: fresh.choice.candidate.revision });
+  const fresh = candidates.C.choice;
+  await ballot("C");
+  assert.deepEqual((await call("nominate_outcome", fresh)).selected, fresh);
   noAcceptance();
-  const closed = (await project.hub("listProblems", scope)).problems.find(p => p.id === fresh.worker.problemId);
-  assert.equal(closed.status, "resolved");
-  assert.equal(closed.output.pin, pin);
-  assert.equal(closed.output.attempt, fresh.choice.candidate.attempt);
-  assert.equal(closed.output.revision, fresh.choice.candidate.revision);
-  const inspection = reviews.prepare("SELECT record FROM output_reviews WHERE id=?").get(closed.output.reviewId);
-  inspectReview(closed, JSON.parse(inspection.record), task);
-  const receipt = await call("accept_outcome", fresh.choice);
+  const receipt = await call("accept_outcome", fresh);
   assert.equal(receipt.actor, project.agentId);
-  assert.deepEqual(receipt.selected, fresh.choice);
+  assert.deepEqual(receipt.selected, fresh);
+  assert.equal(receipt.approval.pin, priorC.pin);
+  assert.equal(receipt.approval.attempt, priorC.candidate.attempt);
+  assert.equal(receipt.approval.signature, resolved.completion.signature);
   const measured = db.prepare("SELECT evidence FROM trials WHERE pin=? AND attempt=? ORDER BY rowid")
-    .all(pin, fresh.choice.candidate.attempt).map(r => JSON.parse(r.evidence));
+    .all(pin, recovered.attempt).map(r => JSON.parse(r.evidence));
   assert.deepEqual(receipt.evidence, measured.map(r => ({ check: r.check, trial: r.observation.trial })));
-  await call("accept_outcome", fresh.choice, true);
+  await call("accept_outcome", fresh, true);
   assert.deepEqual(db.prepare("SELECT receipt FROM acceptances").all().map(r => JSON.parse(r.receipt)), [receipt]);
+  assert.deepEqual((await project.hub("listProblems", scope)).problems.find(p => p.id === resolved.id), resolved);
   assert.deepEqual(read(cwd), [placeholder, placeholder]);
-  log("after restart", { pin, closed, receipt });
-  console.log("Checked five guests, 24 advisory orders, a repair and a fresh acceptance after restart", one.outcomes);
+  log("after restart", { pin, recovered, receipt });
+  console.log("Checked four guests, 24 advisory orders, a repair and a fresh acceptance after restart", one.outcomes);
 } finally {
   db?.close();
   reviews?.close();

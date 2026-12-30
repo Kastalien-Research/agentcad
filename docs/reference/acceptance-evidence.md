@@ -29,9 +29,20 @@ Run `node --test scripts/acceptance/generation.test.mjs` for this
 diagnostic. It attempts nomination and acceptance with all four stale
 records. It also changes one binding at a time after a valid nomination.
 Each rejection left the acceptance table empty. The native ballot driver
-restarts the supervisor, attempts to reuse two older choices, and requires
-a signed review and one saved acceptance for a fresh fifth worker.
-That run is outstanding.
+restarts the supervisor after closing C. D has the same contents and no
+signed completion. Only C can be measured again without reopening its
+worker. Both older choices must be refused. One new nomination must lead
+to one acceptance linked to C's immutable completion. That run is outstanding.
+
+Recovery reads the signed inspection and the Hub result, checks the
+retained commit in the verifier's private mirror and compares the current
+source, base, scopes, evaluator and checks. Proposed check inputs can
+be restored only through the source resolver. Controls run again.
+Any configured application runs on the retained tree. Measurements and
+ranking use a fresh plan pin and attempt. The original assignment is
+consumed at most once, even across multiple supervisor restarts.
+The stored receipt includes the new selection, fresh trial IDs and the
+original signed approval binding.
 
 The managed live drivers require two existing, authenticated
 [profiles](enforcement.md#isolated-installation-and-upgrade). Each driver
