@@ -39,7 +39,7 @@ type ThoughtStore = ThoughtStoreForWorkspace & {
  * (agent_registered); the event stream delivers those to every client.
  */
 export interface HubEvent {
-  type: 'problem_created' | 'problem_status_changed' | 'message_posted' | 'proposal_created' | 'proposal_merged' | 'consensus_marked' | 'workspace_created' | 'agent_registered' | 'workspace_joined' | 'problem_claimed' | 'proposal_reviewed' | 'decision_recorded' | 'decision_superseded' | 'assumption_recorded' | 'assumption_challenged' | 'outcome_recorded' | 'work_intent_declared' | 'work_change_recorded' | 'impact_detected' | 'impact_responded' | 'impact_acknowledged';
+  type: 'problem_created' | 'problem_status_changed' | 'message_posted' | 'proposal_created' | 'proposal_merged' | 'consensus_marked' | 'workspace_created' | 'agent_registered' | 'workspace_joined' | 'problem_claimed' | 'proposal_reviewed' | 'decision_recorded' | 'decision_superseded' | 'assumption_recorded' | 'assumption_challenged' | 'outcome_recorded' | 'work_intent_declared' | 'work_change_recorded' | 'impact_detected' | 'impact_responded' | 'impact_acknowledged' | 'notice_delivery_recorded';
   workspaceId: string;
   data: Record<string, unknown>;
 }
@@ -585,12 +585,13 @@ export function createHubHandler(
             };
           }
           // Coordination (celld-backed workspaces only — RFC 0001). This
-          // handler has no cell: every one of the five throws immediately,
+          // handler has no cell: each operation throws immediately,
           // before any storage or manager call, on every filesystem
           // workspace regardless of args.
           case 'declare_work_intent':
           case 'record_work_change':
           case 'list_impacts':
+          case 'record_delivery':
           case 'acknowledge_impact':
           case 'read_workspace_events':
             throw celldBackendRequiredError(operation);

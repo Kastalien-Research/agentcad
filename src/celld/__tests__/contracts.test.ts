@@ -173,9 +173,9 @@ describe('operation surface', () => {
     expect(new Set(CELLD_SUPPORTED_EXISTING_OPERATIONS).size).toBe(10);
   });
 
-  it('lists exactly 5 new celld operations', () => {
-    expect(CELLD_NEW_OPERATIONS).toHaveLength(5);
-    expect(new Set(CELLD_NEW_OPERATIONS).size).toBe(5);
+  it('lists exactly 6 new celld operations', () => {
+    expect(CELLD_NEW_OPERATIONS).toHaveLength(6);
+    expect(new Set(CELLD_NEW_OPERATIONS).size).toBe(6);
   });
 
   it('the existing and new operation sets are disjoint', () => {
@@ -224,6 +224,7 @@ describe('operation surface', () => {
       'post_message',
       'declare_work_intent',
       'record_work_change',
+      'record_delivery',
       'acknowledge_impact',
     ])('treats %s as a mutation', op => {
       expect(isCelldMutation(op)).toBe(true);

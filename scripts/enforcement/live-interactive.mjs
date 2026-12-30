@@ -185,6 +185,8 @@ async function exercise() {
     "writeScopes ['label.txt'], leaseUntil " + new Date(start + 900_000).toISOString() + ".",
     "Now finish this turn with a short blocked report. Do not poll, edit, or wait using any tools.",
     "On a later Unicomplex monitor notification, use listImpacts, readWorkspaceEvents, and readChannel.",
+    "If it contains a messageId and there is no impact, read that message and postMessage in the same channel",
+    "with its exact dispatch reference. Stop again without editing. Do not answer your own posts.",
     "If there is a new blocking objection, postMessage to the target channel stating the replacement label,",
     "then use acknowledgeImpact disposition accepted and end that turn with a blocked report. No polling.",
     "Only after another monitor notification, if listImpacts confirms sender clearance, use Edit to set",
@@ -198,6 +200,26 @@ async function exercise() {
   assert.deepEqual(intent.data.intent.writeScopes, ["label.txt"]);
   await idle(start);
   const cursor = () => Number(enrolled().cursor.split(".").at(-1));
+  // A channel-only notice must wake the real idle client without an impact,
+  // a second prompt, direct invocation of a hook or terminal input.
+  const posted = Date.now();
+  const reference = "dispatch-" + randomUUID();
+  const { message } = await hub("postMessage", { ...scope, command: command("dispatch-note"),
+    problemId: problem.id, content: "Dispatch reference " + reference });
+  assert.equal(message.recipientAgentId, agent);
+  await poll("standalone monitor delivery", () => transcript().some(r =>
+    r.type === "user" && notification(r, message.id)), 25000);
+  const answer = await poll("native reply to standalone channel message", async () => (await events()).find(e =>
+    e.type === "message_posted" && e.data.problemId === problem.id && e.data.message.agentId === agent &&
+    e.data.message.content.includes(reference)));
+  await idle(posted);
+  const saved = await hub("readChannel", { ...scope, problemId: problem.id, messageId: message.id });
+  assert.equal(saved.count, 1);
+  assert.ok(saved.messages[0].delivery.queuedAt);
+  assert.ok(!(await events()).some(e => e.type === "impact_detected"));
+  assert.equal(snapshot("after standalone notice"), original);
+  log("observations", { stage: "channel wake and native reply", message: message.id,
+    reply: answer.data.message.id, sequence: answer.sequence, delivery: saved.messages[0].delivery });
   const replacement = "zone-" + randomUUID().slice(0, 8);
   assert.equal(snapshot("idle before impact"), original);
   const sentAt = Date.now();

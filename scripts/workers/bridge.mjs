@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { openWiki } from "../../plugins/unicomplex-impact/wiki.mjs";
+import { channelNotices, offer } from "../../plugins/unicomplex-impact/notices.mjs";
 import { hookInput, inScope, workerTools } from "./protocol.mjs";
 import { readTree } from "../acceptance/files.mjs";
 
@@ -56,10 +57,16 @@ const questions = (w, impact) => (impact.openQuestions ?? [])
 
 export const notices = (w, inbox) => inbox.flatMap(i => [i.impactId, ...questions(w, i)]);
 
-export async function pending(hub, w) {
-  const result = await hub("listImpacts", { ...scope(w), targetAgentId: w.agentId, needsAttention: true });
-  return result.impacts.filter(i => i.targetAgentId === w.agentId && i.targetProblemId === w.problemId &&
+export async function workerInbox(hub, w) {
+  const result = await hub("listImpacts", { ...scope(w), targetAgentId: w.agentId, needsAttention: true,
+    problemId: w.problemId, channelNotices: "hook" });
+  const impacts = result.impacts.filter(i => i.targetAgentId === w.agentId && i.targetProblemId === w.problemId &&
     (i.status === "pending" || questions(w, i).length));
+  return { impacts, messages: channelNotices(result).filter(m => m.problemId === w.problemId) };
+}
+
+export async function pending(hub, w) {
+  return (await workerInbox(hub, w)).impacts;
 }
 
 async function origin(hub, w, changeId) {
@@ -109,6 +116,7 @@ function decisionHook(w, input) {
 
 export function createBridge(hub, w, save) {
   const read = new Map();
+  const opened = new Map();
   const channel = async (selector = {}) => (await hub("readChannel", {
     ...scope(w), problemId: w.problemId, limit: 30, ...selector,
   })).messages;
@@ -120,12 +128,16 @@ export function createBridge(hub, w, save) {
       w.hookTrace ??= {};
       w.hookTrace[event] = (w.hookTrace[event] ?? 0) + 1;
       if (event === "pre-tool-use" || event === "stop") {
-        const inbox = await pending(hub, w);
-        const blocks = inbox.filter(i => i.severity === "blocking" && !(event === "stop" && i.respondedAt));
-        if (blocks.length) {
+        const inbox = await workerInbox(hub, w);
+        const blocks = inbox.impacts.filter(i => i.severity === "blocking" && !(event === "stop" && i.respondedAt));
+        let notice;
+        try { notice = await offer(hub, scope(w), w.teamRunId, inbox, true); }
+        catch (error) { if (!blocks.length && event !== "stop") throw error; }
+        if (blocks.length || notice) {
           w.pending = blocks.map(i => i.impactId);
           save();
-          const reason = "Blocking impact. Use read_impact, reply and acknowledge before continuing. " + w.pending.join(" ");
+          const reason = [blocks.length ? "Blocking impact. Use read_impact, reply and acknowledge before continuing. " +
+            w.pending.join(" ") : "", notice].filter(Boolean).join("\n");
           return event === "stop" ? { decision: "block", reason } : { hookSpecificOutput: {
             hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
         }
@@ -146,6 +158,22 @@ export function createBridge(hub, w, save) {
     }
     if (!Object.hasOwn(workerTools, name)) throw new Error("Unknown worker operation.");
     const args = z.object(workerTools[name][1]).strict().parse(input);
+    if (name === "read_message") {
+      const message = (await channel({ messageId: args.messageId })).find(m =>
+        m.id === args.messageId && m.recipientAgentId === w.agentId && m.agentId !== w.agentId);
+      if (!message) throw new Error("No such message for this worker.");
+      opened.set(message.id, message.agentId);
+      return message;
+    }
+    if (name === "reply_message") {
+      const recipientAgentId = opened.get(args.messageId);
+      if (!recipientAgentId) throw new Error("Read the addressed message first.");
+      const content = "[" + args.messageId + "] " + args.content;
+      const { message } = await mutate(hub, w, "postMessage", { problemId: w.problemId, recipientAgentId, content });
+      if (!(await channel({ messageId: message.id })).some(m => m.id === message.id && m.content === content &&
+          m.agentId === w.agentId && m.recipientAgentId === recipientAgentId)) throw new Error("Unconfirmed reply.");
+      return message;
+    }
     if (name === "read_source") {
       if (!inScope(args.file, w.readScopes)) throw new Error("Outside assigned read scopes.");
       return readTree(w.cwd, w.base, args.file)?.slice(0, 60000) ?? null;

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { callbackHost, explicitBinding, hookActor, projectLocation, supervisorActivity } from "./project.mjs";
+import { offer } from "./notices.mjs";
 import { actionFor, awaitingSender, hold, pendingHold, privateAccess, protectsHooks, readTool, requiresCompletion } from "./guard.mjs";
 
 const require = createRequire(import.meta.url);
@@ -55,16 +56,26 @@ export async function hostHook(host, event, input) {
     if (!["claude", "codex"].includes(host)) throw new Error("Unrecognized session. Check Unicomplex enrollment.");
     const actor = hookActor(host, cwd, input.session_id);
     if (actor) {
-      const rows = await actor.pending();
+      const inbox = await actor.inbox();
+      const rows = inbox.impacts;
       // A recipient can pause after responding. Stop must not attest
       // completion while sender clearance is still outstanding.
-      if (event === "stop" && awaitingSender(rows)) return hook(event, input);
-      const reason = pendingHold(rows);
+      const waiting = event === "stop" && awaitingSender(rows);
+      const blocking = waiting ? undefined : pendingHold(rows);
+      let advisory;
+      try {
+        advisory = await offer(actor.hub, { workspaceId: actor.workspaceId, agentId: actor.agentId },
+          actor.teamRunId, inbox);
+      } catch (error) {
+        if (!blocking && event !== "stop") throw error;
+      }
+      const reason = [blocking, advisory].filter(Boolean).join("\n");
       if (reason) {
         // Never let accounting hide the IDs or suppress the block.
         try { actor.recordHold(action, rows); } catch { /* Best effort. */ }
         return hold(event, reason);
       }
+      if (waiting) return hook(event, input);
     }
     // Preserve exact wiki output and receipt semantics. An impact hold
     // cannot count as a successful decision delivery or an attempted edit.

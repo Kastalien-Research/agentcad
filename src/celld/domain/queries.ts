@@ -48,7 +48,8 @@ export function query(
       }
       const all = state.channels[problemId] ?? [];
       const limit = typeof payload.limit === 'number' && payload.limit > 0 ? Math.floor(payload.limit) : undefined;
-      const messages = limit === undefined ? all : all.slice(-limit);
+      const selected = payload.messageId === undefined ? all : all.filter(m => m.id === payload.messageId);
+      const messages = limit === undefined ? selected : selected.slice(-limit);
       return {
         ok: true,
         result: { problemId, messages: messages as unknown as JsonValue, count: messages.length, total: all.length },
@@ -61,7 +62,22 @@ export function query(
         .filter(i => targetAgentId === undefined || i.targetAgentId === targetAgentId)
         .filter(i => status === undefined || i.status === status)
         .sort((a, b) => a.detectedAt.localeCompare(b.detectedAt) || a.impactId.localeCompare(b.impactId));
-      return { ok: true, result: { impacts: impacts as unknown as JsonValue, count: impacts.length } };
+      const result: Record<string, JsonValue> = { impacts: impacts as unknown as JsonValue, count: impacts.length };
+      if (payload.channelNotices === 'hook' || payload.channelNotices === 'queue') {
+        const notices: JsonValue[] = [];
+        for (const [problemId, messages] of Object.entries(state.channels)) {
+          if (payload.problemId && payload.problemId !== problemId) continue;
+          for (const m of messages) {
+            if (m.recipientAgentId !== actorId || !m.delivery ||
+                (payload.channelNotices === 'queue' ? m.delivery.queuedAt : m.delivery.hookOfferedAt)) continue;
+            notices.push({ messageId: m.id, problemId });
+            if (notices.length === 8) break;
+          }
+          if (notices.length === 8) break;
+        }
+        result.channelNotices = notices;
+      }
+      return { ok: true, result };
     }
     case 'workspace_status': {
       const problems = Object.values(state.problems);

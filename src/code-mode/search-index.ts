@@ -263,6 +263,11 @@ export const CATALOG_ANNOTATIONS: Record<string, CatalogAnnotation> = {
     ],
     relatedOps: ["hub.record_work_change", "hub.acknowledge_impact", "hub.read_workspace_events"],
   },
+  "hub.record_delivery": {
+    whenToUse: "Session transport only. Record queue failure, queue acceptance or a hook notification for an addressed notice.",
+    commonMistakes: ["Treating a reported transport stage as proof a model saw or answered a message."],
+    relatedOps: ["hub.read_channel", "hub.list_impacts", "hub.acknowledge_impact"],
+  },
   "hub.acknowledge_impact": {
     whenToUse:
       "Requires a celld-backed workspace. Recipients respond with accepted or not_applicable. A blocking impact stays pending until its sender uses cleared with a note. The Hub rejects an early completion with BLOCKING_IMPACT_UNACKNOWLEDGED.",

@@ -139,11 +139,9 @@ test("literal publication inside an explicitly launched script is held before ex
   assert.equal(check("UC_DIRECT_USE=1 node app.mjs"), false);
 });
 
-test("a stale notification path recovers without relaxing explicit setup overrides", () => {
+test("missing host command fails closed during setup and notification", () => {
   const env = { PATH: "", CODEX_BIN: "/no-such-host/bin/codex" };
-  assert.equal(findHostCodex(env, process.execPath), undefined);
-  assert.equal(notificationCodex(env.CODEX_BIN, env, process.execPath), process.execPath);
-  assert.equal(notificationCodex(process.execPath, env, "/no-such-bundle"), process.execPath);
+  assert.equal(findHostCodex(env, "/no-such-bundle"), undefined);
   assert.equal(notificationCodex(env.CODEX_BIN, env, "/no-such-bundle"), undefined);
 });
 

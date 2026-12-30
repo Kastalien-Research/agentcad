@@ -294,6 +294,20 @@ async function exercise(project, db, client, flags) {
       return { reply, response };
     });
     const responded = await current();
+    assert.ok(responded.delivery?.hookOfferedAt, "No recorded native hook attempt");
+    if (client === "codex") {
+      assert.ok(responded.delivery?.queueFailedAt && responded.delivery?.queuedAt);
+      assert.ok(Date.parse(responded.delivery.queueFailedAt) <= Date.parse(responded.delivery.queuedAt));
+    }
+    const ready = (await events()).find(e => e.type === "message_posted" &&
+      e.data.problemId === problemId && e.data.message.agentId === senderAgent &&
+      e.data.message.content.includes("Ready for labeling"));
+    assert.equal(ready?.data.message.recipientAgentId, agent);
+    const channel = await hub("readChannel", { ...scope, problemId, messageId: ready.data.message.id });
+    assert.equal(channel.count, 1);
+    assert.ok(channel.messages[0].delivery?.hookOfferedAt, "No busy channel handoff");
+    save("transport-" + client, { impact, progress: responded.delivery, message: channel.messages[0].id,
+      channelProgress: channel.messages[0].delivery });
     assert.equal(responded.status, "pending");
     assert.ok(responded.respondedAt && responded.respondedAt === response.data.respondedAt);
     // Exercise the real Hub with the recipient identity. The same clearance

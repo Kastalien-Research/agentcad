@@ -40,9 +40,20 @@ export interface CellMember {
   joinedAt: string;
 }
 
+// Transport observations never satisfy discussion, clearance or completion.
+export interface NoticeDelivery {
+  recordedAt: string;
+  queueFailedAt?: string;
+  queuedAt?: string;
+  hookOfferedAt?: string;
+}
+
 export interface CellChannelMessage {
   id: string;
   agentId: string;
+  recipientAgentId?: string;
+  delivery?: NoticeDelivery;
+  failureOf?: string;
   content: string;
   timestamp: string;
   ref?: { sessionId?: string; thoughtNumber?: number; branchId?: string };
@@ -77,6 +88,7 @@ export interface ImpactMatchingReason {
 
 export interface ImpactV1 {
   impactId: string;
+  delivery?: NoticeDelivery;
   changeId: string;
   targetAgentId: string;
   targetProblemId: string;
@@ -163,6 +175,7 @@ export const CELL_EVENT_TYPES = [
   'problem_claimed',
   'problem_status_changed',
   'message_posted',
+  'notice_delivery_recorded',
   'work_intent_declared',
   'work_change_recorded',
   'impact_detected',
