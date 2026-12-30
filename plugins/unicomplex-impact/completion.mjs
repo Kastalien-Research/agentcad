@@ -11,6 +11,7 @@ import { ask, candidate, commitBytes, verifier } from "./verifier.mjs";
 import { invocation } from "./exercise.mjs";
 import { hookActor, projectLocation } from "./project.mjs";
 import { acceptanceFor, destination, destinationId } from "./accepted.mjs";
+import { checkOutgoing } from "./outgoing.mjs";
 
 const missing = "UNVERIFIED. Claim one Hub assignment, declare its intent, stage only that change and run the actual application with UC_DIRECT_USE=1 in Bash. Its output goes to the independent reviewer. Then run git commit -m separately.";
 const hash = v => createHash("sha256").update(JSON.stringify(v)).digest("hex");
@@ -313,11 +314,14 @@ async function gitCheck(event) {
   const cwd = project.worktree;
   const head = git(cwd, "rev-parse", "HEAD");
   const tree = action === "commit" ? git(cwd, "write-tree") : git(cwd, "rev-parse", "HEAD^{tree}");
+  let previous;
   if (action === "push") {
     const refs = readFileSync(0, "utf8").trim().split("\n").map(s => s.split(" "));
     if (refs.length !== 1 || refs[0][1] !== head || refs[0][2] !== git(cwd, "symbolic-ref", "HEAD")) {
       throw new Error("Only the reviewed HEAD may be pushed to its matching branch.");
     }
+    previous = refs[0][3];
+    if (!/^[a-f0-9]{40}$/.test(previous)) throw new Error("Missing remote branch state.");
   }
   const db = new DatabaseSync(project.file, { readOnly: true });
   try {
@@ -352,6 +356,14 @@ async function gitCheck(event) {
     // Atomic across Git processes. No write access to private host data is required.
     writeFileSync(file, JSON.stringify({ id: r.id, event, process: process.ppid, used_at: Date.now() }),
       { flag: "wx", mode: 0o600 });
+    if (r.host === "supervisor") {
+      // Consume the short-lived permit before the network read. A held
+      // push must obtain a fresh permit and verify the branch again.
+      const target = destination(cwd);
+      if (target.targetId !== r.targetId) throw new Error("Destination changed.");
+      await checkOutgoing({ ...actor, cwd, state: join(project.state, project.id, "workers") },
+        { ...target, head }, pub, { tip: head, previous });
+    }
   } finally { db.close(); }
 }
 

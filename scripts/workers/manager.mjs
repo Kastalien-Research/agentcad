@@ -96,9 +96,10 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   async function turn(w, message, signal) {
     const store = () => save(w);
     await project.verify();
-    if (held(w)) return;
-    release.prepareDestination(w);
+    await release.prepareDestination(w);
+    signal.throwIfAborted();
     const who = sv.probe(w.client);
+    if (held(w)) return;
     w.guest = { user: who.user, profile: who.profile, sandboxed: who.sandboxed, version: who.version };
     wikiFor(w);
     signal.throwIfAborted();
@@ -364,7 +365,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       evaluations.set(w.id, fresh);
       try {
         if (!problem) throw new Error("Missing signed Hub result.");
-        const measured = release.recover(fresh, w, problem);
+        const measured = await release.recover(fresh, w, problem);
         w.status = "finished";
         w.completionSignature = problem.completion.signature;
         save(w);
@@ -409,7 +410,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     // can never replace the Git object signed into the finished assignment.
     const current = evaluated === w ? await sv.prepare(w) : null;
     if (outstanding(await workerInbox(hub, w)).length) throw new Error("Pending impacts.");
-    if (confirmed) release.prepareDestination(evaluated);
+    if (confirmed) await release.prepareDestination(evaluated);
     return gate.accept(selected, () => {
       release.requireCurrent(evaluated);
       if (!confirmed || closing || active.has(w.id) || w.status !== "finished" ||

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { destination } from "../../plugins/unicomplex-impact/accepted.mjs";
+import { outgoing } from "../../plugins/unicomplex-impact/outgoing.mjs";
 import { installGitChecks } from "../enforcement/install-git.mjs";
 import { cleanBranch, deliveryTarget, fastForward, githubRepository, readRemote } from "../enforcement/publication.mjs";
 
@@ -43,6 +44,8 @@ test("publication binds the real remote and refuses unapproved pushes, dirty tre
   git("switch", "-qc", "team/repair");
   const head = commit("after");
   const target = cleanBranch(cwd);
+  assert.deepEqual(outgoing(cwd, target, "0".repeat(40)), [head]);
+  assert.throws(() => outgoing(cwd, target, base), /branch changed/);
   assert.notEqual(target.targetId, initial.targetId);
   assert.deepEqual(readRemote(cwd, target), { base: "main", revision: undefined });
   writeFileSync(join(cwd, "dirty"), "untracked");
@@ -56,9 +59,14 @@ test("publication binds the real remote and refuses unapproved pushes, dirty tre
   git("-c", "user.name=Trial", "-c", "user.email=trial@example.invalid", "tag", "-a", "do-not-publish", "-m", "tag", head);
   push(head);
   assert.deepEqual(readRemote(cwd, target), { base: "main", revision: head });
+  assert.deepEqual(outgoing(cwd, target, head), []);
   assert.equal(git("ls-remote", "--tags", "origin"), "");
   assert.equal(git("--git-dir=" + remote, "rev-parse", "main"), base);
+  const parent = commit("local-only");
   const denied = commit("without-approval");
+  git("update-ref", "refs/remotes/origin/team/repair", parent);
+  git("tag", "local-only", parent);
+  assert.deepEqual(outgoing(cwd, cleanBranch(cwd), head), [denied, parent]);
   assert.throws(() => installGitChecks(cwd, { verifyOnly: true }));
   installGitChecks(cwd);
   installGitChecks(cwd, { verifyOnly: true });
@@ -66,6 +74,7 @@ test("publication binds the real remote and refuses unapproved pushes, dirty tre
   assert.equal(deliveryTarget(cwd, "local").targetId, target.targetId);
   assert.throws(() => push(denied), e => e.stderr.includes("Unicomplex Git hook held publication"));
   assert.equal(readRemote(cwd, cleanBranch(cwd)).revision, head);
+  assert.deepEqual(outgoing(cwd, cleanBranch(cwd)), [denied, parent]);
   assert.equal(readFileSync(join(cwd, "dirty"), "utf8"), "untracked");
   for (const url of ["git@github.com:example/target.git", "https://github.com/example/target"]) {
     assert.equal(githubRepository(url), "example/target");

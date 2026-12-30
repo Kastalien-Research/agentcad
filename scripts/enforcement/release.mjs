@@ -13,6 +13,7 @@ import { authority } from "./key.mjs";
 import { checkSettings, livePolicy, reviewedResult } from "./review-proof.mjs";
 import { compareApplications, exercise } from "./observer.mjs";
 import { destination } from "../../plugins/unicomplex-impact/accepted.mjs";
+import { checkOutgoing } from "../../plugins/unicomplex-impact/outgoing.mjs";
 import { applyAccepted, bindAccepted, deliveryTarget, publishAccepted } from "./publication.mjs";
 
 const unverified = () => { throw new Error("UNVERIFIED. Re-run the live assignment and obtain independent review for this exact output."); };
@@ -45,13 +46,15 @@ export function releaseHook(project, gate, journal) {
     journal.prepare("INSERT OR IGNORE INTO report_history VALUES (?,?)").run(id, JSON.stringify(result ?? null));
     return JSON.parse(lookup.get(id).observation);
   }
-  function prepareDestination(w) {
-    if (!project.managed || !w.writeScopes.length) return;
-    const target = deliveryTarget(project.cwd, livePolicy(project).policy.delivery);
+  async function prepareDestination(w) {
+    if (!project.managed || !project.sourceArgs || !w.writeScopes.length) return;
+    const { policy, pub } = livePolicy(project);
+    const target = deliveryTarget(project.cwd, policy.delivery);
     if ((target && w.base !== target.head) ||
         (w.destinationId !== undefined && w.destinationId !== (target?.targetId ?? null))) {
       throw new Error("The checkout, feature branch or origin changed since dispatch.");
     }
+    if (target) await checkOutgoing(project, target, pub);
     w.destinationId = target?.targetId ?? null;
   }
   const binding = w => [w.id, w.problemId, w.agentId, w.generation, w.client, w.session, w.destinationId,
@@ -106,7 +109,7 @@ export function releaseHook(project, gate, journal) {
     checkSettings(livePolicy(project).policy, r.inspection);
     return r;
   }
-  function recover(w, original, problem) {
+  async function recover(w, original, problem) {
     const { policy, inspection: r, envelope, observations } = reviewedResult(project, problem);
     if (r.pin !== original.pin || r.attempt !== original.attempt || r.worker !== w.id ||
         r.agentId !== w.agentId || r.generation !== w.generation || r.host !== w.client ||
@@ -122,7 +125,7 @@ export function releaseHook(project, gate, journal) {
         record.envelope.signature !== envelope.signature || digest(record.report) !== digest(r.report)) unverified();
     // A prior application run is evidence of the review only. Execute the
     // operator's current program on the immutable retained tree as well.
-    prepareDestination(w);
+    await prepareDestination(w);
     const runs = policy.applications.length ? exercise(policy, { dir: policy.repository, tree: r.tree }) : [];
     const readback = compareApplications(observations.filter(o => o.entry), runs);
     if (!gate.ready(w)) throw new Error("Current preflight refused this assignment.");

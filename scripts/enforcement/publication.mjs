@@ -6,6 +6,7 @@ import { isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { acceptanceFor, availableDestination, boundApproval, destination, destinationId } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { permit } from "../../plugins/unicomplex-impact/completion.mjs";
+import { checkOutgoing } from "../../plugins/unicomplex-impact/outgoing.mjs";
 import { projectLocation } from "../../plugins/unicomplex-impact/project.mjs";
 import { livePolicy, reviewedResult } from "./review-proof.mjs";
 import { installGitChecks } from "./install-git.mjs";
@@ -127,6 +128,7 @@ export async function bindAccepted(project) {
   const defaults = new Set([target.remote.base, "main", "master"]
     .map(branch => destinationId(cwd, "refs/heads/" + branch, target.url)));
   const { approval: a } = await confirmed(project, target, true, defaults);
+  await checkOutgoing(project, target, livePolicy(project).pub, { tip: a.revision });
   const db = new DatabaseSync(join(project.state, "acceptance.sqlite"));
   try {
     db.exec("BEGIN IMMEDIATE");
@@ -159,10 +161,8 @@ export async function applyAccepted(project) {
   const target = cleanBranch(cwd);
   const { policy, approval: a } = await confirmed(project, target, true);
   if (!isAbsolute(target.url)) githubRepository(target.url);
-  const remote = readRemote(cwd, target);
-  if (remote.revision && remote.revision !== a.revision && remote.revision !== a.base) {
-    hold("The remote branch changed. Reconcile it before applying this result.");
-  }
+  readRemote(cwd, target);
+  await checkOutgoing(project, target, livePolicy(project).pub, { tip: a.revision });
   if (target.head !== a.revision) {
     git(cwd, "fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", policy.repository,
       "refs/unicomplex/reviews/" + a.revision);
@@ -188,6 +188,7 @@ export async function pushAccepted(project, service, expected) {
   const { approval: a } = await confirmed(project, target);
   const before = readRemote(cwd, target);
   if (before.revision !== target.head) {
+    await checkOutgoing(project, target, livePolicy(project).pub, { tip: target.head });
     const authority = await service.ready();
     await confirmed(project, target);
     const actor = { ...project, pending: async () => (await project.hub("listImpacts", {

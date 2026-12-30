@@ -301,6 +301,14 @@ open the same-repository PR and returns its verified link and branch.
 Retrying after a partial failure repeats the reads. If the remote already
 has this commit it skips the push. No merge is requested.
 
+The supervisor and installed Git hook compare the outgoing commits with
+the current branch tips advertised by origin. Local tags and cached
+remote-tracking branches cannot establish that a commit was published.
+Each additional commit needs its own signed Hub resolution and acceptance
+for the same destination. A refusal lists the unverified revisions. If an
+origin tip is missing locally, refresh the checkout's view of origin so Git
+can establish which commits are already reachable.
+
 ## Blocking handoffs
 
 A channel post in an active problem addresses its assignee by default.

@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual as equal } from "node:util";
+import { verified } from "./verifier.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export const destinationId = (cwd, ref, url) => hash([cwd, ref, url]);
@@ -59,6 +60,27 @@ function matchesCurrentPlan(saved, current, out, id) {
 }
 
 export function acceptanceFor(state, claim, signature, inspection) {
+  return validate(state, claim, signature, inspection, false);
+}
+
+// A parent must itself have been accepted. Its original plan can prove
+// that fact, but cannot authorize the current tip or a new acceptance.
+export function acceptedParent(state, pub, project, problem, revision, targetId) {
+  try {
+    const claim = verified(pub, problem.completion);
+    const out = claim.update.output;
+    if (problem.status !== "resolved" || claim.version !== "uc.review/2" ||
+        !claim.approved || !claim.directUse || claim.reviewer === claim.implementer ||
+        claim.workspaceId !== project.workspaceId || claim.teamRunId !== project.teamRunId ||
+        claim.agentId !== problem.assignedTo || claim.update.problemId !== problem.id ||
+        claim.supervisor !== project.agentId || claim.update.status !== "resolved" ||
+        out.revision !== revision || !equal(problem.output, out) || claim.reviewId !== out.reviewId) return false;
+    const receipt = validate(state, claim, problem.completion.signature, undefined, true);
+    return receipt.approval.targetId === targetId;
+  } catch { return false; }
+}
+
+function validate(state, claim, signature, inspection, historical) {
   const out = claim.update.output;
   const db = new DatabaseSync(join(state, "acceptance.sqlite"), { readOnly: true });
   try {
@@ -75,7 +97,7 @@ export function acceptanceFor(state, claim, signature, inspection) {
     if (inspection) requireFact(a.manifestId === inspection.manifestId && a.sourceId === inspection.sourceId &&
       a.base === inspection.base && a.reviewId === inspection.id, "Review and acceptance differ.");
     const plan = db.prepare("SELECT * FROM plans WHERE pin=?").get(selected.pin);
-    const active = db.prepare("SELECT * FROM plans ORDER BY rowid DESC LIMIT 1").get();
+    const active = historical ? plan : db.prepare("SELECT * FROM plans ORDER BY rowid DESC LIMIT 1").get();
     requireFact(plan && active && plan.source === a.sourceId && active.source === a.sourceId, "Request changed.");
     const saved = JSON.parse(plan.manifest);
     const latest = JSON.parse(active.manifest);
