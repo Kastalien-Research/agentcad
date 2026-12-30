@@ -1,4 +1,4 @@
-// Supplemental code diagnostic. Only known sources created here are run.
+// Supplemental code diagnostic. Run only from a trusted Unicomplex installation.
 // No credentials, worker, signer, vault, Hub or candidate checkout is used.
 // This cannot admit work or replace a managed acceptance trial.
 import assert from "node:assert/strict";
@@ -6,9 +6,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync,
   writeFileSync, chmodSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { revision } from "../acceptance/files.mjs";
-import { explainExit } from "./application.mjs";
+import { buildOptions, explainExit } from "./application.mjs";
+import { compilerDiagnostic, observationError, observationReason } from "./observation-errors.mjs";
 import { packageDigest } from "./dependencies.mjs";
 import { approvedInputs, checkChangedDependencies, dependencyInputs, installBase, requireInputs } from "./install.mjs";
 import { application, build, program, writeProject } from "./package-project.mjs";
@@ -19,10 +20,48 @@ const cwd = join(root, "test");
 const env = { PATH: "/opt/homebrew/bin:/usr/bin:/bin", HOME: root, TMPDIR: root, GOMAXPROCS: "1",
   GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 const git = (...args) => execFileSync("/usr/bin/git", args, { cwd, env, timeout: 10000 });
-const command = ([binary, ...args]) => spawnSync(binary, args, { cwd, env, encoding: "utf8",
-  timeout: 30000, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "pipe"] });
+const command = ([binary, ...args]) => spawnSync(binary, args, {
+  ...buildOptions(cwd, mkdtempSync(join(root, "builder-"))), encoding: "utf8",
+});
 
-try {
+// Exercise this installation's own build (including the nested pnpm clean)
+// in a separate Git export. There is no input for a target project or job.
+// Nothing builds in the user's checkout or the package staging directory.
+function checkRepositoryBuild() {
+  const repository = realpathSync(join(import.meta.dirname, "../.."));
+  const policy = { repository, base: revision(repository) };
+  const files = exportTree(repository, policy.base);
+  const manifest = JSON.parse(Buffer.from(files.find(f => f.name === "package.json").data, "base64"));
+  assert.equal(manifest.name, "@kastalien-research/unicomplex");
+  assert.match(manifest.scripts["build:local"], /pnpm clean/);
+  const dir = mkdtempSync(join(root, "install-"));
+  const project = mkdtempSync(join(root, "app-"));
+  const home = mkdtempSync(join(root, "builder-"));
+  for (const { name, data, mode } of files) {
+    const target = join(project, name);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, Buffer.from(data, "base64"), { flag: "wx", mode });
+  }
+  const output = join(project, "dist/index.js");
+  assert.ok(!existsSync(output));
+  installBase(policy, dir);
+  const modules = join(dir, "node_modules");
+  const before = packageDigest(modules, true);
+  symlinkSync(modules, join(project, "node_modules"), "dir");
+  const options = buildOptions(project, home);
+  const result = spawnSync("pnpm", ["run", "build:local"], options);
+  assert.equal(packageDigest(modules), before);
+  assert.equal(result.status, 0, "Repository build failed. Untrusted build output follows.\n" +
+    (result.stdout + "\n" + result.stderr).slice(-1200));
+  assert.ok(readFileSync(output).length > 0);
+  const parsed = spawnSync(process.execPath, ["--check", output], options);
+  assert.equal(parsed.status, 0);
+  assert.ok(!existsSync(join(home, "Library/pnpm/.tools")));
+  console.log(JSON.stringify({ base: policy.base, command: "pnpm run build:local", status: result.status,
+    entry: "dist/index.js", parsed: true, packages: before }));
+}
+
+function checkProject() {
   mkdirSync(cwd);
   const files = writeProject(cwd, "works");
   git("init", "--template=", "-q");
@@ -71,6 +110,17 @@ try {
     assert.equal(result.stdout, value + "\n");
     assert.equal(packageDigest(modules), approved);
   }
+  writeFileSync(join(cwd, "index.ts"), "const n: number = 'invalid';\n");
+  const failure = command(build);
+  assert.ok(failure.status > 0);
+  const compiler = compilerDiagnostic(failure.stdout + "\n" + failure.stderr);
+  assert.deepEqual(compiler, { line: 1, column: 7, number: 2322 });
+  assert.match(observationError("BUILD_CANDIDATE", compiler).message,
+    /candidate.*Untrusted compiler diagnostic TS2322 at line 1, column 7/);
+  assert.match(observationError("BUILD_BASE", compiler).message, /approved base/);
+  assert.match(observationError("BUILD_FAILED", compiler).message, /proposed example/);
+  assert.doesNotMatch(observationReason({ code: "BUILD_FAILED", compiler: { ...compiler, line: "guest text" } }),
+    /guest text|TS2322/);
   const dep = join(modules, "zod/package.json");
   const bytes = readFileSync(dep);
   chmodSync(dep, 0o664);
@@ -85,5 +135,10 @@ try {
   unlinkSync(outside);
   assert.equal(packageDigest(modules), approved);
   console.log(JSON.stringify({ installer: "npm ci", packages: approved,
-    outputs: ["works", "wrong", "fixed"], lifecycle: false, permissionDrift: true, changedBytes: true, externalLink: true }));
+    outputs: ["works", "wrong", "fixed"], compiler, lifecycle: false, permissionDrift: true, changedBytes: true, externalLink: true }));
+}
+
+try {
+  if (process.argv[2] !== "--repository-only") checkProject();
+  checkRepositoryBuild();
 } finally { rmSync(root, { recursive: true, force: true }); }

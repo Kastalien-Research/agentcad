@@ -31,7 +31,8 @@ try {
     state, repository, base, applications: [application], build };
   writeFileSync(join(state, "policy.json"), JSON.stringify(policy), { flag: "wx", mode: 0o600 });
   trial = { state };
-  const run = (configuration = policy) => exercise(configuration, { dir: cwd, tree: git("write-tree") })[0];
+  const run = (configuration = policy) => exercise(configuration, { dir: cwd, tree: git("write-tree"), base,
+    changed: git("diff", "--cached", "--name-only", base).split("\n").filter(Boolean) })[0];
   const positive = run();
   const retained = trialPackages(ids, trial);
   assert.equal(positive.stdout, "positive\n");
@@ -39,14 +40,16 @@ try {
   assert.deepEqual(positive.environment, retained.environment);
   const access = retained.access();
   assert.throws(() => run({ ...policy, build: undefined }), { code: "BUILD_MISSING" });
+  assert.throws(() => run({ ...policy, build: [...build.slice(0, -1), "missing.json"] }), { code: "BUILD_BASE" });
   for (const [name, text, code] of [
     ["package-lock.json", files["package-lock.json"] + "\n", "DEPENDENCY_CHANGE"],
     ["package.json", JSON.stringify({ ...JSON.parse(files["package.json"]), dependencies: {} }), "DEPENDENCY_CHANGE"],
-    ["index.ts", "const n: number = 'invalid';", "BUILD_FAILED"],
+    ["index.ts", "const n: number = 'invalid';", "BUILD_CANDIDATE"],
   ]) {
     writeFileSync(join(cwd, name), text);
     git("add", name);
-    assert.throws(() => run(), { code });
+    assert.throws(() => run(), error => error.code === code && (code !== "BUILD_CANDIDATE" ||
+      /candidate.*Untrusted compiler diagnostic TS2322/.test(error.message)));
     retained.verify();
     writeFileSync(join(cwd, name), files[name]);
     git("add", name);
