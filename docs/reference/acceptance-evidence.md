@@ -1,11 +1,28 @@
 # Managed acceptance evidence
 
-**INCOMPLETE.** The checks below ran on the working tree of
-`codex/restore-enforcement` before the split into two drafts. The managed
-integration is now on `codex/verified-acceptance`, based on the enforcement
-checkpoint `83b73ddc13fe64b67c7919d623b29bd0e4bbf6d8`.
-That base alone does not contain these changes. Record the tested revision and
-read back the saved results before assigning any product PASS.
+**INCOMPLETE.** The managed integration in `codex/verified-acceptance`
+includes the enforcement draft. The original scenarios below predate the
+split. They have not all passed together on a single revision. The host
+signing key is accessible to same-account code. See the
+[deployment blocker](enforcement.md).
+
+## Subsequent observations
+
+- At `a0d1211`, the supervisor rejected unsigned, foreign and fabricated
+  results. Withdrawing a real measurement removed the only eligible choice.
+  A fresh opposite-family review and Hub readback preceded two competing
+  writes. Exactly one local acceptance was saved.
+- A separate four-guest ballot observed a failing clause, a missing
+  measurement, two selectable revisions, and a stale revision on resume.
+  All 24 advisory orders left membership unchanged. One assignment closed
+  and the acceptance store stayed empty. The checkout changed during this
+  run. It cannot certify the final tree.
+- The 26 diagnostic cases passed, including post-exit archive recovery and
+  a trace read during each pause. Both gate mutations failed their target
+  assertions. These exercises alone do not demonstrate a signed-in
+  end-to-end archive workflow.
+- The repeat on `ba5a123` was stopped for host load after the read-only
+  guest. There is no result for the interrupted or queued runs.
 
 ## Reproduce the diagnostics
 
@@ -63,6 +80,8 @@ before teardown. Choose new terms and a status for each held-out run.
 ```sh
 pnpm build:wiki
 node scripts/acceptance/live.mjs
+node scripts/acceptance/live-ballot.mjs
+node scripts/acceptance/live-workload.mjs
 node scripts/acceptance/live-http.mjs "damaged baggage tag" 422
 ```
 
