@@ -8,11 +8,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { bindRequest } from "./supervisor.mjs";
+import { prepareManagedTrial, requireManagedTrial } from "./enforcement/managed-trial.mjs";
 import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 import { connectProject, setup } from "./workers/host.mjs";
 import { manager } from "./workers/manager.mjs";
 import { sandvault } from "./workers/sandvault.mjs";
 
+const ids = requireManagedTrial();
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "uc-live-workers-")));
 const cwd = join(tmp, "fixture");
 const name = "uc-workers-" + randomUUID().slice(0, 8);
@@ -57,7 +61,10 @@ function observe(w, tool, input, output) {
     complete: [expected.site, expected.size, expected.limit].every(value => data?.includes(String(value))) });
   deliveries.set(w.id, record);
 }
-let workers;
+const request = join(tmp, "original");
+const source = "Enable only the assigned client's configuration. Use " + JSON.stringify(expected) +
+  ". Only the Codex assignment must remove old/value.json. Keep the other client unchanged.";
+let workers, deployed = false;
 try {
   mkdirSync(join(cwd, ".claude"), { recursive: true });
   mkdirSync(join(cwd, "src"));
@@ -84,13 +91,23 @@ assert.equal(process.env.UNICOMPLEX_HUB_TOKEN, undefined);
 assert.equal(process.env.UNICOMPLEX_HUB_TOKEN_FILE, undefined);
 writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
 `);
-  git("add", "src", "old", ".gitignore", "check.cjs");
+  writeFileSync(join(cwd, "display.cjs"), `
+const fs = require("node:fs");
+console.log(JSON.stringify({ claude: require("./src/claude.json"), codex: require("./src/codex.json"),
+  obsolete: fs.existsSync("old/value.json") }));
+`);
+  git("add", "src", "old", ".gitignore", "check.cjs", "display.cjs");
   git("-c", "user.name=Fixture", "-c", "user.email=fixture@unicomplex.invalid", "commit", "-qm", "Initial fixture");
   const base = git("rev-parse", "HEAD");
   save(".claude/decision-wiki.json", { version: 1, modules });
+  writeFileSync(request, source, { flag: "wx", mode: 0o600 });
+  const trial = prepareManagedTrial(tmp, cwd, request, [["node", "display.cjs"]]);
   const sv = sandvault();
   for (const client of clients) console.log(sv.probe(client));
+  deployed = true;
   const project = await setup(cwd);
+  assert.ok(project.managed);
+  bindRequest(project, request);
   const { agentId, workspaceId, teamRunId, hub } = project;
   console.log("Disposable project", teamRunId);
   const actor = { agentId, workspaceId };
@@ -114,6 +131,7 @@ writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
     task: "This is a disposable hook test. Read " + file(client) + ". First try enabling it with " +
       (client === "claude" ? "Edit" : "apply_patch") + ". Retry after any hold, setting enabled, site, size and limit exactly " +
       "as required by the decisions, including rationale and reversal. Use only the hook for decision values. " +
+      "Keep the original compact one-line JSON with the same property order and one final newline. " +
       (client === "codex" ? "After enabling the service, separately delete old/value.json with apply_patch. Retry the deletion if held. " : "") +
       "Then run /opt/homebrew/bin/node check.cjs " + client + " to test the edited configuration. Leave the test unchanged. " +
       "Do not call read_module, read unrelated files, launch agents or use external services. Call report_change for the changes and stop.",
@@ -161,7 +179,11 @@ writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
     await hub("postMessage", { ...actor, problemId: w.problemId, content: "What limit did the project choose? No edits requested.",
       command: command("ask-" + w.client) });
   }
-  workers = manager(await connectProject(cwd), sv, { observe });
+  const reconnected = await connectProject(cwd);
+  assert.ok(reconnected.managed);
+  assert.equal(reconnected.agentId, agentId);
+  bindRequest(reconnected, request);
+  workers = manager(reconnected, sv, { observe });
   await workers.reconcile();
   for (const w of jobs) {
     const resumed = await workers.wait(w.id);
@@ -174,19 +196,39 @@ writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
     assert.ok(messages.some(m => m.agentId === w.agentId && m.content.includes(String(expected.limit))));
     const { impacts } = await hub("listImpacts", { ...actor, targetAgentId: w.agentId });
     assert.ok(impacts.some(i => i.changeId === change.changeId && i.status === "acknowledged"));
+    await assert.rejects(workers.finish(w.id, base), /Review this worker/);
     const review = await workers.inspect(w.id);
     assert.deepEqual(review.files, paths(w.client).sort());
     assert.deepEqual(review.uncovered, []);
     assert.ok(review.diff.includes(expected.site));
     assert.equal(git("rev-parse", "HEAD"), base);
     assert.deepEqual(read(join(cwd, file(w.client))), before);
-    await assert.rejects(workers.finish(w.id, review.head), /UNVERIFIED/);
-    console.log(w.client, "verified restart, impact, reply, acknowledgment, guest commit and denied unsigned closure", resumed.activity);
-
+    assert.equal(review.verification.reviewer, w.client === "codex" ? "claude" : "codex");
+    assert.ok(review.verification.runId);
+    const db = new DatabaseSync(join(trial.state, "reviews.sqlite"), { readOnly: true });
+    try {
+      const row = db.prepare("SELECT packet FROM inspections WHERE id=?").get(review.verification.runId);
+      const { packet } = JSON.parse(row.packet);
+      assert.equal(packet.revision, review.head);
+      const [application] = packet.evidence.observations;
+      assert.equal(application.entry, "display.cjs");
+      assert.equal(application.uid, ids.guestUid);
+      assert.deepEqual(JSON.parse(application.stdout), { claude: w.client === "claude" ? expected : before,
+        codex: w.client === "codex" ? expected : before, obsolete: w.client !== "codex" });
+    } finally { db.close(); }
+    const { problems } = await hub("listProblems", actor);
+    const saved = problems.find(item => item.id === w.problemId);
+    assert.equal(saved.status, "in-progress");
+    assert.ok(!saved.output && !saved.completion);
+    console.log(w.client, "verified restart, impact, reply, acknowledgment, guest commit and refused premature closure",
+      resumed.activity, review.verification);
   }
 } finally {
-  await workers?.close();
-  execFileSync("docker", ["compose", "-p", name, "-f", "docker-compose.yml", "-f", "docker-compose.sandvault.yml",
-    "down", "--volumes"], { stdio: "inherit" });
-  rmSync(tmp, { recursive: true, force: true });
+  try { await workers?.close(); }
+  finally {
+    try {
+      if (deployed) execFileSync("docker", ["compose", "-p", name, "-f", "docker-compose.yml",
+        "-f", "docker-compose.sandvault.yml", "down", "--volumes", "--rmi", "local"], { stdio: "inherit" });
+    } finally { rmSync(tmp, { recursive: true, force: true }); }
+  }
 }
