@@ -494,6 +494,13 @@ function postMessage(state: CellWorkspaceState, command: ReducerCommand): Reduce
   };
 }
 
+// A change records its author, not a source problem. Prefer an active
+// assignment of that author, with the affected channel as the fallback.
+function senderChannel(state: CellWorkspaceState, sender: string, affected: string): string {
+  return Object.keys(state.problems).sort().find(id =>
+    state.problems[id]?.assignedTo === sender && state.problems[id]?.status === 'in-progress') ?? affected;
+}
+
 // Observations are append-only hints from the addressed session. They grant
 // no rights. In particular a queued notification is not an acknowledgment.
 function recordDelivery(state: CellWorkspaceState, command: ReducerCommand): ReducerOutcome {
@@ -528,8 +535,7 @@ function recordDelivery(state: CellWorkspaceState, command: ReducerCommand): Red
     if (stage !== 'queueFailedAt' || message?.failureOf) continue;
     const sender = impact ? next.changes[impact.changeId]?.agentId : message?.agentId;
     if (!sender || sender === command.actorId) continue;
-    const channel = Object.keys(next.problems).sort().find(id =>
-      next.problems[id]?.assignedTo === sender && next.problems[id]?.status === 'in-progress') ?? problemId;
+    const channel = senderChannel(next, sender, problemId);
     const warning: CellChannelMessage = {
       id: `msg:${command.commandId}`, agentId: command.actorId, recipientAgentId: sender, failureOf: noticeId,
       timestamp: command.issuedAt, delivery: { recordedAt: command.issuedAt },
@@ -779,8 +785,20 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
     const data: Record<string, JsonValue> = { impactId: id, disposition, respondedAt: command.issuedAt };
     if (note !== undefined) data.note = note;
     const event: CellEventDraft = { type: 'impact_responded', data };
-    const next = apply(state, event)!;
-    return { ok: true, state: next, events: [event], result: { impact: next.impacts[id] as unknown as JsonValue } };
+    const responded = apply(state, event)!;
+    const sender = state.changes[impact.changeId]?.agentId;
+    if (!sender) return { ok: false, rejection: rejection('NOT_FOUND', 'Missing originating change.') };
+    // Save an ordinary addressed notification atomically with the response.
+    // A sender may already be idle or have a long native turn in progress.
+    // The response body stays on the impact and in the affected channel.
+    const notice = postMessage(responded, { ...command, payload: {
+      problemId: senderChannel(state, sender, impact.targetProblemId), recipientAgentId: sender,
+      content: 'Blocking response recorded for ' + id + ' in ' + impact.targetProblemId +
+        '. Review the response and discussion before clearing. Managed senders can use read_response.',
+    } });
+    if (!notice.ok) return notice;
+    return { ok: true, state: notice.state, events: [event, ...notice.events],
+      result: { impact: notice.state.impacts[id] as unknown as JsonValue } };
   }
 
   const next = structuredClone(state);

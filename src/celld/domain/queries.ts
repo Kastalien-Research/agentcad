@@ -48,7 +48,17 @@ export function query(
       }
       const all = state.channels[problemId] ?? [];
       const limit = typeof payload.limit === 'number' && payload.limit > 0 ? Math.floor(payload.limit) : undefined;
-      const selected = payload.messageId === undefined ? all : all.filter(m => m.id === payload.messageId);
+      let selected = payload.messageId === undefined ? all : all.filter(m => m.id === payload.messageId);
+      // Apply the response filter before the page limit. Unrelated posts
+      // in a busy channel must not displace the recipient's discussion.
+      if (payload.discussionImpactId !== undefined) {
+        const id = payload.discussionImpactId;
+        const impact = typeof id === 'string' ? state.impacts[id] : undefined;
+        if (!impact || impact.targetProblemId !== problemId) {
+          return { ok: false, rejection: rejection('NOT_FOUND', 'Impact not found in this channel.') };
+        }
+        selected = selected.filter(m => m.agentId === impact.targetAgentId && m.content.startsWith('[' + impact.impactId + '] '));
+      }
       const messages = limit === undefined ? selected : selected.slice(-limit);
       return {
         ok: true,
@@ -63,6 +73,13 @@ export function query(
         .filter(i => status === undefined || i.status === status)
         .sort((a, b) => a.detectedAt.localeCompare(b.detectedAt) || a.impactId.localeCompare(b.impactId));
       const result: Record<string, JsonValue> = { impacts: impacts as unknown as JsonValue, count: impacts.length };
+      if (payload.blockingReports === true) {
+        // Independently of the incoming filter, only return open holds
+        // raised by this actor. Never trust a guest-supplied author ID.
+        result.blockingReports = Object.values(state.impacts).filter(i =>
+          i.status === 'pending' && i.severity === 'blocking' &&
+          state.changes[i.changeId]?.agentId === actorId) as unknown as JsonValue;
+      }
       if (payload.channelNotices === 'hook' || payload.channelNotices === 'queue') {
         const notices: JsonValue[] = [];
         for (const [problemId, messages] of Object.entries(state.channels)) {

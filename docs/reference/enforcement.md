@@ -296,6 +296,22 @@ change, replies in the affected channel and responds with `accepted` or
 Only the sender can normally clear it with `acknowledgeImpact`, disposition
 `cleared` and a note. Re-read the impact on a clearance notification.
 
+The cell records the response and a notice to its sender together.
+The notice goes to an active assignment of the sender if one exists,
+otherwise to the affected channel. The response stays on the impact.
+Begin a reply in the affected channel with `[IMPACT_ID] ` so a managed
+sender can retrieve it without receiving unrelated conversations.
+The managed `reply` tool supplies this prefix automatically.
+
+Managed senders use `read_response` and explicitly call `clear_response`
+with a reason if satisfied. The bridge checks the originating change,
+recipient, and current discussion, then reads back the clearance.
+Changing the linked discussion requires another read. An idle managed
+recipient resumes on clearance. A managed sender can end its turn while
+waiting, but the supervisor keeps the worker available until its outgoing
+holds have been cleared. An older Hub without the response query cannot
+accept a blocking report from this bridge.
+
 If a sender is unavailable, the project owner can inspect the response by
 entering `clear IMPACT_ID` on the running verifier’s terminal. The recovery path requires an explanation,
 explicit confirmation and device-owner authentication. The approval covers

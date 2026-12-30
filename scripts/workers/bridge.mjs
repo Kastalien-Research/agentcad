@@ -59,11 +59,24 @@ export const notices = (w, inbox) => inbox.flatMap(i => [i.impactId, ...question
 
 export async function workerInbox(hub, w) {
   const result = await hub("listImpacts", { ...scope(w), targetAgentId: w.agentId, needsAttention: true,
-    problemId: w.problemId, channelNotices: "hook" });
-  const impacts = result.impacts.filter(i => i.targetAgentId === w.agentId && i.targetProblemId === w.problemId &&
-    (i.status === "pending" || questions(w, i).length));
-  return { impacts, messages: channelNotices(result).filter(m => m.problemId === w.problemId) };
+    problemId: w.problemId, channelNotices: "hook", blockingReports: true });
+  const assigned = result.impacts.filter(i => i.targetAgentId === w.agentId && i.targetProblemId === w.problemId);
+  const impacts = assigned.filter(i => i.status === "pending" || questions(w, i).length);
+  const clearances = assigned.filter(i => i.status === "acknowledged" && i.severity === "blocking" && i.clearedBy);
+  const reports = (result.blockingReports ?? []).filter(i =>
+    i.status === "pending" && i.severity === "blocking" && i.targetAgentId !== w.agentId);
+  return { impacts, reports, clearances, messages: channelNotices(result).filter(m => m.problemId === w.problemId) };
 }
+
+// The response and clearance are different edges of the same durable
+// impact. A waiting recipient does not need to run again until release.
+export function wakeKeys(w, { impacts, messages, reports, clearances }) {
+  return [...notices(w, impacts.filter(i => !i.respondedAt || questions(w, i).length)),
+    ...messages.map(m => m.messageId), ...reports.filter(i => i.respondedAt).map(i => "response:" + i.impactId),
+    ...clearances.map(i => "cleared:" + i.impactId)];
+}
+
+export const outstanding = ({ impacts, reports }) => [...impacts, ...reports].map(i => i.impactId);
 
 export async function pending(hub, w) {
   return (await workerInbox(hub, w)).impacts;
@@ -117,6 +130,7 @@ function decisionHook(w, input) {
 export function createBridge(hub, w, save) {
   const read = new Map();
   const opened = new Map();
+  const responses = new Map();
   const channel = async (selector = {}) => (await hub("readChannel", {
     ...scope(w), problemId: w.problemId, limit: 30, ...selector,
   })).messages;
@@ -136,8 +150,9 @@ export function createBridge(hub, w, save) {
         if (blocks.length || notice) {
           w.pending = blocks.map(i => i.impactId);
           save();
-          const reason = [blocks.length ? "Blocking impact. Use read_impact, reply and acknowledge before continuing. " +
-            w.pending.join(" ") : "", notice].filter(Boolean).join("\n");
+          const reason = [blocks.length ? "Blocking impact. Use read_impact, reply and acknowledge once. " +
+            "If already answered, end the turn and wait for sender clearance. " + w.pending.join(" ") : "", notice]
+            .filter(Boolean).join("\n");
           return event === "stop" ? { decision: "block", reason } : { hookSpecificOutput: {
             hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
         }
@@ -183,11 +198,39 @@ export function createBridge(hub, w, save) {
       if (!args.scopes.every(p => inScope(p, w.writeScopes)) || (!args.scopes.length && !w.contractRefs.length)) {
         throw new Error("Report only the assigned changes.");
       }
+      if (args.severity === "blocking") {
+        const check = await hub("listImpacts", { ...scope(w), targetAgentId: w.agentId, blockingReports: true });
+        if (!Array.isArray(check.blockingReports)) throw new Error("This Hub cannot return responses to a managed sender.");
+      }
       return mutate(hub, w, "recordWorkChange", { ...args, contractRefs: w.contractRefs, kind: "implementation" });
     }
-    const inbox = await pending(hub, w);
+    const { impacts: inbox, reports } = await workerInbox(hub, w);
     if (name === "inbox") return inbox;
     const { impactId } = args;
+    if (name === "read_response" || name === "clear_response") {
+      const report = reports.find(i => i.impactId === impactId && i.respondedAt);
+      if (!report) throw new Error("No open response to this worker's report.");
+      const change = await origin(hub, w, report.changeId);
+      if (change.agentId !== w.agentId) throw new Error("This worker did not send the report.");
+      // Derive the channel from the committed impact, never from guest
+      // input. Do not return other conversations in that channel.
+      const messages = (await channel({ problemId: report.targetProblemId, discussionImpactId: impactId })).filter(m =>
+        m.agentId === report.targetAgentId && m.content.startsWith("[" + impactId + "] "));
+      const view = { impact: report, change, messages };
+      if (name === "read_response") {
+        responses.set(impactId, digest(view));
+        return view;
+      }
+      if (responses.get(impactId) !== digest(view)) throw new Error("Read the current response before clearing it.");
+      const result = await mutate(hub, w, "acknowledgeImpact", { ...args, disposition: "cleared" });
+      const saved = await hub("listImpacts", { ...scope(w), targetAgentId: report.targetAgentId, status: "acknowledged" });
+      if (!saved.impacts.some(i => i.impactId === impactId && i.status === "acknowledged" &&
+          i.clearedBy === w.agentId && i.clearanceNote === args.note && i.respondedAt === report.respondedAt)) {
+        throw new Error("Sender clearance could not be verified.");
+      }
+      responses.delete(impactId);
+      return result;
+    }
     const impact = inbox.find(i => i.impactId === impactId);
     if (!impact) throw new Error("No such pending impact for this assignment.");
     const open = questions(w, impact);
@@ -222,7 +265,7 @@ export function createBridge(hub, w, save) {
     }
     if (name === "acknowledge") {
       if (open.length) throw new Error("Answer the open questions before acknowledging this impact.");
-      if (!(await channel()).some(m => m.agentId === w.agentId && m.content.startsWith(prefix))) {
+      if (!(await channel({ discussionImpactId: impactId })).some(m => m.agentId === w.agentId && m.content.startsWith(prefix))) {
         throw new Error("Discuss the impact in its channel first.");
       }
       const result = await mutate(hub, w, "acknowledgeImpact", args);
