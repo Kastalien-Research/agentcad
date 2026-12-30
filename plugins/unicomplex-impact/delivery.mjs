@@ -38,6 +38,7 @@ export async function subscription(db, client, scope, binding, oldCursor) {
     let pending = JSON.parse(row.pending);
     let cursor = row.cursor;
     let wait = 0;
+    let nextReconcile = reconcile;
     if (!pending.length) {
       const page = await client.poll(scope, cursor);
       const changed = cursor !== page.cursor || page.truncated;
@@ -45,8 +46,11 @@ export async function subscription(db, client, scope, binding, oldCursor) {
       // An impact cursor advances across *all* journal entries. Use that
       // same high-water mark for channel wakeups. No second idle poller.
       const inbox = await client.inbox(scope, "queue");
-      reconcile = inbox.messages.length === 8;
-      if (!changed && !inbox.messages.length) return page.wait;
+      nextReconcile = inbox.messages.length === 8;
+      if (!changed && !inbox.messages.length) {
+        reconcile = false;
+        return page.wait;
+      }
       cursor = page.cursor;
       pending = page.truncated ? inbox.impacts.map(({ impactId }) => ({ impactId })) : page.notices;
       pending.push(...inbox.messages);
@@ -69,6 +73,10 @@ export async function subscription(db, client, scope, binding, oldCursor) {
         }
         db.exec("COMMIT");
         if (!committed) return 250;
+        // An existing notice can precede this watcher's initial cursor.
+        // Until its delivery or backlog is durable, a lost lease or a
+        // failed send must retry even if the journal never moves again.
+        reconcile = nextReconcile;
       } catch (error) {
         db.exec("ROLLBACK");
         throw error;
