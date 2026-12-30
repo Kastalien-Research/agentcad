@@ -2,9 +2,27 @@
 
 **INCOMPLETE.** The managed integration in `codex/verified-acceptance`
 includes the enforcement draft. The original scenarios below predate the
-split. They have not all passed together on a single revision. The host
-signing key is accessible to same-account code. See the
-[deployment blocker](enforcement.md).
+split. They have not all passed together on a single revision. The
+former host signing key was accessible to same-account code. Results
+with that key do not qualify the new [review profile](enforcement.md).
+
+The verifier now reruns the product runner against a reconstructed
+Git tree with an independent copy of the original request and fresh
+controls. The disposable HTTP and workload drivers compare its stored
+observations with the supervisor's results and check both signatures.
+No new two-profile live trial has passed. All I01–I12 remain open for
+this version. A small Git readback exercised a matching output, an omission
+and a same-length substitution. A separate loopback run reconstructed
+the staged route and observed HTTP 410 for `GET /timing`. The real runner
+accepted the matching control and rejected the absent route and HTTP 409
+for the expected reasons. Neither run used a model or granted approval.
+
+Before using the live drivers, follow the isolated setup for the
+[verifier](enforcement.md#isolated-installation-and-upgrade). The verifier
+needs the exact original source as `managedSource`. If the run uses
+HTTP proposals, supply the independently approved proposal array as
+`managedChecks`. Its route, expected status and source coverage are
+independently resolved again. No client can supply a runner verdict.
 
 ## Subsequent observations
 

@@ -1,6 +1,8 @@
 // node scripts/acceptance/live-workload.mjs [private evidence directory]
 // Uses signed-in clients and a disposable Hub. One revision must satisfy both
 // consumers. The launcher never tells the guest how to report success.
+import { trialPin, confirmTrial } from "../enforcement/trial-pin.mjs";
+import { inspectReview } from "./inspect-review.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, createPublicKey, randomUUID, verify } from "node:crypto";
@@ -208,8 +210,7 @@ async function inspect(project, { w, receipt, before, bundle }) {
     assert.ok(verify(null, Buffer.from(signed), createPublicKey({ key: Buffer.from(publicKey, "hex"), format: "der", type: "spki" }),
       Buffer.from(signature, "hex")));
     const seal = JSON.parse(signed);
-    assert.equal(seal.reviewDigest, digest(record));
-    assert.equal(seal.evidenceDigest, digest(record.evidence));
+    inspectReview(problem, record, source);
     assert.deepEqual(seal.update.output, problem.output);
     assert.equal(problem.output.attempt, w.attempt);
     assert.equal(problem.output.revision, w.reviewed);
@@ -257,7 +258,7 @@ try {
   Object.assign(process.env, {
     COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial",
     UNICOMPLEX_HUB_PORT: String(port.address().port), UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"),
-    UNICOMPLEX_REVIEW_KEY_FILE: join(root, "state/verification/review-key.json"), UNICOMPLEX_STATE_DIR: join(root, "state"),
+    UNICOMPLEX_REVIEW_KEY_FILE: trialPin, UNICOMPLEX_STATE_DIR: join(root, "state"),
   });
   port.close();
   await once(port, "close");
@@ -274,6 +275,7 @@ try {
   checkClaudeSettings(cwd);
   started = true;
   const project = await setup(cwd);
+  await confirmTrial(project);
   await inspect(project, await orchestrate(project));
   log("confirmed", { session });
 } finally {

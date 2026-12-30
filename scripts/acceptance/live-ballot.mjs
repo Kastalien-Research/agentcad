@@ -1,6 +1,7 @@
 // node scripts/acceptance/live-ballot.mjs [private evidence directory]
 // I06-I08 through the ordinary stdio supervisor. The external ranker is the
 // calling client. Every candidate is a real, independently launched guest.
+import { trialPin, confirmTrial } from "../enforcement/trial-pin.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -211,7 +212,7 @@ try {
   Object.assign(process.env, {
     COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial", UNICOMPLEX_HUB_PORT: port,
     UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"), UNICOMPLEX_STATE_DIR: join(root, "state"),
-    UNICOMPLEX_REVIEW_KEY_FILE: join(root, "state/verification/review-key.json"),
+    UNICOMPLEX_REVIEW_KEY_FILE: trialPin,
   });
   mkdirSync(cwd);
   for (const file of files) writeFileSync(join(cwd, file), placeholder);
@@ -222,6 +223,7 @@ try {
   git("commit", "-qm", "Initial labels");
   started = true;
   project = await setup(cwd);
+  await confirmTrial(project);
   scope = { workspaceId: project.workspaceId, agentId: project.agentId };
   const empty = await connect("");
   db = new DatabaseSync(join(project.state, "acceptance.sqlite"));

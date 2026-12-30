@@ -1,5 +1,6 @@
 // Real stdio supervisor, disposable celld Hub, SandVault and native clients.
 // Never inherit a project location, a Compose project or any Hub credentials.
+import { trialPin, confirmTrial } from "../enforcement/trial-pin.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -26,7 +27,7 @@ await once(server, "listening");
 Object.assign(process.env, {
   COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial",
   UNICOMPLEX_HUB_PORT: String(server.address().port), UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"),
-  UNICOMPLEX_STATE_DIR: join(root, "state"),
+  UNICOMPLEX_STATE_DIR: join(root, "state"), UNICOMPLEX_REVIEW_KEY_FILE: trialPin,
 });
 server.close();
 await once(server, "close");
@@ -58,6 +59,7 @@ try {
   git("add", file);
   git("commit", "-qm", "Initial");
   const project = await setup(cwd);
+  await confirmTrial(project);
   const direct = spawnSync(process.execPath, [supervisor, "run", cwd], { input: JSON.stringify(spec), encoding: "utf8" });
   assert.equal(direct.status, 1, direct.stderr);
   const oneShot = JSON.parse(direct.stdout);

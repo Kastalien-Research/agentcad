@@ -3,7 +3,11 @@
 // caller transcript, reviewer token or private state enters the guest.
 import { execFileSync } from "node:child_process";
 import { userInfo } from "node:os";
-import { readTree, fileRequest } from "../acceptance/files.mjs";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { runner } from "../acceptance/runner.mjs";
+import { readTree, digest } from "../acceptance/files.mjs";
 import { exportTree } from "./snapshot.mjs";
 
 function runGuest() {
@@ -64,13 +68,31 @@ export function exercise(policy, snapshot) {
   });
 }
 
+// Repeat the real runner's complete measurement on a new database owned by
+// the verifier. Neither caller-supplied trials nor an uploaded policy can
+// establish eligibility. The independent run never ranks or accepts.
 export function measureManaged(policy, snapshot) {
-  const { checks } = fileRequest(policy.managedSource);
-  if (!checks.length || checks.some(c => !c.expected)) throw new Error("Unsupported managed requirement.");
-  return checks.map(check => {
-    const actual = readTree(snapshot.dir, snapshot.tree, check.path);
-    const expected = check.expected.slice(1).join("");
-    if (actual !== expected) throw new Error("Independent readback failed.");
-    return { method: check.method, destination: check.path, expected, actual, tree: snapshot.tree };
-  });
+  const state = mkdtempSync(join(policy.state, "qualification-"));
+  let control;
+  try {
+    const request = join(state, "request.txt");
+    writeFileSync(request, policy.managedSource, { flag: "wx", mode: 0o600 });
+    const workers = new Map();
+    control = runner({ cwd: snapshot.dir, state, teamRunId: policy.teamRunId, workspaceId: policy.workspaceId,
+      sourceArgs: ["--request", request, digest(policy.managedSource)] }, workers);
+    if (policy.managedChecks) control.propose({ pin: control.pin, checks: policy.managedChecks });
+    const w = { id: randomUUID(), pin: control.pin, sourceId: control.sourceId, base: snapshot.base,
+      reviewed: snapshot.tree, writeScopes: snapshot.changed };
+    workers.set(w.id, w);
+    if (!control.ready(w)) throw new Error("Independent controls did not qualify every check.");
+    control.measure(w, { head: snapshot.tree });
+    const facts = control.evidence(w);
+    if (!facts?.length || facts.some(f => f.attempt !== w.attempt || f.pin !== w.pin || f.revision !== snapshot.tree)) {
+      throw new Error("The independently measured tree is ineligible.");
+    }
+    return facts;
+  } finally {
+    control?.close();
+    rmSync(state, { recursive: true, force: true });
+  }
 }

@@ -1,5 +1,7 @@
 // Direct use only. Starts its own disposable celld deployment. The native
 // supervisor sees the original request, with no suggested controls or votes.
+import { trialPin, confirmTrial } from "../enforcement/trial-pin.mjs";
+import { inspectReview } from "./inspect-review.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, createPublicKey, randomUUID, verify } from "node:crypto";
@@ -42,7 +44,7 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-http-")));
 const cwd = join(root, "service");
 const request = join(root, "request");
 const state = join(root, "state");
-const publicFile = join(state, "verification/review-key.json");
+const publicFile = trialPin;
 const session = randomUUID();
 const status = () => JSON.parse(execFileSync(process.execPath, [supervisor, "status", cwd], { encoding: "utf8" }));
 const sha = text => createHash("sha256").update(text).digest("hex");
@@ -232,9 +234,7 @@ async function inspect(project, { worker: w, receipt, proposal, review, before }
     assert.equal(report.provider, seal.reviewer);
     assert.equal(report.implementer, seal.implementer);
     assert.equal(report.revision, w.reviewed);
-    assert.equal(report.taskSha256, sha(source));
-    assert.equal(seal.reviewDigest, digest(record));
-    assert.equal(seal.evidenceDigest, digest(evidence));
+    inspectReview(problem, record, source);
     assert.equal(record.worker, w.id);
     assert.equal(evidence.session, w.session);
     assert.deepEqual(evidence.hooks, w.hookTrace);
@@ -276,6 +276,7 @@ try {
   git("commit", "-qm", "Initial");
   checkClaudeSettings(cwd);
   const project = await setup(cwd);
+  await confirmTrial(project);
   assert.deepEqual(status().workers, []);
   const observed = await orchestrate(project);
   await inspect(project, observed);
