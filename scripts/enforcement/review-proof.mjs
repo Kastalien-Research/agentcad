@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual as equal } from "node:util";
 import { acceptanceFor } from "../../plugins/unicomplex-impact/accepted.mjs";
-import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
+import { verified, verifiedRenewal } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { digest, original } from "../acceptance/files.mjs";
 import { managedEvaluator } from "../acceptance/runner.mjs";
 import { managedPolicy } from "./authority.mjs";
@@ -104,7 +104,7 @@ export function retainedProof(policy, pub, problem) {
       "WHERE json_extract(body,'$.prior')=? ORDER BY rowid").iterate(r.id);
     for (const latest of rows) {
       const renewal = { signed: latest.body, signature: latest.seal };
-      const fresh = verified(pub, renewal);
+      const fresh = verifiedRenewal(pub, renewal);
       const result = JSON.parse(latest.packet);
       const same = ["workspaceId", "teamRunId", "agentId", "problemId", "generation", "session", "host",
         "tree", "base", "assignment", "worker", "answer", "attempt", "pin", "supervisor", "manifestId", "scopeId", "sourceId"];

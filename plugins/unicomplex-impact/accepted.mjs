@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual as equal } from "node:util";
-import { verified } from "./verifier.mjs";
+import { verified, verifiedRenewal } from "./verifier.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export const destinationId = (cwd, ref, url) => hash([cwd, ref, url]);
@@ -84,7 +84,7 @@ export function requireEvaluator(origin, current, currentReview, claim, out, a) 
   if (current.evaluator !== origin.evaluator || current.collector !== origin.collector || currentReview?.renewal) {
     // A new inspection can replace only the evaluator comparison. Its
     // signature is checked here too, including inside the Git hook.
-    const r = currentReview?.renewal && verified(currentReview.pub, currentReview.renewal);
+    const r = currentReview?.renewal && verifiedRenewal(currentReview.pub, currentReview.renewal);
     requireFact(r?.version === "uc.inspection/2" && r.kind === "renewal" && r.prior === out.reviewId &&
       r.id !== r.prior && r.report.runId === r.id && r.report.approved === true && r.host === claim.implementer &&
       r.report.provider === claim.reviewer && r.report.provider !== r.host &&

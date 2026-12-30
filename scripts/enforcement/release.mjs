@@ -13,7 +13,8 @@ import { authority } from "./key.mjs";
 import { checkSettings, livePolicy, retainedProof, reviewedResult, settingsId } from "./review-proof.mjs";
 import { compareApplications, exercise } from "./observer.mjs";
 import { destination } from "../../plugins/unicomplex-impact/accepted.mjs";
-import { checkOutgoing } from "../../plugins/unicomplex-impact/outgoing.mjs";
+import { checkOutgoing, outgoing } from "../../plugins/unicomplex-impact/outgoing.mjs";
+import { ownerBase } from "./snapshot.mjs";
 import { applyAccepted, bindAccepted, deliveryTarget, publishAccepted } from "./publication.mjs";
 
 const unverified = () => { throw new Error("UNVERIFIED. Re-run the live assignment and obtain independent review for this exact output."); };
@@ -54,7 +55,15 @@ export function releaseHook(project, gate, journal) {
         (w.destinationId !== undefined && w.destinationId !== (target?.targetId ?? null))) {
       throw new Error("The checkout, feature branch or origin changed since dispatch.");
     }
-    if (target) await checkOutgoing(project, target, pub);
+    // Owner admission is permission to work on that exact local base.
+    // It never exempts a commit from the apply, push or Git hook checks.
+    delete w.localBaseNotice;
+    if (target && ownerBase(policy, w.base)) {
+      if (outgoing(project.cwd, target).length) {
+        w.localBaseNotice = "Local work permitted on the owner-approved base " + w.base +
+          ". Applying or pushing requires the unpublished parent to be accepted or already on origin.";
+      }
+    } else if (target) await checkOutgoing(project, target, pub);
     w.destinationId = target?.targetId ?? null;
   }
   const binding = w => [w.id, w.problemId, w.agentId, w.generation, w.client, w.session, w.destinationId,

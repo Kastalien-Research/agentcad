@@ -44,6 +44,14 @@ export function verified(pub, { signed, signature }) {
   return JSON.parse(signed);
 }
 
+export function verifiedRenewal(pub, envelope) {
+  try { return verified(pub, envelope); }
+  catch (error) {
+    if (error instanceof SyntaxError) throw new Error("The signed renewal is not valid JSON.");
+    throw new Error("The renewal signature did not match the deployed verifier key.");
+  }
+}
+
 export async function ask(authority, query) {
   const body = Buffer.from(JSON.stringify(query));
   if (body.length > 12 * 1024 * 1024) throw new Error("Review request exceeds 12 MiB.");
@@ -73,7 +81,7 @@ export async function ask(authority, query) {
     req.on("error", reject);
     req.end(body);
   });
-  const record = verified(authority.pub, envelope);
+  const record = query.method === "renew" ? verifiedRenewal(authority.pub, envelope) : verified(authority.pub, envelope);
   if (record.version !== ({ binding: "uc.binding/2", inspect: "uc.inspection/2", renew: "uc.inspection/2", finish: "uc.review/2",
     permit: "uc.permit/2", publication: "uc.main-history/1" })[query.method]) invalid();
   return { envelope, record };

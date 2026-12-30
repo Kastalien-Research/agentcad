@@ -140,6 +140,11 @@ task result, acceptance or permission to publish follows from this action.
 It works for a manual merge that shares history with the initial pin.
 Launch a new worker on the admitted commit. Its own reviewed change must
 have just that parent. A worker cannot include a merge in its submission.
+If the personal commit is still private, worker status includes
+`localBaseNotice`. The supervisor can work on that exact base and obtain
+review. Applying and publishing the result still require the parent to
+have its own acceptance or to be reachable on origin. Owner admission
+alone cannot publish a personal commit.
 For a large local history beyond the import limit, use protected main.
 
 If the supervisor breaks, close its sessions and pause that project's
