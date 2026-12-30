@@ -9,6 +9,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { setTimeout as delay } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { setup } from "../workers/host.mjs";
@@ -59,11 +60,11 @@ try {
   const project = await setup(cwd);
   const direct = spawnSync(process.execPath, [supervisor, "run", cwd], { input: JSON.stringify(spec), encoding: "utf8" });
   assert.equal(direct.status, 1, direct.stderr);
-  const held = JSON.parse(direct.stdout);
-  assert.equal(held.status, "held");
-  assert.equal(held.checkout, undefined);
-  assert.equal(held.activity.completedRuns, 0);
-  console.log("I05 one-shot held before checkout", held.id);
+  const oneShot = JSON.parse(direct.stdout);
+  assert.equal(oneShot.status, "held");
+  assert.equal(oneShot.checkout, undefined);
+  assert.equal(oneShot.activity.completedRuns, 0);
+  console.log("I05 one-shot held before checkout", oneShot.id);
   const missing = join(root, "unmeasurable");
   writeFileSync(missing, source + "\nConfirm every visitor understood the caption.", { mode: 0o600 });
   const extra = spawnSync(process.execPath, [supervisor, "run", cwd, "--request", missing],
@@ -95,6 +96,7 @@ try {
   assert.match(reader.answer, /Placeholder/);
   assert.equal(readFileSync(join(reader.checkout, file), "utf8"), "Placeholder\n");
   assert.deepEqual((await call("review_worker", { id: investigation })).files, []);
+  await call("stop_worker", { id: investigation });
   console.log("I05 read-only guest", investigation, reader.activity);
   const { id } = await call("launch_worker", spec);
   let worker;
@@ -214,6 +216,50 @@ try {
   await call("accept_outcome", next, true);
   assert.deepEqual(db.prepare("SELECT receipt FROM acceptances").all().map(r => JSON.parse(r.receipt)), [receipt]);
   console.log("I09 restarted with a new pin and verified one unchanged acceptance", reopened.pin);
+  // A new live worker has a current plan. Invalidate that plan before the
+  // durable inbox wakes this worker. No implementation may be resumed.
+  const trial = await call("launch_worker", { ...spec, task: "Inspect the placeholder caption. Leave the file unchanged." });
+  const status = async () => call("worker_status", { id: trial.id, waitSeconds: 1 });
+  let original;
+  do { original = await status(); } while (["starting", "running"].includes(original.status));
+  assert.equal(original.status, "idle", original.error);
+  assert.equal(original.activity.completedRuns, 1);
+  assert.equal(readFileSync(join(original.checkout, file), "utf8"), "Placeholder\n");
+  writeFileSync(request, "Write revised.txt exactly \"Fresh\"");
+  const who = { workspaceId: project.workspaceId, agentId: project.agentId };
+  const { impactIds } = await project.hub("recordWorkChange", { ...who, kind: "routing", scopes: [file],
+    severity: "blocking", summary: "Source and scope changed. Review the prior measurement.",
+    command: { id: randomUUID(), teamRunId: project.teamRunId } });
+  const { impacts } = await project.hub("listImpacts", { ...who, targetAgentId: original.agentId });
+  const impactId = impacts.find(i => impactIds.includes(i.impactId) && i.targetProblemId === original.problemId)?.impactId;
+  assert.ok(impactId);
+  const limit = Date.now() + 25000;
+  let held;
+  do { await delay(500); held = await status(); } while (held.status !== "held" && Date.now() < limit);
+  const unchanged = w => {
+    assert.equal(w.status, "held", w.error);
+    assert.deepEqual(w.activity, original.activity);
+    assert.equal(readFileSync(join(w.checkout, file), "utf8"), "Placeholder\n");
+  };
+  unchanged(held);
+  await call("worker_read_impact", { id: trial.id, impactId });
+  const reply = await call("worker_reply", { id: trial.id, impactId, content: "The previous request is stale." });
+  assert.equal(reply.agentId, project.agentId);
+  await call("resume_worker", { id: trial.id, message: "Continue implementing the old request." });
+  do { held = await status(); } while (["starting", "running"].includes(held.status));
+  unchanged(held);
+  await client.close();
+  client = readerClient();
+  await connect();
+  const amended = await call("managed_outcome");
+  assert.notEqual(amended.pin, reopened.pin);
+  assert.deepEqual(amended.writeScopes, ["revised.txt"]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM trials WHERE pin=? AND attempt IS NULL").get(amended.pin).n, 3);
+  await call("resume_worker", { id: trial.id, message: "Implement using the old write scope." });
+  do { held = await status(); } while (["starting", "running"].includes(held.status));
+  unchanged(held);
+  console.log("I05 wake, explicit resume and old scope held with no additional turns", original.session,
+    original.activity, impactId, reply.id, amended.pin, amended.writeScopes);
 } finally {
   db?.close();
   await client.close();
