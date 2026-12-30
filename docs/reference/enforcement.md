@@ -398,6 +398,7 @@ in a private evidence directory. Protect the directory from other users.
 | `node scripts/enforcement/live-git-relocation.mjs /private/evidence` | Previously generated hooks, script commits that skip pre-commit, missing runtime, moved checker, explicit recovery and preservation of the staged tree and custom hooks |
 | `node scripts/enforcement/live-owner.mjs /private/evidence` | Operator-only macOS clearance and withdrawal on a disposable managed Hub, distinct signatures and unchanged task. Add `--negative-only` to exercise only refusals. |
 | `node scripts/live-workers.mjs` | Two real guest clients, Decision Wiki holds, deletion, restart, discussion, denied unverified closure |
+| `node scripts/live-workers.mjs --handoff` | Both managed sender and recipient directions, one native turn at a time. The driver restarts the supervisor between response and clearance, runs its usual inbox reconciliation, checks the resumed sessions and original trees, and verifies neither task was completed. |
 
 The continuity driver checks both existing profiles before acquiring a
 single-trial lock. It prepares a new mirror, private request and key and
