@@ -270,6 +270,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
         throw new Error("Resolution could not be verified.");
       }
       w.status = "finished";
+      w.completionSignature = update.completion.signature;
       delete w.decisionRequest;
       return status(w);
     } finally {
@@ -306,10 +307,18 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   async function accept(selected) {
     const w = get(selected.candidate.id);
     await project.verify();
+    let confirmed = false;
+    if (w.status === "finished" && w.completionSignature) {
+      const { problems } = await hub("listProblems", { workspaceId, agentId: w.agentId });
+      confirmed = problems.some(p => p.id === w.problemId && p.assignedTo === w.agentId &&
+        p.status === "resolved" && p.output?.attempt === selected.candidate.attempt &&
+        p.output?.revision === selected.candidate.revision && p.output?.pin === selected.pin &&
+        p.completion?.signature === w.completionSignature);
+    }
     const current = await sv.prepare(w);
     if ((await pending(hub, w)).length) throw new Error("Pending impacts.");
     return gate.accept(selected, () => !!release.requireCurrent(w) && !closing && !active.has(w.id) &&
-      ["idle", "stopped", "finished"].includes(w.status) && !current.dirty && current.head === w.reviewed &&
+      confirmed && w.status === "finished" && !current.dirty && current.head === w.reviewed &&
       current.head === selected.candidate.revision && !w.decisionRequest &&
       !wikiFor(w)?.review("sv-" + w.id + "-" + w.session, w.reviewedFiles ?? []).length);
   }

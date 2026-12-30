@@ -1,7 +1,9 @@
 # Managed acceptance evidence
 
 **INCOMPLETE.** The checks below ran on the working tree of
-`codex/restore-enforcement`, based on `55d5a7df6d1ec7857bd76cd7bb82e75a10ff5658`.
+`codex/restore-enforcement` before the split into two drafts. The managed
+integration is now on `codex/verified-acceptance`, based on the enforcement
+checkpoint `83b73ddc13fe64b67c7919d623b29bd0e4bbf6d8`.
 That base alone does not contain these changes. Record the tested revision and
 read back the saved results before assigning any product PASS.
 

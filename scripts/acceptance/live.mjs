@@ -121,6 +121,9 @@ try {
   assert.equal(choice.candidate.id, id);
   const { selected } = await call("nominate_outcome", choice);
   assert.deepEqual(selected, choice);
+  await call("accept_outcome", choice, true);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM acceptances").get().n, 0);
+  console.log("I10 nomination without verified Hub assignment refused.");
   // Withhold an actual measurement, not a simulated failed answer.
   assert.equal(db.prepare("DELETE FROM trials WHERE attempt=?").run(choice.candidate.attempt).changes, 1);
   await call("accept_outcome", choice, true);
