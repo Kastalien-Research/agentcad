@@ -162,10 +162,10 @@ async function startHttpServer() {
   };
 
   // Bridge the in-process ThoughtEmitter onto the same SSE stream under the
-  // 'thought' source. All three emitter shapes collapse to one event type; the
+  // 'thought' source. Additions and revisions share one event type. The
   // variant travels in `data.kind`. Thought events belong to the local
   // workspace — the emitter is process-wide and carries no workspace of its own.
-  const bridgeThought = (kind: 'added' | 'revised' | 'branched') =>
+  const bridgeThought = (kind: 'added' | 'revised') =>
     (payload: { sessionId: string; thought: { thoughtNumber: number; thoughtType?: string } }) => {
       eventStream.broadcast({
         source: 'thought',
@@ -183,7 +183,6 @@ async function startHttpServer() {
 
   thoughtEmitter.on('thought:added', bridgeThought('added'));
   thoughtEmitter.on('thought:revised', bridgeThought('revised'));
-  thoughtEmitter.on('thought:branched', bridgeThought('branched'));
 
   // Celld composition (RFC 0001): ONE process-shared filesystem handler.
   // When HUB_CELLD_ENDPOINTS is configured, wrap it in the routed handler so

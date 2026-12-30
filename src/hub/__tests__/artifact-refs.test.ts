@@ -19,7 +19,7 @@ describe('Artifact refs', () => {
     thoughtStore = createInMemoryThoughtStore();
     const identity = createIdentityManager(storage);
     const workspace = createWorkspaceManager(storage, thoughtStore);
-    const problems = createProblemsManager(storage, thoughtStore);
+    const problems = createProblemsManager(storage);
     channels = createChannelsManager(storage);
 
     const alice = await identity.register({ name: 'alice' });
@@ -30,17 +30,6 @@ describe('Artifact refs', () => {
       description: '...',
     });
     workspaceId = ws.workspaceId;
-
-    // Seed 5 thoughts
-    for (let i = 1; i <= 5; i++) {
-      await thoughtStore.saveThought(ws.mainSessionId, {
-        thought: `thought ${i}`,
-        thoughtNumber: i,
-        totalThoughts: 5,
-        nextThoughtNeeded: i < 5,
-        timestamp: new Date().toISOString(),
-      });
-    }
 
     // Create a problem (which also creates a channel)
     const p = await problems.createProblem(aliceId, {

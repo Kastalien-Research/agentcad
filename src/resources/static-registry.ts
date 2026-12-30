@@ -96,7 +96,7 @@ export const STATIC_RESOURCES: StaticResourceDef[] = [
     key: "parallel-verification-guide",
     name: "Parallel Verification Guide",
     uri: "thoughtbox://guidance/parallel-verification",
-    description: "Workflow for parallel hypothesis exploration using Thoughtbox branching",
+    description: "Compare competing explanations and record evidence in one session",
     mimeType: "text/markdown",
   },
 ];

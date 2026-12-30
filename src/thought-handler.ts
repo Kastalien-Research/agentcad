@@ -1,3 +1,4 @@
+import { assertLinearThought } from "./persistence/storage.js";
 import { PATTERNS_COOKBOOK } from "./resources/patterns-cookbook-content.js";
 import {
   InMemoryStorage,
@@ -20,8 +21,6 @@ export interface ThoughtData {
   totalThoughts?: number;
   isRevision?: boolean;
   revisesThought?: number;
-  branchFromThought?: number;
-  branchId?: string;
   needsMoreThoughts?: boolean;
   includeGuide?: boolean;
   nextThoughtNeeded: boolean;
@@ -47,8 +46,6 @@ export interface ThoughtData {
 }
 
 export class ThoughtHandler {
-  private thoughtHistory: ThoughtData[] = [];
-  private branches: Record<string, ThoughtData[]> = {};
   private disableThoughtLogging: boolean;
   private patternsCookbook: string;
 
@@ -111,7 +108,7 @@ export class ThoughtHandler {
   /**
    * Load an existing session (restores thought history)
    */
-  async loadSession(sessionId: string): Promise<void> {
+  async loadSession(sessionId: string) {
     const session = await this.storage.getSession(sessionId);
     if (!session) throw new Error(`Session ${sessionId} not found in database`);
 
@@ -128,44 +125,13 @@ export class ThoughtHandler {
       );
     }
 
+    const position = await this.storage.getAppendPosition(sessionId);
+    const lastThought = position.lastThoughtNumber
+      ? await this.storage.getThought(sessionId, position.lastThoughtNumber)
+      : null;
+    const updated = await this.storage.updateSession(sessionId, { lastAccessedAt: new Date() });
     this.currentSessionId = sessionId;
-
-    // Load thoughts into memory
-    try {
-      const thoughts = await this.storage.getThoughts(sessionId);
-      this.thoughtHistory = thoughts.map((t) => ({
-        thought: t.thought,
-        thoughtNumber: t.thoughtNumber,
-        totalThoughts: t.totalThoughts,
-        nextThoughtNeeded: t.nextThoughtNeeded,
-        isRevision: t.isRevision,
-        revisesThought: t.revisesThought,
-        branchFromThought: t.branchFromThought,
-        branchId: t.branchId,
-        needsMoreThoughts: t.needsMoreThoughts,
-        includeGuide: t.includeGuide,
-        thoughtType: t.thoughtType,
-        confidence: t.confidence,
-        options: t.options,
-        actionResult: t.actionResult,
-        beliefs: t.beliefs,
-        assumptionChange: t.assumptionChange,
-        contextData: t.contextData,
-        progressData: t.progressData,
-        receiptData: t.receiptData,
-      }));
-
-      // Update lastAccessedAt
-      await this.storage.updateSession(sessionId, {
-        lastAccessedAt: new Date(),
-      });
-    } catch (err) {
-      // Clear the session ID if loading failed
-      this.currentSessionId = null;
-      throw new Error(
-        `Failed to load session ${sessionId}: ${(err as Error).message}`
-      );
-    }
+    return { session: updated, lastThought, ...position };
   }
 
   /**
@@ -183,7 +149,7 @@ export class ThoughtHandler {
     }
 
     // Get linked export data
-    const exportData = await (this.storage as any).toLinkedExport(sessionId);
+    const exportData = await this.storage.toLinkedExport(sessionId);
 
     // Export to filesystem
     const exporter = new SessionExporter();
@@ -196,101 +162,13 @@ export class ThoughtHandler {
     };
   }
 
-  /**
-   * SIL-103: Restore handler state from an existing session
-   *
-   * When MCP connection resets, this method fully restores:
-   * - thoughtHistory (all thoughts)
-   * - branches (all branching data)
-   * - currentSessionId
-   *
-   * Note: currentThoughtNumber is calculated from thoughtHistory on each thought,
-   * so we just need to restore the history and the auto-assignment (SIL-102) handles the rest.
-   *
-   * Called by gateway when load_context specifies an existing session.
-   *
-   * @param sessionId - Session to restore from
-   * @returns Restoration summary for confirmation
-   */
-  async restoreFromSession(sessionId: string): Promise<{
-    thoughtCount: number;
-    currentThoughtNumber: number;
-    branchCount: number;
-    restored: boolean;
-  }> {
-    // 1. Verify session exists
-    const session = await this.storage.getSession(sessionId);
-    if (!session) {
-      throw new Error(`Session not found: ${sessionId}`);
-    }
-
-    // 2. Load all thoughts from storage (main chain)
-    const thoughts = await this.storage.getThoughts(sessionId);
-
-    // 3. Restore thought history
-    // Note: storage returns PersistentThoughtData, we map to local ThoughtData
-    this.thoughtHistory = thoughts.map((t) => ({
-      thought: t.thought,
-      thoughtNumber: t.thoughtNumber,
-      totalThoughts: t.totalThoughts ?? t.thoughtNumber,
-      nextThoughtNeeded: t.nextThoughtNeeded,
-      branchId: t.branchId,
-      branchFromThought: t.branchFromThought,
-      isRevision: t.isRevision,
-      revisesThought: t.revisesThought,
-      thoughtType: t.thoughtType,
-      confidence: t.confidence,
-      options: t.options,
-      actionResult: t.actionResult,
-      beliefs: t.beliefs,
-      assumptionChange: t.assumptionChange,
-      contextData: t.contextData,
-      progressData: t.progressData,
-      receiptData: t.receiptData,
-    }));
-
-    // 4. Calculate current thought number (max in main chain)
-    // This is computed, not stored - SIL-102 auto-assignment will use this
-    const mainChainThoughts = this.thoughtHistory.filter(t => !t.branchId);
-    const currentThoughtNumber = mainChainThoughts.length > 0
-      ? Math.max(...mainChainThoughts.map(t => t.thoughtNumber ?? 0))
-      : 0;
-
-    // 5. Restore branches
-    this.branches = {};
-    for (const thought of this.thoughtHistory) {
-      if (thought.branchId) {
-        if (!this.branches[thought.branchId]) {
-          this.branches[thought.branchId] = [];
-        }
-        this.branches[thought.branchId].push(thought);
-      }
-    }
-
-    // 6. Set session ID
-    this.currentSessionId = sessionId;
-
-    // 7. Log restoration
-    const branchCount = Object.keys(this.branches).length;
-    console.log(`[SIL-103] Restored session ${sessionId}: ${thoughts.length} thoughts, current #${currentThoughtNumber}, ${branchCount} branches`);
-
-    return {
-      thoughtCount: thoughts.length,
-      currentThoughtNumber,
-      branchCount,
-      restored: true,
-    };
-  }
-
   private validateThoughtData(input: unknown): ThoughtData & { thoughtNumber: number; totalThoughts: number } {
+    if (!input || typeof input !== "object") throw new Error("Expected a thought object");
     const data = input as Record<string, unknown>;
+    assertLinearThought(data);
 
     if (!data.thought || typeof data.thought !== "string") {
       throw new Error("Invalid thought: must be a string");
-    }
-    // SIL-102: thoughtNumber is now optional - if provided, must be a number
-    if (data.thoughtNumber !== undefined && typeof data.thoughtNumber !== "number") {
-      throw new Error("Invalid thoughtNumber: when provided, must be a number");
     }
     // SIL-102: totalThoughts is now optional - if provided, must be a number
     if (data.totalThoughts !== undefined && typeof data.totalThoughts !== "number") {
@@ -300,38 +178,9 @@ export class ThoughtHandler {
       throw new Error("Invalid nextThoughtNeeded: must be a boolean");
     }
 
-    // Validate branching: branchId requires branchFromThought
-    // branchId is a structural fork identifier, not a category/tag
-    if (data.branchId && !data.branchFromThought) {
-      throw new Error(
-        "branchId requires branchFromThought. " +
-        "Branching creates an alternative reasoning path from a specific thought. " +
-        "Use branchFromThought to specify which thought number you're forking from. " +
-        "Example: { branchFromThought: 5, branchId: 'approach-a' }"
-      );
-    }
-
-    // SIL-102: Auto-assign thoughtNumber if not provided
-    // Calculate next thought number from history (main chain thoughts only)
-    // If no active session, history is stale from a previous session — start at 1
-    let thoughtNumber = data.thoughtNumber as number | undefined;
-    if (thoughtNumber === undefined) {
-      if (this.currentSessionId) {
-        const mainChainThoughts = this.thoughtHistory.filter(t => !t.branchId);
-        thoughtNumber = mainChainThoughts.length === 0
-          ? 1
-          : Math.max(...mainChainThoughts.map(t => t.thoughtNumber ?? 0)) + 1;
-      } else {
-        // Placeholder — will be reassigned after session create/restore
-        thoughtNumber = -1;
-      }
-    }
-
-    // SIL-102: Auto-assign totalThoughts if not provided (set to current thoughtNumber)
-    let totalThoughts = data.totalThoughts as number | undefined;
-    if (totalThoughts === undefined) {
-      totalThoughts = thoughtNumber;
-    }
+    // Resolve omitted numbers against storage after the session is selected.
+    const thoughtNumber = (data.thoughtNumber as number | undefined) ?? 0;
+    const totalThoughts = (data.totalThoughts as number | undefined) ?? thoughtNumber;
 
     // AUDIT-001: thoughtType defaults to 'reasoning' if not provided
     const thoughtType = (data.thoughtType as ThoughtData['thoughtType']) ?? 'reasoning';
@@ -344,10 +193,8 @@ export class ThoughtHandler {
       thoughtNumber,
       totalThoughts,
       nextThoughtNeeded: data.nextThoughtNeeded,
-      isRevision: data.isRevision as boolean | undefined,
+      isRevision: data.revisesThought !== undefined ? true : data.isRevision as boolean | undefined,
       revisesThought: data.revisesThought as number | undefined,
-      branchFromThought: data.branchFromThought as number | undefined,
-      branchId: data.branchId as string | undefined,
       needsMoreThoughts: data.needsMoreThoughts as boolean | undefined,
       includeGuide: data.includeGuide as boolean | undefined,
       // Session metadata
@@ -570,8 +417,6 @@ export class ThoughtHandler {
       thought,
       isRevision,
       revisesThought,
-      branchFromThought,
-      branchId,
     } = thoughtData;
 
     let prefix = "";
@@ -580,9 +425,6 @@ export class ThoughtHandler {
     if (isRevision) {
       prefix = "🔄 Revision";
       context = ` (revising thought ${revisesThought})`;
-    } else if (branchFromThought) {
-      prefix = "🌿 Branch";
-      context = ` (from thought ${branchFromThought}, ID: ${branchId})`;
     } else {
       prefix = "💭 Thought";
       context = "";
@@ -626,22 +468,10 @@ export class ThoughtHandler {
     try {
       const validatedInput = this.validateThoughtData(input);
 
-      // ADR-EPI-01 / M1-stripped: captured session title for the goal-echo
-      // field on every thought response. Populated when the session is fetched
-      // for persistence below; remains undefined for the (rare) caller path
-      // that bypasses persistence.
-      let goalForResponse: string | undefined;
-
-      if (validatedInput.thoughtNumber > validatedInput.totalThoughts) {
-        validatedInput.totalThoughts = validatedInput.thoughtNumber;
-      }
-
       // If caller provides a sessionTitle while a session is active,
       // they intend to start a new session. Close the current one first.
       if (this.currentSessionId && validatedInput.sessionTitle) {
         this.currentSessionId = null;
-        this.thoughtHistory = [];
-        this.branches = {};
       }
 
       // Create or resume session on first thought (if no session active)
@@ -665,13 +495,7 @@ export class ThoughtHandler {
         await this.storage.createRun({
           sessionId: session.id,
         });
-        if (isNewSession) {
-          this.currentSessionId = session.id;
-          this.thoughtHistory = [];
-          this.branches = {};
-        } else {
-          await this.restoreFromSession(session.id);
-        }
+        this.currentSessionId = session.id;
 
         if (isNewSession) {
           // Emit session started event (fire-and-forget)
@@ -693,190 +517,89 @@ export class ThoughtHandler {
         }
       }
 
-      // Deferred SIL-102: assign thoughtNumber after session restore
-      if (validatedInput.thoughtNumber < 1) {
-        const mainChainThoughts = this.thoughtHistory.filter(t => !t.branchId);
-        validatedInput.thoughtNumber = mainChainThoughts.length === 0
-          ? 1
-          : Math.max(...mainChainThoughts.map(t => t.thoughtNumber ?? 0)) + 1;
-        if (validatedInput.thoughtNumber > validatedInput.totalThoughts) {
-          validatedInput.totalThoughts = validatedInput.thoughtNumber;
-        }
+      const session = await this.storage.getSession(this.currentSessionId);
+      if (!session) {
+        throw new Error(`Session ${this.currentSessionId} no longer exists. Please start a new session.`);
       }
+      const goalForResponse = session.title;
+      const { lastThoughtNumber, nextThoughtNumber, thoughtCount } = await this.storage.getAppendPosition(session.id);
+      if (validatedInput.thoughtNumber < 1) validatedInput.thoughtNumber = nextThoughtNumber;
+      validatedInput.totalThoughts = Math.max(validatedInput.totalThoughts, validatedInput.thoughtNumber);
+      const thoughtHistoryLength = thoughtCount + 1;
 
-      // Track if this thought creates a new branch (used for resource_link in response)
-      const isNewBranch = validatedInput.branchFromThought &&
-                          validatedInput.branchId &&
-                          !this.branches[validatedInput.branchId];
+      const thoughtData: PersistentThoughtData = {
+        thought: validatedInput.thought,
+        thoughtNumber: validatedInput.thoughtNumber,
+        totalThoughts: validatedInput.totalThoughts,
+        nextThoughtNeeded: validatedInput.nextThoughtNeeded,
+        isRevision: validatedInput.isRevision,
+        revisesThought: validatedInput.revisesThought,
+        needsMoreThoughts: validatedInput.needsMoreThoughts,
+        includeGuide: validatedInput.includeGuide,
+        timestamp: new Date().toISOString(),
+        // Operations mode: structured thought type (validated as required in validateThoughtData)
+        thoughtType: validatedInput.thoughtType!,
+        // AUDIT-001: Structured metadata fields
+        confidence: validatedInput.confidence,
+        options: validatedInput.options,
+        actionResult: validatedInput.actionResult,
+        beliefs: validatedInput.beliefs,
+        assumptionChange: validatedInput.assumptionChange,
+        contextData: validatedInput.contextData,
+        progressData: validatedInput.progressData,
+        receiptData: validatedInput.receiptData,
+        // Multi-agent attribution (optional)
+        agentId: validatedInput.agentId,
+        agentName: validatedInput.agentName,
+      };
 
-      // Persist to storage if session is active
-      if (this.currentSessionId) {
-        // Validate session exists before persisting
-        const sessionExists = await this.storage.getSession(this.currentSessionId);
-        // ADR-EPI-01 / M1-stripped: capture title for goal echo on the response.
-        if (sessionExists?.title) {
-          goalForResponse = sessionExists.title;
-        }
-        if (!sessionExists) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify(
-                  {
-                    error: `Session ${this.currentSessionId} no longer exists. It may have been deleted or the session ID is corrupted. Please start a new reasoning session by using thoughtNumber: 1.`,
-                    status: "failed",
-                    sessionId: this.currentSessionId,
-                  },
-                  null,
-                  2
-                ),
-              },
-            ],
-            isError: true,
-          };
-        }
+      await this.storage.saveThought(session.id, thoughtData);
 
-        // Calculate updated counts for session metadata BEFORE any persistence
-        // This ensures we know what the final state will be
-        const isBranchThought = !!validatedInput.branchId;
-        const newThoughtCount = isBranchThought
-          ? this.thoughtHistory.filter(t => !t.branchId).length
-          : this.thoughtHistory.filter(t => !t.branchId).length + 1;
+      // Fire-and-forget event emission
+      // This block NEVER throws - failures are logged and swallowed
+      if (thoughtEmitter.hasListeners()) {
+        const thoughtId = `${session.id}-${validatedInput.thoughtNumber}`;
 
-        const willCreateNewBranch = validatedInput.branchFromThought &&
-                                    validatedInput.branchId &&
-                                    !this.branches[validatedInput.branchId];
-        const newBranchCount = willCreateNewBranch
-          ? Object.keys(this.branches).length + 1
-          : Object.keys(this.branches).length;
-
-        const thoughtData: PersistentThoughtData = {
-          thought: validatedInput.thought,
+        const emittedThought: EmittedThought = {
+          id: thoughtId,
           thoughtNumber: validatedInput.thoughtNumber,
           totalThoughts: validatedInput.totalThoughts,
+          thought: validatedInput.thought,
           nextThoughtNeeded: validatedInput.nextThoughtNeeded,
+          timestamp: thoughtData.timestamp,
           isRevision: validatedInput.isRevision,
           revisesThought: validatedInput.revisesThought,
-          branchFromThought: validatedInput.branchFromThought,
-          branchId: validatedInput.branchId,
-          needsMoreThoughts: validatedInput.needsMoreThoughts,
-          includeGuide: validatedInput.includeGuide,
-          timestamp: new Date().toISOString(),
-          // Operations mode: structured thought type (validated as required in validateThoughtData)
-          thoughtType: validatedInput.thoughtType!,
-          // AUDIT-001: Structured metadata fields
+          thoughtType: validatedInput.thoughtType,
           confidence: validatedInput.confidence,
           options: validatedInput.options,
           actionResult: validatedInput.actionResult,
           beliefs: validatedInput.beliefs,
           assumptionChange: validatedInput.assumptionChange,
           contextData: validatedInput.contextData,
-          progressData: validatedInput.progressData,
-          receiptData: validatedInput.receiptData,
-          // Multi-agent attribution (optional)
-          agentId: validatedInput.agentId,
-          agentName: validatedInput.agentName,
         };
 
-        // Perform ALL persistence operations BEFORE updating in-memory state
-        // This ensures consistency: if any persistence fails, in-memory state remains unchanged
-        if (validatedInput.branchId) {
-          await this.storage.saveBranchThought(
-            this.currentSessionId,
-            validatedInput.branchId,
-            thoughtData
-          );
-        } else {
-          await this.storage.saveThought(this.currentSessionId, thoughtData);
-        }
+        const parentId = lastThoughtNumber
+          ? `${this.currentSessionId}-${lastThoughtNumber}`
+          : null;
 
-        // Update session metadata
-        await this.storage.updateSession(this.currentSessionId, {
-          thoughtCount: newThoughtCount,
-          branchCount: newBranchCount,
-        });
-
-        // Update in-memory state AFTER all persistence operations succeed
-        this.thoughtHistory.push(validatedInput);
-
-        if (validatedInput.branchFromThought && validatedInput.branchId) {
-          if (!this.branches[validatedInput.branchId]) {
-            this.branches[validatedInput.branchId] = [];
+        try {
+          if (validatedInput.isRevision && validatedInput.revisesThought) {
+            thoughtEmitter.emitThoughtRevised({
+              sessionId: this.currentSessionId,
+              thought: emittedThought,
+              parentId,
+              originalThoughtNumber: validatedInput.revisesThought,
+            });
+          } else {
+            thoughtEmitter.emitThoughtAdded({
+              sessionId: this.currentSessionId,
+              thought: emittedThought,
+              parentId,
+            });
           }
-          this.branches[validatedInput.branchId].push(validatedInput);
-        }
-
-        // Fire-and-forget event emission
-        // This block NEVER throws - failures are logged and swallowed
-        if (thoughtEmitter.hasListeners()) {
-          // Generate unique ID - include branchId for branch thoughts to prevent collisions
-          const thoughtId = validatedInput.branchId
-            ? `${this.currentSessionId}-${validatedInput.branchId}-${validatedInput.thoughtNumber}`
-            : `${this.currentSessionId}-${validatedInput.thoughtNumber}`;
-
-          const emittedThought: EmittedThought = {
-            id: thoughtId,
-            thoughtNumber: validatedInput.thoughtNumber,
-            totalThoughts: validatedInput.totalThoughts,
-            thought: validatedInput.thought,
-            nextThoughtNeeded: validatedInput.nextThoughtNeeded,
-            timestamp: thoughtData.timestamp,
-            isRevision: validatedInput.isRevision,
-            revisesThought: validatedInput.revisesThought,
-            branchId: validatedInput.branchId,
-            branchFromThought: validatedInput.branchFromThought,
-            thoughtType: validatedInput.thoughtType,
-            confidence: validatedInput.confidence,
-            options: validatedInput.options,
-            actionResult: validatedInput.actionResult,
-            beliefs: validatedInput.beliefs,
-            assumptionChange: validatedInput.assumptionChange,
-            contextData: validatedInput.contextData,
-          };
-
-          const parentId = validatedInput.thoughtNumber > 1
-            ? `${this.currentSessionId}-${validatedInput.thoughtNumber - 1}`
-            : null;
-
-          try {
-            if (validatedInput.isRevision && validatedInput.revisesThought) {
-              thoughtEmitter.emitThoughtRevised({
-                sessionId: this.currentSessionId,
-                thought: emittedThought,
-                parentId,
-                originalThoughtNumber: validatedInput.revisesThought,
-              });
-            } else if (validatedInput.branchFromThought && validatedInput.branchId) {
-              thoughtEmitter.emitThoughtBranched({
-                sessionId: this.currentSessionId,
-                thought: emittedThought,
-                parentId,
-                branchId: validatedInput.branchId,
-                fromThoughtNumber: validatedInput.branchFromThought,
-              });
-            } else {
-              thoughtEmitter.emitThoughtAdded({
-                sessionId: this.currentSessionId,
-                thought: emittedThought,
-                parentId,
-              });
-            }
-          } catch (e) {
-            // Swallow any errors - emission must never affect reasoning
-            console.warn('[ThoughtEmitter] Emit failed:', e instanceof Error ? e.message : e);
-          }
-        }
-
-      } else {
-        // No active session - update in-memory state only
-        this.thoughtHistory.push(validatedInput);
-
-        if (validatedInput.branchFromThought && validatedInput.branchId) {
-          if (!this.branches[validatedInput.branchId]) {
-            this.branches[validatedInput.branchId] = [];
-          }
-          this.branches[validatedInput.branchId].push(validatedInput);
+        } catch (e) {
+          // Swallow any errors - emission must never affect reasoning
+          console.warn('[ThoughtEmitter] Emit failed:', e instanceof Error ? e.message : e);
         }
       }
 
@@ -894,7 +617,7 @@ export class ThoughtHandler {
         let auditManifest: import('./persistence/types.js').AuditManifest | undefined;
         try {
           const { generateAuditData, toAuditManifest } = await import('./audit/index.js');
-          const allThoughts = await this.storage.getThoughts(this.currentSessionId);
+          const allThoughts = await this.storage.getAllThoughts(this.currentSessionId);
           const auditData = generateAuditData(this.currentSessionId, allThoughts);
           auditManifest = toAuditManifest(auditData);
         } catch (err) {
@@ -919,7 +642,7 @@ export class ThoughtHandler {
           try {
             thoughtEmitter.emitSessionEnded({
               sessionId: this.currentSessionId,
-              finalThoughtCount: this.thoughtHistory.length,
+              finalThoughtCount: thoughtHistoryLength,
               auditManifest,
             });
           } catch (e) {
@@ -941,8 +664,7 @@ export class ThoughtHandler {
                   thoughtNumber: validatedInput.thoughtNumber,
                   totalThoughts: validatedInput.totalThoughts,
                   nextThoughtNeeded: validatedInput.nextThoughtNeeded,
-                  branches: Object.keys(this.branches),
-                  thoughtHistoryLength: this.thoughtHistory.length,
+                  thoughtHistoryLength,
                   sessionId: null,
                   sessionClosed: true,
                   closedSessionId: closingSessionId,
@@ -992,8 +714,7 @@ export class ThoughtHandler {
         totalThoughts: validatedInput.totalThoughts,
         nextThoughtNeeded: validatedInput.nextThoughtNeeded,
         thoughtType: validatedInput.thoughtType,
-        branches: Object.keys(this.branches),
-        thoughtHistoryLength: this.thoughtHistory.length,
+        thoughtHistoryLength,
         sessionId: this.currentSessionId,
       };
       if (goalForResponse) verbosePayload.goal = goalForResponse;
@@ -1006,8 +727,6 @@ export class ThoughtHandler {
       if (validatedInput.receiptData) verbosePayload.receiptData = validatedInput.receiptData;
       if (validatedInput.agentId) verbosePayload.agentId = validatedInput.agentId;
       if (validatedInput.agentName) verbosePayload.agentName = validatedInput.agentName;
-      if (validatedInput.branchId) verbosePayload.branchId = validatedInput.branchId;
-      if (validatedInput.branchFromThought) verbosePayload.branchFromThought = validatedInput.branchFromThought;
       if (validatedInput.isRevision) verbosePayload.isRevision = validatedInput.isRevision;
       if (validatedInput.revisesThought) verbosePayload.revisesThought = validatedInput.revisesThought;
 
@@ -1040,18 +759,6 @@ export class ThoughtHandler {
               priority: 0.9,
             },
           },
-        });
-      }
-
-      // Include parallel verification guide as resource_link when creating a new branch
-      // Agent can fetch if they want guidance on hypothesis exploration workflow
-      if (isNewBranch) {
-        content.push({
-          type: "resource_link",
-          uri: "thoughtbox://guidance/parallel-verification",
-          name: "Parallel Verification Guide",
-          description: "Workflow for exploring multiple hypotheses through branching",
-          mimeType: "text/markdown",
         });
       }
 

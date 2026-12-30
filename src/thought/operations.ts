@@ -75,7 +75,7 @@ export const THOUGHT_OPERATIONS: OperationDefinition[] = [
     name: "thoughtbox_thought",
     title: "Record Thought",
     description:
-      "Submit a structured thought to the active reasoning session. Supports branching, revision, typed metadata (decision frames, action reports, belief snapshots, assumption updates, context snapshots, progress, action receipts), payload-free inquiry types (finding, synthesis, question, conclusion), and multi-agent attribution.\n\n" +
+      "Submit a structured thought to the active reasoning session. Supports revisions, typed metadata (decision frames, action reports, belief snapshots, assumption updates, context snapshots, progress, action receipts), payload-free inquiry types (finding, synthesis, question, conclusion), and multi-agent attribution.\n\n" +
       `Typed thoughtTypes require a payload beyond the three base fields, and the server REJECTS the call without it — ${TYPED_PAYLOAD_SUMMARY}. ` +
       "The conditional requirements are published as if/then entries under `allOf`; the payload objects' own required keys are on their property schemas.",
     category: "reasoning",
@@ -87,9 +87,9 @@ export const THOUGHT_OPERATIONS: OperationDefinition[] = [
           description: "Your current thinking process, insights, or analysis",
         },
         thoughtNumber: {
-          type: "number",
-          description:
-            "Optional explicit thought number. Send 1 to restart a thought track.",
+          type: "integer",
+          minimum: 1,
+          description: "Unique thought number. Omit to append after the highest number.",
         },
         totalThoughts: {
           type: "number",
@@ -111,17 +111,9 @@ export const THOUGHT_OPERATIONS: OperationDefinition[] = [
           description: "Whether this thought revises a previous one",
         },
         revisesThought: {
-          type: "number",
+          type: "integer",
+          minimum: 1,
           description: "The thought number being revised",
-        },
-        branchFromThought: {
-          type: "number",
-          description: "The thought number this branch originates from",
-        },
-        branchId: {
-          type: "string",
-          description:
-            "A unique identifier for this new reasoning branch. Requires branchFromThought — the server rejects branchId on its own.",
         },
         sessionTitle: {
           type: "string",

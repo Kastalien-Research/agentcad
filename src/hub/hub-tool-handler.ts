@@ -17,20 +17,11 @@ import { createHubHandler, type HubEvent, type HubHandler } from './hub-handler.
 import { createIdentityResolver } from './identity-resolver.js';
 import type { HubStorage } from './hub-types.js';
 import { getOperation as getHubOperation } from './operations.js';
-
-interface ThoughtStore {
-  createSession(sessionId: string): Promise<void>;
-  saveThought(sessionId: string, thought: any): Promise<void>;
-  getThought(sessionId: string, thoughtNumber: number): Promise<any>;
-  getThoughts(sessionId: string): Promise<any[]>;
-  getThoughtCount(sessionId: string): Promise<number>;
-  saveBranchThought(sessionId: string, branchId: string, thought: any): Promise<void>;
-  getBranch(sessionId: string, branchId: string): Promise<any[]>;
-}
+import type { ThoughtStoreAdapter } from './thought-store-adapter.js';
 
 export interface HubToolHandlerOptions {
   hubStorage: HubStorage;
-  thoughtStore: ThoughtStore;
+  thoughtStore: ThoughtStoreAdapter;
   envAgentId?: string;
   envAgentName?: string;
   onEvent?: (event: HubEvent) => void;

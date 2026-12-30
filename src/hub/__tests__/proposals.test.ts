@@ -24,7 +24,7 @@ describe('Proposals', () => {
     thoughtStore = createInMemoryThoughtStore();
     identity = createIdentityManager(storage);
     workspace = createWorkspaceManager(storage, thoughtStore);
-    problems = createProblemsManager(storage, thoughtStore);
+    problems = createProblemsManager(storage);
     proposals = createProposalsManager(storage, thoughtStore);
 
     const alice = await identity.register({ name: 'alice' });
@@ -40,7 +40,7 @@ describe('Proposals', () => {
     // Write 2 thoughts on main chain
     for (let i = 1; i <= 2; i++) {
       await thoughtStore.saveThought(mainSessionId, {
-        thought: `thought ${i}`, thoughtNumber: i, totalThoughts: 2,
+        thought: `thought ${i}`, thoughtNumber: i, totalThoughts: 2, thoughtType: 'finding',
         nextThoughtNeeded: i < 2, timestamp: new Date().toISOString(),
       });
     }
@@ -49,15 +49,6 @@ describe('Proposals', () => {
     const p = await problems.createProblem(aliceId, { workspaceId, title: 'Analyze Redis', description: '...' });
     problemId = p.problemId;
     await problems.claimProblem(bobId, { workspaceId, problemId, branchId: 'caching-analysis' });
-
-    // Bob writes 3 thoughts on branch
-    for (let i = 1; i <= 3; i++) {
-      await thoughtStore.saveBranchThought(mainSessionId, 'caching-analysis', {
-        thought: `branch thought ${i}`, thoughtNumber: i, totalThoughts: 3,
-        nextThoughtNeeded: i < 3, branchId: 'caching-analysis', branchFromThought: 2,
-        timestamp: new Date().toISOString(),
-      });
-    }
   });
 
   // T-PP-1: Create proposal
@@ -296,8 +287,11 @@ describe('Proposals', () => {
     ).rejects.toThrow('Only coordinator can merge proposals');
   });
 
-  // T-PP-8: Branch thoughts preserved after merge
-  it('branch thoughts preserved after merge', async () => {
+  it('uses the next available number despite a gap and keeps the source label', async () => {
+    await thoughtStore.saveThought(mainSessionId, {
+      thought: 'later evidence', thoughtNumber: 7, totalThoughts: 7,
+      nextThoughtNeeded: true, thoughtType: 'finding', timestamp: new Date().toISOString(),
+    });
     const { proposalId } = await proposals.createProposal(bobId, {
       workspaceId, title: 'Redis', description: '...', sourceBranch: 'caching-analysis', problemId,
     });
@@ -306,12 +300,13 @@ describe('Proposals', () => {
       workspaceId, proposalId, verdict: 'approve', reasoning: 'Good',
     });
 
-    await proposals.mergeProposal(aliceId, {
+    const result = await proposals.mergeProposal(aliceId, {
       workspaceId, proposalId, mergeMessage: 'Accepted',
     });
 
-    const branchThoughts = await thoughtStore.getBranch(mainSessionId, 'caching-analysis');
-    expect(branchThoughts).toHaveLength(3);
+    expect(result.proposal.sourceBranch).toBe('caching-analysis');
+    expect(result.mergeThoughtNumber).toBe(8);
+    expect((await thoughtStore.getThoughts(mainSessionId)).map(t => t.thoughtNumber)).toEqual([1, 2, 7, 8]);
   });
 
   // T-PP-9: List proposals with status filter

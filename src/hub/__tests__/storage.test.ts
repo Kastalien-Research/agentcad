@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import { mkdtemp, rm, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -55,7 +55,7 @@ describe('Hub Storage — Filesystem Persistence', () => {
     const storage = createFileSystemHubStorage(dataDir);
     const identity = createIdentityManager(storage);
     const workspace = createWorkspaceManager(storage, thoughtStore);
-    const problems = createProblemsManager(storage, thoughtStore);
+    const problems = createProblemsManager(storage);
 
     const reg = await identity.register({ name: 'alice' });
     const ws = await workspace.createWorkspace(reg.agentId, { name: 'test', description: '...' });
@@ -77,7 +77,7 @@ describe('Hub Storage — Filesystem Persistence', () => {
     const storage = createFileSystemHubStorage(dataDir);
     const identity = createIdentityManager(storage);
     const workspace = createWorkspaceManager(storage, thoughtStore);
-    const problems = createProblemsManager(storage, thoughtStore);
+    const problems = createProblemsManager(storage);
     const channels = createChannelsManager(storage);
 
     const reg = await identity.register({ name: 'alice' });
@@ -224,7 +224,7 @@ describe('Hub Storage — Filesystem Persistence', () => {
     const storageA = createFileSystemHubStorage(dataDir);
     const identityA = createIdentityManager(storageA);
     const workspaceA = createWorkspaceManager(storageA, thoughtStore);
-    const problemsA = createProblemsManager(storageA, thoughtStore);
+    const problemsA = createProblemsManager(storageA);
     const proposalsA = createProposalsManager(storageA, thoughtStore);
     const channelsA = createChannelsManager(storageA);
 
@@ -282,7 +282,7 @@ describe('Hub Storage — Filesystem Persistence', () => {
     const storage = createFileSystemHubStorage(dataDir);
     const identity = createIdentityManager(storage);
     const workspace = createWorkspaceManager(storage, thoughtStore);
-    const problems = createProblemsManager(storage, thoughtStore);
+    const problems = createProblemsManager(storage);
     const channels = createChannelsManager(storage);
 
     const reg = await identity.register({ name: 'alice' });
@@ -313,7 +313,7 @@ describe('Hub Storage — Filesystem Persistence', () => {
     const storage = createFileSystemHubStorage(dataDir);
     const identity = createIdentityManager(storage);
     const workspace = createWorkspaceManager(storage, thoughtStore);
-    const problems = createProblemsManager(storage, thoughtStore);
+    const problems = createProblemsManager(storage);
 
     const reg = await identity.register({ name: 'alice' });
     const ws = await workspace.createWorkspace(reg.agentId, { name: 'test', description: '...' });
@@ -464,7 +464,7 @@ describe('Hub Storage — In-Memory Double Honors The saveChannel Contract', () 
 // proposal disappears from list_problems and workspace_digest in silence.
 describe('Hub Storage — Unreadable Files Are Reported, Not Swallowed', () => {
   let dataDir: string;
-  let warn: ReturnType<typeof vi.spyOn>;
+  let warn: MockInstance<typeof console.warn>;
 
   beforeEach(async () => {
     dataDir = await mkdtemp(join(tmpdir(), 'hub-corrupt-'));
@@ -542,7 +542,7 @@ describe('Hub Storage — Unreadable Files Are Reported, Not Swallowed', () => {
 // list_problems returning [] can mean "none" or "all of them, invisibly".
 describe('Hub Storage — Unlistable Directories Are Reported, Not Swallowed', () => {
   let dataDir: string;
-  let warn: ReturnType<typeof vi.spyOn>;
+  let warn: MockInstance<typeof console.warn>;
 
   beforeEach(async () => {
     dataDir = await mkdtemp(join(tmpdir(), 'hub-unlistable-'));

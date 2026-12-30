@@ -70,7 +70,9 @@ export interface Problem {
   createdBy: string; // agentId
   assignedTo?: string; // agentId who claimed it
   status: ProblemStatus;
+  /** Work label, often the agent's Git branch. */
   branchId?: string;
+  /** Legacy wire field. New claims always use zero. */
   branchFromThought?: number;
   resolution?: string;
   dependsOn?: string[]; // Problem IDs this problem depends on

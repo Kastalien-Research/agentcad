@@ -28,8 +28,8 @@ export type HubEventType =
   | 'impact_acknowledged';
 
 /**
- * Events bridged from the in-process ThoughtEmitter. One type covers all three
- * emitter shapes (added / revised / branched); the variant travels in
+ * Events bridged from the in-process ThoughtEmitter. One type covers additions
+ * and revisions. The variant travels in
  * `data.kind` so a dashboard can render the stream without a type switch.
  */
 export type ThoughtEventType = 'thought_recorded';

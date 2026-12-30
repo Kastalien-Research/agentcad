@@ -49,6 +49,7 @@ export interface Session {
   description?: string;
   tags: string[];
   thoughtCount: number;
+  /** Count of read-only branches in pre-retirement archives. */
   branchCount: number;
   status: SessionStatus;
   /**
@@ -119,6 +120,7 @@ export interface ThoughtData {
   nextThoughtNeeded: boolean;
   isRevision?: boolean;
   revisesThought?: number;
+  /** Historical fields retained only for reading stored v1 thoughts. */
   branchFromThought?: number;
   branchId?: string;
   needsMoreThoughts?: boolean;
@@ -172,10 +174,10 @@ export interface ThoughtData {
 
 }
 
-/**
- * Extended thought input with session metadata (for auto-create)
- */
-export interface ThoughtInput extends ThoughtData {
+/** New entries cannot target archived branches. */
+export type NewThought = Omit<ThoughtData, 'branchId' | 'branchFromThought'>;
+
+export interface ThoughtInput extends NewThought {
   sessionTitle?: string;
   sessionTags?: string[];
 }
@@ -186,16 +188,13 @@ export interface ThoughtInput extends ThoughtData {
 
 /**
  * Unique identifier for a thought node
- * Format: "{sessionId}:{thoughtNumber}"
+ * New nodes use "{sessionId}:{thoughtNumber}". Archived nodes can also
+ * include a branch ID between the session ID and number.
  */
 export type ThoughtNodeId = string;
 
 /**
- * Doubly-linked thought node with tree structure support
- *
- * Each thought becomes a node in a linked list. The `next` field is an array
- * to support tree structures where a single thought can branch into multiple
- * alternative paths.
+ * Persisted v1 node. Historical branches keep their IDs and links on read.
  */
 export interface ThoughtNode {
   /** Unique identifier (format: "{sessionId}:{thoughtNumber}") */
@@ -207,7 +206,7 @@ export interface ThoughtNode {
   /** ID of previous thought in sequence (null for first thought) */
   prev: ThoughtNodeId | null;
 
-  /** IDs of next thoughts (array enables tree structure for branches) */
+  /** Successor IDs, including archived forks */
   next: ThoughtNodeId[];
 
   /** ID of node this thought revises (null if not a revision) */
@@ -246,27 +245,11 @@ export interface RevisionMetadata {
   revisionChainId: string;
 }
 
-/**
- * Computed indexes for reverse lookups (not persisted, rebuilt on load)
- */
-export interface ThoughtIndexes {
-  /** Maps node ID to list of nodes that revise it */
-  revisedBy: Map<ThoughtNodeId, ThoughtNodeId[]>;
-
-  /** Maps node ID to list of branch nodes that fork from it */
-  branchChildren: Map<ThoughtNodeId, ThoughtNodeId[]>;
-}
-
-/**
- * Revision metadata for a thought (SPEC-002)
- */
-export interface RevisionMetadata {
-  isOriginal: boolean;
-  isRevision: boolean;
-  revisesThought: number | null;
-  revisedBy: number[];
-  revisionDepth: number;
-  revisionChainId: string;
+export interface RevisionAnalysis {
+  totalRevisions: number;
+  mostRevisedThought: { thoughtNumber: number; revisionCount: number } | null;
+  avgTemporalDistance: number;
+  revisionDensity: number;
 }
 
 /**
@@ -283,7 +266,7 @@ export interface SessionExport {
   nodes: ThoughtNode[];
 
   /** Revision analysis (SPEC-002) */
-  revisionAnalysis?: any;
+  revisionAnalysis?: RevisionAnalysis;
 
   /** AUDIT-003: Session audit manifest (auto-generated at session close) */
   auditManifest?: AuditManifest;
@@ -585,10 +568,17 @@ export interface ThoughtboxStorage {
   // Thought Operations
   // ---------------------------------------------------------------------------
 
+  /** The last write may have filled a gap below the highest number. */
+  getAppendPosition(sessionId: string): Promise<{
+    lastThoughtNumber: number;
+    nextThoughtNumber: number;
+    thoughtCount: number;
+  }>;
+
   /**
    * Save a thought to a session (main chain)
    */
-  saveThought(sessionId: string, thought: ThoughtData): Promise<void>;
+  saveThought(sessionId: string, thought: NewThought): Promise<void>;
 
   /**
    * Get all thoughts for a session (main chain)
@@ -601,11 +591,6 @@ export interface ThoughtboxStorage {
   getAllThoughts(sessionId: string): Promise<ThoughtData[]>;
 
   /**
-   * Get all branch IDs for a session
-   */
-  getBranchIds(sessionId: string): Promise<string[]>;
-
-  /**
    * Get a specific thought by number
    */
   getThought(
@@ -613,19 +598,8 @@ export interface ThoughtboxStorage {
     thoughtNumber: number
   ): Promise<ThoughtData | null>;
 
-  /**
-   * Save a thought to a branch
-   */
-  saveBranchThought(
-    sessionId: string,
-    branchId: string,
-    thought: ThoughtData
-  ): Promise<void>;
-
-  /**
-   * Get all thoughts for a branch
-   */
-  getBranch(sessionId: string, branchId: string): Promise<ThoughtData[]>;
+  /** Main thought and its direct revisions, ordered by timestamp. */
+  getRevisionHistory(sessionId: string, thoughtNumber: number): Promise<ThoughtNode[]>;
 
   // ---------------------------------------------------------------------------
   // Export Operations

@@ -10,6 +10,7 @@ import {
   type SessionFilter,
   type ThoughtData,
 } from "../persistence/index.js";
+import { splitHistory } from "../persistence/session-archive.js";
 import { ThoughtHandler } from "../thought-handler.js";
 import { ThoughtQuery, type ThoughtQueryArgs } from "./thought-query.js";
 
@@ -113,21 +114,6 @@ export class SessionHandlers {
 
     const thoughts = await this.storage.getAllThoughts(args.sessionId);
 
-    // Group thoughts by branch
-    const branches: Record<string, ThoughtData[]> = {};
-    const mainThoughts: ThoughtData[] = [];
-
-    for (const thought of thoughts) {
-      if (thought.branchId) {
-        if (!branches[thought.branchId]) {
-          branches[thought.branchId] = [];
-        }
-        branches[thought.branchId].push(thought);
-      } else {
-        mainThoughts.push(thought);
-      }
-    }
-
     // Update lastAccessedAt
     try {
       await this.storage.updateSession(args.sessionId, {
@@ -139,8 +125,7 @@ export class SessionHandlers {
 
     return {
       session,
-      thoughts: mainThoughts,
-      branches,
+      ...splitHistory(thoughts),
     };
   }
 
@@ -184,56 +169,22 @@ export class SessionHandlers {
       nextThoughtNumber: number;
     };
   }> {
-    // Load session into ThoughtHandler
-    await this.thoughtHandler.loadSession(args.sessionId);
-
-    // SIL-103: Restore handler state (thoughtHistory, branches, currentSessionId)
-    let restoration: {
-      thoughtCount: number;
-      currentThoughtNumber: number;
-      branchCount: number;
-      nextThoughtNumber: number;
-    } | undefined;
-
-    try {
-      const restored = await this.thoughtHandler.restoreFromSession(
-        args.sessionId
-      );
-      restoration = {
-        thoughtCount: restored.thoughtCount,
-        currentThoughtNumber: restored.currentThoughtNumber,
-        branchCount: restored.branchCount,
-        nextThoughtNumber: restored.currentThoughtNumber + 1,
-      };
-    } catch (err) {
-      console.warn(
-        `[SIL-103] Session restoration failed for ${args.sessionId}:`,
-        (err as Error).message
-      );
-    }
-
-    // Get session details for response
-    const session = await this.storage.getSession(args.sessionId);
-    if (!session) {
-      throw new Error(`Session ${args.sessionId} not found`);
-    }
-
-    const thoughts = await this.storage.getThoughts(args.sessionId);
-    const lastThought =
-      thoughts.length > 0 ? thoughts[thoughts.length - 1] : null;
-
-    const nextThought = restoration
-      ? restoration.nextThoughtNumber
-      : thoughts.length + 1;
+    const { session, thoughtCount, lastThought, nextThoughtNumber } =
+      await this.thoughtHandler.loadSession(args.sessionId);
 
     return {
       success: true,
       sessionId: args.sessionId,
       session,
-      thoughtCount: thoughts.length,
+      thoughtCount,
       lastThought,
-      message: `Session resumed. Continue reasoning from thought ${nextThought}. Use thoughtbox tool with thoughtNumber: ${nextThought} to continue.`,
-      ...(restoration && { restoration }),
+      message: `Session resumed. The next call to tb.thought will use thought ${nextThoughtNumber}.`,
+      restoration: {
+        thoughtCount,
+        currentThoughtNumber: lastThought?.thoughtNumber ?? 0,
+        branchCount: session.branchCount,
+        nextThoughtNumber,
+      },
     };
   }
 
@@ -284,8 +235,6 @@ export class SessionHandlers {
       throw new Error(`Session ${args.sessionId} not found`);
     }
 
-    const thoughts = await this.storage.getThoughts(args.sessionId);
-
     let content: string;
 
     switch (format) {
@@ -305,12 +254,12 @@ export class SessionHandlers {
       }
 
       case "cipher":
-        content = this.exportAsCipher(session, thoughts, includeMetadata);
+        content = this.exportAsCipher(session, await this.storage.getAllThoughts(args.sessionId), includeMetadata);
         break;
 
       case "markdown":
       default:
-        content = this.exportAsMarkdown(session, thoughts, includeMetadata);
+        content = this.exportAsMarkdown(session, await this.storage.getAllThoughts(args.sessionId), includeMetadata);
         break;
     }
 
@@ -393,18 +342,7 @@ export class SessionHandlers {
       lines.push("");
     }
 
-    // Group by branch
-    const mainThoughts = thoughts.filter((t) => !t.branchId);
-    const branchMap: Record<string, ThoughtData[]> = {};
-
-    for (const t of thoughts) {
-      if (t.branchId) {
-        if (!branchMap[t.branchId]) {
-          branchMap[t.branchId] = [];
-        }
-        branchMap[t.branchId].push(t);
-      }
-    }
+    const { thoughts: mainThoughts, branches: branchMap } = splitHistory(thoughts);
 
     // Main thoughts
     lines.push("## Main Thread");
@@ -502,7 +440,7 @@ export class SessionHandlers {
       throw new Error(`Session ${args.sessionId} not found`);
     }
 
-    const thoughts = await this.storage.getThoughts(args.sessionId);
+    const thoughts = await this.storage.getAllThoughts(args.sessionId);
 
     if (thoughts.length === 0) {
       return {

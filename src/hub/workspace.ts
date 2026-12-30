@@ -16,8 +16,6 @@ import { PENDING_PROPOSAL_STATUSES } from './hub-types.js';
 
 export interface ThoughtStoreForWorkspace {
   createSession(sessionId: string): Promise<void>;
-  getThoughts(sessionId: string): Promise<unknown[]>;
-  getThoughtCount(sessionId: string): Promise<number>;
 }
 
 export interface WorkspaceManager {

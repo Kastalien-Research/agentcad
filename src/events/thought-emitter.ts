@@ -27,8 +27,6 @@ export interface Thought {
   timestamp: string;
   isRevision?: boolean;
   revisesThought?: number;
-  branchId?: string;
-  branchFromThought?: number;
   thoughtType?: 'reasoning' | 'decision_frame' | 'action_report' | 'belief_snapshot' | 'assumption_update' | 'context_snapshot' | 'progress' | 'action_receipt' | 'finding' | 'synthesis' | 'question' | 'conclusion';
   confidence?: 'high' | 'medium' | 'low';
   options?: Array<{ label: string; selected: boolean; reason?: string }>;
@@ -84,15 +82,6 @@ export type ThoughtEmitterEvents = {
     thought: Thought;
     parentId: string | null;
     originalThoughtNumber: number;
-    agentId?: string;
-    agentRole?: AgentRole;
-  };
-  "thought:branched": {
-    sessionId: string;
-    thought: Thought;
-    parentId: string | null;
-    branchId: string;
-    fromThoughtNumber: number;
     agentId?: string;
     agentRole?: AgentRole;
   };
@@ -239,16 +228,6 @@ export class ThoughtEmitter extends EventEmitter {
    */
   emitThoughtRevised(data: ThoughtEmitterEvents["thought:revised"]): void {
     this.safeEmit("thought:revised", data);
-  }
-
-  /**
-   * Emit a thought:branched event
-   *
-   * Fire-and-forget: This method returns immediately.
-   * Listener errors are logged but never propagate.
-   */
-  emitThoughtBranched(data: ThoughtEmitterEvents["thought:branched"]): void {
-    this.safeEmit("thought:branched", data);
   }
 
   /**

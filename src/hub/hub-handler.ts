@@ -21,13 +21,7 @@ import { createDecisionsManager } from './decisions.js';
 import { EXPECTATION_ASSESSMENTS, isExpectationAssessment } from './decision-types.js';
 import { getProfilePromptContent, isValidProfile } from './profiles-registry.js';
 import { AGENT_ID_GUIDANCE, AGENT_ID_REQUIRED_ERROR } from './identity-resolver.js';
-import type { ThoughtStoreForWorkspace } from './workspace.js';
-
-type ThoughtStore = ThoughtStoreForWorkspace & {
-  saveThought(sessionId: string, thought: any): Promise<void>;
-  getThought(sessionId: string, thoughtNumber: number): Promise<any>;
-  getThoughtCount(sessionId: string): Promise<number>;
-};
+import type { ThoughtStoreAdapter } from './thought-store-adapter.js';
 
 /**
  * Hub events surfaced to the caller's onEvent sink.
@@ -98,14 +92,14 @@ const WORKSPACE_OPERATIONS = new Set<string>(STAGE_OPERATIONS[2]);
 
 export function createHubHandler(
   storage: HubStorage,
-  thoughtStore: ThoughtStore,
+  thoughtStore: ThoughtStoreAdapter,
   onEvent?: (event: HubEvent) => void,
   options?: HubHandlerOptions,
 ): HubHandler {
   const hostedMode = options?.hostedMode ?? false;
   const identity = createIdentityManager(storage);
   const workspace = createWorkspaceManager(storage, thoughtStore);
-  const problems = createProblemsManager(storage, thoughtStore);
+  const problems = createProblemsManager(storage);
   const proposals = createProposalsManager(storage, thoughtStore);
   const consensus = createConsensusManager(storage);
   const channels = createChannelsManager(storage);
@@ -419,7 +413,7 @@ export function createHubHandler(
             return result;
           case 'claim_problem': {
             const claimArgs = args as { workspaceId: string; problemId: string; branchId?: string };
-            // Auto-generate branch name if not provided
+            // Give unlabelled claims a stable agent/problem work label.
             if (!claimArgs.branchId) {
               const agent = await storage.getAgent(agentId);
               const agentSlug = (agent?.name ?? agentId ?? 'unknown').toLowerCase().replace(/[^a-z0-9-]/g, '-');

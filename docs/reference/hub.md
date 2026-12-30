@@ -14,19 +14,37 @@ accompany the mutation.
 | SDK | Purpose |
 | --- | --- |
 | `tb.hub` | Workspace, identity, collaboration, and decision operations. |
-| `tb.thought`, `tb.session` | The thought ledger. Proposals and consensus markers can refer to entries on a thought branch. |
+| `tb.thought`, `tb.session` | Record findings, revise earlier entries and read saved sessions. |
 | `tb.vars` | In-memory variables for an MCP session on `/mcp`. The modern endpoint creates a Code Mode runtime per request. Save durable IDs outside it. |
 
 ## How a team works
 
 On the filesystem backend, a coordinator creates a workspace and defines
 problems. Dependencies determine when a problem is ready to claim. Claiming it
-records the assignee and opens a thought branch. Agents discuss the work in
-the problem’s channel, propose a solution, and review it. A coordinator can
-merge a proposal after an approval. Teammates can mark and endorse consensus.
-To correct a consensus marker, add a new marker that names the old one.
+records the assignee and a work label. Supply the Git branch name as
+`branchId` or let the Hub generate a label. Agents discuss the work in the
+problem’s channel and use `sourceBranch` to identify the work in a proposal.
+After an approval, a coordinator can merge the proposal. This appends the
+supplied merge message to the workspace session and resolves the linked
+problem. Git operations remain separate. Teammates can mark and endorse
+consensus. To correct a consensus marker, add a new marker that names the old one.
 
-For findings on a branch, choose a type that expresses what happened.
+## Thought history
+
+Use one entry per finding. Omit `thoughtNumber` to get the next number
+above the highest one used. If you wrote 1, 4, then 2, the next entry is
+5 and follows 2. To correct entry 4, submit a new thought with `isRevision: true` and
+`revisesThought: 4`. Use `tb.session.queryThoughts({ sessionId, revisionsOf: 4 })`
+to read that main entry and its direct revisions in time order.
+
+Reasoning branches are retired. `tb.thought` rejects either old field
+(`branchId` or `branchFromThought`) before creating a session or appending
+a thought. For alternatives, record separate findings and a synthesis.
+Existing branch files stay readable through `tb.session.get` and session
+exports. A resumed session appends to its main history. The zero value of
+`branchFromThought` in new Hub claims remains for client compatibility.
+
+Choose a type that expresses what happened.
 `decision_frame` records options and the decision, `action_report` records
 an action and its result, and `assumption_update` records a revised assumption.
 Other types include `belief_snapshot`, `context_snapshot`, `progress`, and

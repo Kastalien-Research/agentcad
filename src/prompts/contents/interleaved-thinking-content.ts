@@ -17,7 +17,7 @@ This is an OODA loop (Observe-Orient-Decide-Act), not a sequential pipeline. You
 
 Use \`thoughtbox_execute\` to record reasoning. Write JavaScript against the \`tb\` SDK.
 
-**One state-mutating operation per call.** Submit only one \`tb.thought()\`, \`tb.ulysses()\`, or \`tb.theseus()\` per \`thoughtbox_execute\` invocation. Each response contains guidance (patterns, session state, protocol state) that should inform your next operation. Batching multiple calls bypasses this feedback loop and produces lower-quality reasoning. Read-only operations (\`tb.session.*\`, \`tb.knowledge.*\`, \`tb.observability()\`, \`tb.branch.*\`) may be freely chained.
+**One write per call.** Submit one \`tb.thought()\` per \`thoughtbox_execute\` invocation. Read the result before recording the next step. Use \`tb.session.queryThoughts\` to revisit earlier findings.
 
 - **tb.thought()** — observations, intermediate conclusions, status checks
 - **decision_frame** thoughtType — when choosing between alternatives (frame the options, criteria, and tradeoffs before deciding)
