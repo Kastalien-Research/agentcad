@@ -2,6 +2,7 @@
 
 import csv
 import json
+from math import isclose
 from pathlib import Path
 from statistics import mean
 
@@ -50,15 +51,31 @@ def price(client, request, view="observed", first=True, *, aggregate=False):
     ) / 1_000_000
 
 
-def invoice_views(client, requests, total):
+def unallocated_output(requests, total):
+    return total["output"] - sum(r["output"] for r in requests)
+
+
+def invoice_views(client, requests, total, estimated=None):
     if not requests or not total:
         raise ValueError("No complete usage evidence")
-    keys = (*TOKENS, "created") if client == "claude" else TOKENS
-    if any(sum(r.get(k, 0) for r in requests) != total[k] for k in keys):
+    price(client, total, aggregate=True)  # Validate the native process counts independently.
+    keys = ("input", "cached", "created", "short", "extended") if client == "claude" else TOKENS
+    if any(sum(r.get(k, 0) for r in requests) != total.get(k, 0) for k in keys):
         raise ValueError("Request totals do not match the client")
-    return {
-        view: round(sum(price(client, r, view, i == 0) for i, r in enumerate(requests)), 9) for view in VIEWS
+    # Claude's streamed assistant events may contain only partial output counts.
+    # Output costs the same in every request and scenario. Keep the difference
+    # at session level and independently reconcile against the CLI estimate.
+    residual = unallocated_output(requests, total)
+    if residual < 0 or (residual and client != "claude"):
+        raise ValueError("Inconsistent output count")
+    adjustment = residual * RATES["claude"][-1] / 1_000_000
+    costs = {
+        view: round(adjustment + sum(price(client, r, view, i == 0) for i, r in enumerate(requests)), 9)
+        for view in VIEWS
     }
+    if residual and (estimated is None or not isclose(costs["observed"], estimated, abs_tol=1e-9)):
+        raise ValueError("Partial output counters require a matching Claude estimate")
+    return costs
 
 
 def summarize_pilot(rows):
@@ -157,5 +174,5 @@ if __name__ == "__main__":
 
     receipts = json.loads(Path(sys.argv[1]).read_text())["rows"]
     for row in receipts:
-        costs = invoice_views(row["client"], row["requests"], row["usage"])
+        costs = invoice_views(row["client"], row["requests"], row["usage"], row.get("estimated"))
         print(row["number"], row["client"], row["arm"], costs)

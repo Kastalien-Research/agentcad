@@ -18,7 +18,10 @@ def build(study, calibration, dest, routing=None, controls=None):
     pilot = json.loads(calibration.read_text())
     if not controls and (
         summarize(data["rows"]) != data["summary"]
-        or not all(r["costs"] == invoice_views(r["client"], r["requests"], r["usage"]) for r in data["rows"])
+        or not all(
+            r["costs"] == invoice_views(r["client"], r["requests"], r["usage"], r.get("estimated"))
+            for r in data["rows"]
+        )
     ):
         raise ValueError("Receipt prices or summary do not reconcile")
     for turn in pilot["turns"]:

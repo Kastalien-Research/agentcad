@@ -1,4 +1,4 @@
-"""Run Experiment 01. Only live and continue can dispatch model requests."""
+"""Run Experiment 01. Only live, resume and continue can dispatch model requests."""
 
 import argparse
 import asyncio
@@ -24,17 +24,38 @@ CHECK = 16
 SESSIONS = 64
 
 
-def harness():
+def source_hashes():
     sources = [*ROOT.glob("*.py"), *ROOT.glob("*.mjs"), *(ROOT.parents[1] / "scripts/workers").glob("*.mjs")]
     sources += [p for p in HERE.iterdir() if p.suffix in (".py", ".mjs", ".md", ".json")]
-    return digest(
-        formatted(
-            {
-                str(p.relative_to(ROOT.parents[1])): hashlib.sha256(p.read_bytes()).hexdigest()
-                for p in sorted(sources)
-            }
-        )
-    )
+    return {
+        str(p.relative_to(ROOT.parents[1])): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(sources)
+    }
+
+
+def harness():
+    return digest(formatted(source_hashes()))
+
+
+def require_harness(plan):
+    sources = source_hashes()
+    current = digest(formatted(sources))
+    if current == plan["harness"]:
+        return current
+    # A single reviewed accounting amendment. Reconstruct the entire original
+    # fingerprint, so even one byte changed outside these files fails closed.
+    amendment = read(HERE / "controls/metering.json")
+    allowed = {f"evals/harbor/recovery/{name}.py" for name in ("prices", "analysis", "runner")}
+    original = amendment["original_files"]
+    if (
+        set(original) != allowed
+        or amendment["amended_harness"] != current
+        or amendment["original_harness"] != plan["harness"]
+        or digest(formatted(plan)) not in amendment["plans"]
+        or digest(formatted({**sources, **original})) != plan["harness"]
+    ):
+        raise RuntimeError("The protocol changed after planning")
+    return current
 
 
 def design(smoke=False):
@@ -147,29 +168,48 @@ def config(root, job, pair, arm, clients):
     )
 
 
-async def execute(root, plan, continuing):
+def claimed_prefix(root, plan):
+    claims = {p.stem for p in root.glob("repair-*.claim")}
+    jobs = {p.name for p in (root / "jobs").glob("repair-*")}
+    completed = len(claims)
+    prefix = {job for n, job, _, _ in trials(plan) if n <= completed}
+    if claims != prefix or jobs != prefix or completed in (0, CHECK) or completed >= SESSIONS:
+        raise RuntimeError("Resume requires an uninterrupted prefix within a block")
+    return completed
+
+
+async def execute(root, plan, continuing, resuming=False):
     os.environ.update(HARBOR_TELEMETRY="0", LITELLM_LOCAL_MODEL_COST_MAP="True")
     if version("harbor") != HARBOR:
         raise RuntimeError(f"Install harbor=={HARBOR}")
     from harbor.job import Job
-    from .analysis import check_design, collect, report, validate_gate
+    from .analysis import check_design, collect, report, validate_gate, verified_rows
 
     live = plan["mode"] == "live"
     check_design(plan)
+    require_harness(plan)
+    completed = claimed_prefix(root, plan) if resuming else 0
     clients = preflight() if live else {}
-    if continuing:
-        if not (root / "checkpoint.json").is_file() or (root / "repair-017.claim").exists():
-            raise RuntimeError("Expected a complete, unextended first block")
+    if continuing or resuming:
         if clients != read(root / "clients.json"):
             raise RuntimeError("Client configuration changed")
-        validate_gate(root, report(root, plan, CHECK))
+        if resuming:
+            verified_rows(root, plan, completed)
+            continuing = completed > CHECK
+        if continuing:
+            if not (root / "checkpoint.json").is_file() or (
+                not resuming and (root / "repair-017.claim").exists()
+            ):
+                raise RuntimeError("Expected a complete instrumentation block")
+            validate_gate(root, report(root, plan, CHECK))
     else:
         (root / "clients.json").write_text(formatted(clients))
     for number, job, pair, arm in trials(plan):
-        if live and (number <= CHECK) == continuing:
+        if number <= completed or (live and (number <= CHECK) == continuing):
             continue
         task = root / "tasks" / pair["task"]
-        if harness() != plan["harness"] or fingerprint(task) != pair["task_hash"]:
+        require_harness(plan)
+        if fingerprint(task) != pair["task_hash"]:
             raise RuntimeError("The protocol or task changed after planning")
         # The exclusive claim is never cleared. An unverified attempt cannot be silently rerun.
         with (root / f"{job}.claim").open("x") as claim:
@@ -184,7 +224,9 @@ async def execute(root, plan, continuing):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["prepare", "smoke", "live", "continue", "report", "calibrate"])
+    parser.add_argument(
+        "mode", choices=["prepare", "smoke", "live", "resume", "continue", "report", "calibrate"]
+    )
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--pilot", type=Path)
     args = parser.parse_args(argv)
@@ -196,7 +238,7 @@ def main(argv):
             parser.error("Supply --pilot with the private original Harbor run directory")
         calibrate(args.pilot.resolve(), root)
         return
-    if args.mode in ("live", "continue"):
+    if args.mode in ("live", "resume", "continue"):
         if (
             sys.platform != "darwin"
             or platform.machine() != "arm64"
@@ -207,15 +249,15 @@ def main(argv):
             )
     if root.is_relative_to(ROOT.parents[1]):
         parser.error("Keep run data outside the checkout")
-    continuing = args.mode == "continue"
-    plan = read(root / "plan.json") if continuing or args.mode == "report" else create(root, args.mode)
-    if continuing and plan["mode"] != "live":
-        parser.error("Only the 16-session live gate can be continued")
+    existing = args.mode in ("continue", "resume", "report")
+    plan = read(root / "plan.json") if existing else create(root, args.mode)
+    if args.mode in ("continue", "resume") and plan["mode"] != "live":
+        parser.error("Only live sessions can be continued")
     if plan["mode"] == "prepare":
         print(root / "plan.json")
         return
     if args.mode != "report":
-        asyncio.run(execute(root, plan, continuing))
+        asyncio.run(execute(root, plan, args.mode == "continue", args.mode == "resume"))
     from .analysis import report
 
     limit = CHECK if plan["mode"] == "live" and not (root / "repair-017.claim").exists() else None

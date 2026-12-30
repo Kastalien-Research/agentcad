@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-30",
+  "after_attempt": 5,
+  "reason": "Claude streamed partial output counts. Price the unallocated balance at the uniform output rate only when the CLI estimate reconciles. Verify all prior claims before resuming.",
+  "revision": "527ba51aa7d45debb5bcb3dcc1277b24eccb5894",
+  "plans": [
+    "12e4d57b41dbce46c0f9636293b214945a2e8ee134d09462c0db93d767812fa6",
+    "cb8da5a903529530fbcb8eb9e720d4d995f43c4e94a8f91ddd80e536c7e634d3"
+  ],
+  "original_harness": "20c7145f3434db0b6cf7fb931fc5e3cce54e1840024a03a0d372a51bb6bd7a03",
+  "amended_harness": "0cb4c024dbe4980c6524ebdccbf54cf5f034b14f26aad91e16650d784cf9211d",
+  "original_files": {
+    "evals/harbor/recovery/analysis.py": "189501e226f062560f8b272a024fac212c872743ffb32badc12d2d5790c80526",
+    "evals/harbor/recovery/prices.py": "a8e1a90bebb4ba9563c6391bd1ed3d3ad312d7fe28bf8a772243c07107329d09",
+    "evals/harbor/recovery/runner.py": "43e0643245a974e2b245c5e9c8f51fd812a8ee0fffa458af44d55fb7e2c454f1"
+  }
+}

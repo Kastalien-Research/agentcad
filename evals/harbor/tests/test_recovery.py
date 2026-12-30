@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cases import fingerprint, formatted
 from recovery.analysis import check_design, compare, summarize
 from recovery.prices import VIEWS, difference, invoice_views, price
-from recovery.runner import CLIENTS, create, design, trials
+from recovery.runner import CLIENTS, claimed_prefix, create, design, require_harness, trials
 from recovery.world import EVENTS, HERE, HISTORIES, SEEDS, generate, materialize, objective, prompt
 
 
@@ -101,6 +101,9 @@ class Project(unittest.TestCase):
             root = Path(tmp) / "run"
             plan = create(root, "prepare")
             check_design(plan)
+            self.assertEqual(require_harness(plan), plan["harness"])
+            with self.assertRaises(RuntimeError):
+                require_harness(dict(plan, harness="changed"))
             self.assertEqual([n for n, *_ in trials(plan)], list(range(1, 65)))
             pair = plan["pairs"][0]
             task = root / "tasks" / pair["task"]
@@ -114,8 +117,48 @@ class Project(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 create(root, "prepare")
 
+    def test_resume_requires_an_unbroken_sequence_and_cannot_cross_gate(self):
+        plan = dict(pairs=[dict(pair=i, arms=["perfect", "unaided"]) for i in range(1, 33)])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "jobs").mkdir()
+            for n, job, *_ in trials(plan):
+                (root / f"{job}.claim").touch()
+                with self.assertRaises(RuntimeError):
+                    claimed_prefix(root, plan)
+                (root / "jobs" / job).mkdir()
+                if n in (16, 64):
+                    with self.assertRaises(RuntimeError):
+                        claimed_prefix(root, plan)
+                else:
+                    self.assertEqual(claimed_prefix(root, plan), n)
+            (root / "jobs/repair-004").rmdir()
+            (root / "repair-004.claim").unlink()
+            with self.assertRaises(RuntimeError):
+                claimed_prefix(root, plan)
+
 
 class Pricing(unittest.TestCase):
+    def test_partial_streamed_output_is_priced_once_at_session_level(self):
+        total = dict(input=83359, cached=71659, output=2183, short=0, extended=11688, created=11688)
+        first = dict(input=7786, cached=5340, output=16, short=0, extended=2444, created=2444)
+        rest = dict(input=75573, cached=66319, output=49, short=0, extended=9244, created=9244)
+        requests = [first, rest]
+        estimate = 0.15154379999999998
+        costs = invoice_views("claude", requests, total, estimate)
+        self.assertAlmostEqual(costs["observed"], estimate)
+        self.assertAlmostEqual(costs["cold_start"], estimate + 5340 * 4.8e-6)
+        self.assertAlmostEqual(costs["all_writes"], price("claude", total, "all_writes"))
+        self.assertEqual([r["output"] for r in requests], [16, 49])
+        for bad in [None, estimate + 0.000001]:
+            with self.assertRaises(ValueError):
+                invoice_views("claude", requests, total, bad)
+        for bad in [dict(total, output=64), dict(total, short=1, extended=11687), dict(total, cached=1)]:
+            with self.assertRaises(ValueError):
+                invoice_views("claude", requests, bad, estimate)
+        with self.assertRaises(ValueError):
+            invoice_views("codex", [dict(input=5, cached=0, output=0)], dict(input=5, cached=0, output=1))
+
     def test_threshold_is_per_request_and_cache_reuse_is_retained(self):
         r = dict(input=272_000, cached=200_000, output=100)
         self.assertAlmostEqual(price("codex", r), 0.660)

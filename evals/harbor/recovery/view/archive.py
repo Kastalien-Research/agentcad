@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from cases import formatted
 from recovery.analysis import report, require, summarize, table
-from recovery.prices import invoice_views
+from recovery.prices import invoice_views, unallocated_output
 from recovery.runner import CHECK, SESSIONS, create, trials
 from recovery.world import HERE, digest, objective
 from report import read
@@ -75,7 +75,10 @@ def verify(directory):
                 "Treatment changed",
             )
             require(
-                row["costs"] == invoice_views(row["client"], row["requests"], row["usage"]), "Changed price"
+                row["costs"]
+                == invoice_views(row["client"], row["requests"], row["usage"], row.get("estimated"))
+                and row["unallocated_output"] == unallocated_output(row["requests"], row["usage"]),
+                "Changed price or output allocation",
             )
             submission = changes[job]
             require(

@@ -9,7 +9,7 @@ from pathlib import Path
 from cases import formatted
 from recovery.analysis import COMPONENTS, check_design, require
 from recovery.prices import RATES
-from recovery.runner import create, trials
+from recovery.runner import create, require_harness, trials
 from recovery.world import HERE, digest
 from report import read
 
@@ -37,7 +37,7 @@ def checked_controls(plan_path, csv_path):
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp) / "replay"
         smoke = create(root, "smoke")
-        require(plan["harness"] == smoke["harness"], "Different harness. Use the study revision.")
+        require_harness(plan)
         for number, job, pair, arm in trials(smoke):
             row = controls[number - 1]
             name = pair["task"]

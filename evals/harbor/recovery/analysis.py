@@ -7,8 +7,8 @@ from statistics import median
 from cases import fingerprint, formatted
 from report import read
 
-from .prices import MODELS, RATES, TOKENS, VIEWS, invoice_views
-from .runner import ARMS, CHECK, CLIENTS, SESSIONS, design, trials
+from .prices import MODELS, RATES, TOKENS, VIEWS, invoice_views, unallocated_output
+from .runner import ARMS, CHECK, CLIENTS, SESSIONS, design, require_harness, trials
 from .world import HERE, HISTORIES, digest, objective
 
 COMPONENTS = ("within_scope", "unaffected", "importer", "ledger", "holds", "credit")
@@ -84,7 +84,8 @@ def collect(root, job, pair, arm, clients):
     usage = evidence["usage"]
     for key, field in zip(TOKENS, ("n_input_tokens", "n_cache_tokens", "n_output_tokens")):
         require(usage[key] == agent[field], "Harbor totals differ from native usage")
-    costs = invoice_views(client, evidence["requests"], usage)
+    costs = invoice_views(client, evidence["requests"], usage, evidence.get("estimated"))
+    row["unallocated_output"] = unallocated_output(evidence["requests"], usage)
     if client == "claude":
         require("estimated" in evidence, "No Claude estimate")
         row["estimate_delta"] = round(evidence["estimated"] - costs["observed"], 9)
@@ -233,16 +234,17 @@ def table(root, rows):
             fields.update(row["scores"])
             if "costs" in row:
                 fields.update({k: row["usage"][k] for k in TOKENS})
+                fields["unallocated_output"] = row["unallocated_output"]
                 fields.update(row["costs"])
                 fields["claude_estimate"] = row.get("estimated")
                 fields["estimate_delta"] = row.get("estimate_delta")
             if writer is None:
-                writer = csv.DictWriter(f, fieldnames=list(fields))
+                writer = csv.DictWriter(f, fieldnames=list(fields), lineterminator="\n")
                 writer.writeheader()
             writer.writerow(fields)
 
 
-def report(root, plan, limit=None):
+def verified_rows(root, plan, limit=None):
     check_design(plan)
     clients = read(root / "clients.json")
     rows, graphs, checks = [], {}, []
@@ -267,6 +269,14 @@ def report(root, plan, limit=None):
             )
     if clients:
         subprocess.run(["node", HERE / "recheck.mjs"], input=formatted(checks), text=True, check=True)
+        require(len({r["session_sha256"] for r in rows}) == len(rows), "Session reused")
+    return rows, graphs, clients
+
+
+def report(root, plan, limit=None):
+    accounting = require_harness(plan)
+    rows, graphs, clients = verified_rows(root, plan, limit)
+    if clients:
         summary = summarize(rows)
     else:
         summary = dict(controls=len(rows), passed=len(rows), correct=sum(r["scores"]["reward"] for r in rows))
@@ -274,6 +284,7 @@ def report(root, plan, limit=None):
         summary=summary,
         revision=plan["revision"],
         harness=plan["harness"],
+        accounting_harness=accounting,
         rates=RATES,
         plan_sha256=digest(formatted(plan)),
         graphs=graphs,
