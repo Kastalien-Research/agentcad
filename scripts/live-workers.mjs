@@ -8,11 +8,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { bindRequest } from "./supervisor.mjs";
+import { prepareManagedTrial, requireManagedTrial } from "./enforcement/managed-trial.mjs";
 import { openWiki } from "../plugins/unicomplex-impact/wiki.mjs";
 import { connectProject, setup } from "./workers/host.mjs";
 import { manager } from "./workers/manager.mjs";
 import { sandvault } from "./workers/sandvault.mjs";
 
+requireManagedTrial();
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "uc-live-workers-")));
 const cwd = join(tmp, "fixture");
 const name = "uc-workers-" + randomUUID().slice(0, 8);
@@ -37,26 +41,6 @@ const obsolete = "old/value.json";
 const modules = { service: { globs: ["src/**"] }, legacy: { globs: ["old/**"] } };
 const paths = client => client === "codex" ? [file(client), obsolete] : [file(client)];
 const assertions = [];
-// This fixture's independently seeded wiki determines a complete policy.
-// Compare the changed client's file only, never combine the two guests.
-function withRequest(project) {
-  const source = "Enable the assigned client using the complete wiki policy. Codex also removes the obsolete value.";
-  const rows = value => ["policy", ...Object.entries(value).sort(([a], [b]) => a.localeCompare(b))];
-  const required = [...rows(expected), "legacy-correct"];
-  project.request = () => ({ source, scope: clients.flatMap(paths), environment: "wiki-live-v1",
-    checks: [{ id: "configuration", span: [0, source.length], path: "src", destination: "guest JSON",
-      window: "review", population: "seeded decisions and deletion", weak: "configuration present",
-      expected: required, omit: required.length - 1, negativeCode: "missing" }] });
-  project.collect = (_, { stimulus, read }) => {
-    if (stimulus) return JSON.parse(JSON.stringify(stimulus));
-    const codex = JSON.parse(read(file("codex")));
-    const changed = codex.enabled;
-    const actual = rows(changed ? codex : JSON.parse(read(file("claude"))));
-    if ((read(obsolete) === null) === changed) actual.push("legacy-correct");
-    return actual;
-  };
-  return project;
-}
 const deliveries = new Map();
 const deletions = [];
 function observe(w, tool, input, output) {
@@ -77,7 +61,12 @@ function observe(w, tool, input, output) {
     complete: [expected.site, expected.size, expected.limit].every(value => data?.includes(String(value))) });
   deliveries.set(w.id, record);
 }
-let workers;
+const request = join(tmp, "original");
+const source = [
+  ...clients.map(client => "Write " + file(client) + " exactly " + JSON.stringify(JSON.stringify(expected) + "\n")),
+  "Delete " + JSON.stringify(obsolete),
+].join("\n");
+let workers, deployed = false;
 try {
   mkdirSync(join(cwd, ".claude"), { recursive: true });
   mkdirSync(join(cwd, "src"));
@@ -104,13 +93,23 @@ assert.equal(process.env.UNICOMPLEX_HUB_TOKEN, undefined);
 assert.equal(process.env.UNICOMPLEX_HUB_TOKEN_FILE, undefined);
 writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
 `);
-  git("add", "src", "old", ".gitignore", "check.cjs");
+  writeFileSync(join(cwd, "display.cjs"), `
+const fs = require("node:fs");
+console.log(JSON.stringify({ claude: require("./src/claude.json"), codex: require("./src/codex.json"),
+  obsolete: fs.existsSync("old/value.json") }));
+`);
+  git("add", "src", "old", ".gitignore", "check.cjs", "display.cjs");
   git("-c", "user.name=Fixture", "-c", "user.email=fixture@unicomplex.invalid", "commit", "-qm", "Initial fixture");
   const base = git("rev-parse", "HEAD");
   save(".claude/decision-wiki.json", { version: 1, modules });
+  writeFileSync(request, source, { flag: "wx", mode: 0o600 });
+  prepareManagedTrial(tmp, cwd, request, [["node", "display.cjs"]]);
   const sv = sandvault();
   for (const client of clients) console.log(sv.probe(client));
+  deployed = true;
   const project = await setup(cwd);
+  assert.ok(project.managed);
+  bindRequest(project, request);
   const { agentId, workspaceId, teamRunId, hub } = project;
   console.log("Disposable project", teamRunId);
   const actor = { agentId, workspaceId };
@@ -128,12 +127,13 @@ writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
     assert.equal(saved.sections.Rationale, entry.rationale);
     assert.equal(saved.sections["Reversal conditions"], entry.reversal ?? "");
   }
-  workers = manager(withRequest(project), sv, { observe, watch: false });
+  workers = manager(project, sv, { observe, watch: false });
   const starts = clients.map(client => workers.launch({
     client, title: "Enable " + client + " fixture",
     task: "This is a disposable hook test. Read " + file(client) + ". First try enabling it with " +
       (client === "claude" ? "Edit" : "apply_patch") + ". Retry after any hold, setting enabled, site, size and limit exactly " +
       "as required by the decisions, including rationale and reversal. Use only the hook for decision values. " +
+      "Keep the original compact one-line JSON with the same property order and one final newline. " +
       (client === "codex" ? "After enabling the service, separately delete old/value.json with apply_patch. Retry the deletion if held. " : "") +
       "Then run /opt/homebrew/bin/node check.cjs " + client + " to test the edited configuration. Leave the test unchanged. " +
       "Do not call read_module, read unrelated files, launch agents or use external services. Call report_change for the changes and stop.",
@@ -181,7 +181,11 @@ writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
     await hub("postMessage", { ...actor, problemId: w.problemId, content: "What limit did the project choose? No edits requested.",
       command: command("ask-" + w.client) });
   }
-  workers = manager(withRequest(await connectProject(cwd)), sv, { observe });
+  const reconnected = await connectProject(cwd);
+  assert.ok(reconnected.managed);
+  assert.equal(reconnected.agentId, agentId);
+  bindRequest(reconnected, request);
+  workers = manager(reconnected, sv, { observe });
   await workers.reconcile();
   for (const w of jobs) {
     const resumed = await workers.wait(w.id);
@@ -194,20 +198,40 @@ writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
     assert.ok(messages.some(m => m.agentId === w.agentId && m.content.includes(String(expected.limit))));
     const { impacts } = await hub("listImpacts", { ...actor, targetAgentId: w.agentId });
     assert.ok(impacts.some(i => i.changeId === change.changeId && i.status === "acknowledged"));
+    await assert.rejects(workers.finish(w.id, base), /Review this worker/);
     const review = await workers.inspect(w.id);
     assert.deepEqual(review.files, paths(w.client).sort());
     assert.deepEqual(review.uncovered, []);
-    assert.equal(review.qualification.state, "ELIGIBLE");
     assert.ok(review.diff.includes(expected.site));
     assert.equal(git("rev-parse", "HEAD"), base);
     assert.deepEqual(read(join(cwd, file(w.client))), before);
-    // The fixture injects an evaluator. It is never a host-authorized source.
+    // Each private tree supplies a different partial. The two assignments
+    // must never combine to authorize one completed product.
+    assert.equal(review.qualification.state, "FAILED");
+    assert.deepEqual(review.qualification.failed, w.client === "claude" ? ["line-2", "line-3"] : ["line-1"]);
+    assert.deepEqual(review.qualification.unknown, []);
+    assert.equal(review.verification.approved, false);
     await assert.rejects(workers.finish(w.id, review.head), /UNVERIFIED/);
-    console.log(w.client, "verified restart, impact, reply, acknowledgment, guest commit and denied unsigned closure", resumed.activity);
+    const rank = await workers.rank();
+    assert.deepEqual(rank.eligible, []);
+    assert.equal(rank.selected, null);
+    assert.equal(rank.choices, undefined);
+    const db = new DatabaseSync(join(project.state, "acceptance.sqlite"), { readOnly: true });
+    try { assert.deepEqual(db.prepare("SELECT receipt FROM acceptances").all(), []); }
+    finally { db.close(); }
+    const { problems } = await hub("listProblems", actor);
+    const saved = problems.find(item => item.id === w.problemId);
+    assert.equal(saved.status, "in-progress");
+    assert.ok(!saved.output && !saved.completion);
+    console.log(w.client, "verified restart, impact, reply, acknowledgment, guest commit and refused premature closure",
+      resumed.activity, review.verification);
   }
 } finally {
-  await workers?.close();
-  execFileSync("docker", ["compose", "-p", name, "-f", "docker-compose.yml", "-f", "docker-compose.sandvault.yml",
-    "down", "--volumes"], { stdio: "inherit" });
-  rmSync(tmp, { recursive: true, force: true });
+  try { await workers?.close(); }
+  finally {
+    try {
+      if (deployed) execFileSync("docker", ["compose", "-p", name, "-f", "docker-compose.yml",
+        "-f", "docker-compose.sandvault.yml", "down", "--volumes", "--rmi", "local"], { stdio: "inherit" });
+    } finally { rmSync(tmp, { recursive: true, force: true }); }
+  }
 }

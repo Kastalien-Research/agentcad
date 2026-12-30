@@ -252,8 +252,12 @@ No output or missing coverage leaves the result unverified. A worker's
 own report cannot supply this observation. Where the acceptance gates are
 installed, mandatory preflight still applies before implementation.
 Each additional exact file requirement occupies one line such as
-`Write notes/label.txt exactly "Delivered\\n"`. Keep the request file outside
-the checkout, owned by the operator with mode 0600. The verifier repeats the
+`Write notes/label.txt exactly "Delivered\\n"`. Use `Delete "old/value.json"` to
+require removal of a tracked UTF-8 file. The runner checks the original
+tree and distinguishes an absent entry from a truncated or replaced file.
+Missing targets hold implementation. The automatic deletion check
+cannot be replaced with a proposed contrast. Keep the request file
+outside the checkout, owned by the operator with mode 0600. The verifier repeats the
 measurements against the reconstructed tree before requesting review.
 Both reviewer criteria must be strong and cite the packet. The cell checks
 the signed update independently. A worker resolution is separate from a

@@ -17,8 +17,18 @@ export function fileRequest(source) {
     offset += line.length + 1;
     if (!line.trim()) continue;
     const id = "line-" + (checks.length + 1);
+    const deletion = /^Delete (".*")$/.exec(line);
     const match = /^Write (.+?) exactly (".*")$/.exec(line);
     try {
+      if (deletion) {
+        const file = path.parse(JSON.parse(deletion[1]));
+        if (scope.includes(file) || Buffer.from(file).toString() !== file) throw new Error();
+        scope.push(file);
+        checks.push({ id, span, method: "git-delete", path: file, destination: file, window: "reviewed Git tree",
+          population: "one tracked file at the original base", weak: "original contents removed",
+          expected: [file, "absent"], substitution: [file, "present"], omit: 1, negativeCode: "missing" });
+        continue;
+      }
       if (!match) throw new Error();
       const file = path.parse(match[1]);
       const literal = JSON.parse(match[2]);
@@ -64,6 +74,29 @@ export function readTree(cwd, revision, file) {
 }
 
 export const revision = cwd => git(cwd, "rev-parse", "--verify", "HEAD^{commit}").toString().trim();
+
+// Deleting, truncating and replacing an existing file all remove its
+// original contents. Only the first actually removes the Git tree entry.
+export function collectDeletion(check, { stimulus, read }) {
+  const file = check.path;
+  const rows = text => text === null ? [file, "absent"] : text === "" ? [file] : [file, "present"];
+  if (!stimulus) return rows(read(file));
+  const dir = mkdtempSync(join(tmpdir(), "uc-deletion-"));
+  try {
+    git(dir, "init", "-q", "--template=");
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), "previous\n", { flag: "wx" });
+    git(dir, "add", "-f", "--", file);
+    const inspect = () => readTree(dir, git(dir, "write-tree").toString().trim(), file);
+    if (inspect() !== "previous\n") throw new Error("Missing deletion control.");
+    if (stimulus[1] === "absent") rmSync(join(dir, file));
+    else writeFileSync(join(dir, file), stimulus.length === 1 ? "" : "modified\n");
+    git(dir, "add", "-u", "--", file);
+    const value = inspect();
+    if (value === "previous\n") throw new Error("Unchanged deletion control.");
+    return rows(value);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
 
 export function collectFile(check, { stimulus, read }) {
   const rows = text => text === null ? [] : [check.path, ...text];

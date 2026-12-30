@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual as equal } from "node:util";
 import { inScope, path } from "../workers/protocol.mjs";
-import { collectFile, digest, fileRequest, original, readTree, revision } from "./files.mjs";
+import { collectDeletion, collectFile, digest, fileRequest, original, readTree, revision } from "./files.mjs";
 import { collectStatus, proposal, resolveProposal } from "./proposals.mjs";
 import { bindWorkload, collectWorkload } from "./workload.mjs";
 import { decide, selection } from "./policy.mjs";
@@ -114,7 +114,12 @@ export function runner(project, workers) {
     if (!args) return structuredClone(project.request?.() ?? null);
     const source = original(args[1], project.cwd);
     if (digest(source) !== args[2]) return null;
-    return bindWorkload(project.cwd, { ...fileRequest(source), base: revision(project.cwd) });
+    const base = revision(project.cwd);
+    const request = fileRequest(source);
+    for (const check of request.checks) {
+      if (check.method === "git-delete" && readTree(project.cwd, base, check.path) === null) return null;
+    }
+    return bindWorkload(project.cwd, { ...request, base });
   };
   const resolve = () => {
     try { return configured(); } catch { return null; }
@@ -126,6 +131,7 @@ export function runner(project, workers) {
         case "http-status": return collectStatus(check, context);
         case "archive": case "trace": return collectWorkload(check, context);
         case "git-utf8": return collectFile(check, context);
+        case "git-delete": return collectDeletion(check, context);
         default: return null;
       }
     },

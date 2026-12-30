@@ -232,5 +232,7 @@ project, runs both workers concurrently and checks held writes and a deletion
 against the files on disk. Each worker runs a guest test process. The test
 checks its saved result and the worker's change report in the Hub. It then
 disconnects the supervisor, creates an impact, restarts and verifies the
-saved replies, acknowledgments, commits and unchanged host tree. The test
-removes its own Docker volumes on exit.
+saved replies, acknowledgments, commits and unchanged host tree. Each private checkout contains only part of the request. The driver
+checks that neither can be ranked or completed and that no acceptance
+was saved. It requires the separate review profile and removes its own
+Docker volumes on exit.
