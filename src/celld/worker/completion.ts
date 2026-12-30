@@ -19,6 +19,9 @@ export async function verifyCompletion(command: HubCommandV1): Promise<boolean |
   try {
     // The cell runtime supports digest but cannot import the host SPKI.
     // Accept only the canonical DER header for an Ed25519 public key.
+    const principals = [deployment.verifierUid, deployment.clientUid, deployment.guestUid];
+    if (deployment.version !== 'uc.verifier/2' || deployment.profile !== 'review' || new Set(principals).size !== 3 ||
+        !principals.every(id => Number.isSafeInteger(id) && id > 0)) return 'independent verifier required';
     const key = /^302a300506032b6570032100([a-f0-9]{64})$/.exec(deployment.publicKey)?.[1];
     if (!key) return 'missing deployment key';
     if (!ed25519.verify(bytes(signature), new TextEncoder().encode(signed), bytes(key), { zip215: false })) {
@@ -32,12 +35,15 @@ export async function verifyCompletion(command: HubCommandV1): Promise<boolean |
     if (claim.workspaceId !== command.workspaceId || claim.agentId !== command.actor.agentId ||
         !claim.teamRunId || claim.teamRunId !== command.context.teamRunId) return 'review identity mismatch';
     if (command.operation === 'acknowledge_impact') {
-      return claim.version === 'uc.operator-clearance/1' && update.disposition === 'cleared' &&
+      return claim.version === 'uc.operator-clearance/2' && update.disposition === 'cleared' &&
         claim.commandId === command.commandId && typeof update.note === 'string' && !!update.note.trim();
     }
     const output = claim.update?.output;
     if (!output) return 'missing reviewed output';
-    return claim.version === 'uc.review/1' &&
+    return claim.version === 'uc.review/2' && claim.verifierUid === deployment.verifierUid &&
+      claim.reviewId === output.reviewId && typeof claim.reviewId === 'string' && !!claim.reviewId &&
+      Array.isArray(claim.providers) && claim.providers.includes(claim.reviewer) &&
+      (claim.familyPinned === true || (claim.providers.includes('claude') && claim.providers.includes('codex'))) &&
       claim.approved === true && claim.directUse === true &&
       ((claim.implementer === 'claude' && claim.reviewer === 'codex') ||
        (claim.implementer === 'codex' && claim.reviewer === 'claude')) &&

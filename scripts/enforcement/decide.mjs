@@ -1,0 +1,166 @@
+// Only the verifier imports this module. The API has no sign(data), receipt
+// upload or caller-selected observer. Every approval starts with fresh reads.
+import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+import { z } from "zod/v4";
+import { connectHub } from "../../plugins/unicomplex-impact/hub.mjs";
+import { digest } from "../acceptance/files.mjs";
+import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
+import { commitId, delta, oid, snapshot } from "./snapshot.mjs";
+import { exercise, measureManaged } from "./observer.mjs";
+
+const id = z.string().min(1).max(768);
+const family = z.enum(["claude", "codex"]);
+const scope = { workspaceId: id, agentId: id, teamRunId: id, problemId: id,
+  generation: z.number().int().positive(), session: id, host: family };
+const inspect = z.strictObject({
+  method: z.literal("inspect"), ...scope, tree: oid, base: oid, files: delta,
+  candidate: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("commit") }),
+    z.strictObject({ kind: z.literal("report") }),
+    z.strictObject({ kind: z.literal("managed"), worker: z.string().uuid(), revision: oid,
+      commit: z.string().max(90000), attempt: z.string().uuid(), pin: z.string().uuid(),
+      answer: z.string().max(12000), supervisor: id, sourceId: z.string().regex(/^[0-9a-f]{64}$/) }),
+  ]),
+});
+const action = z.discriminatedUnion("method", [
+  inspect,
+  z.strictObject({ method: z.literal("binding"), challenge: z.string().uuid() }),
+  z.strictObject({ method: z.literal("finish"), reviewId: z.string().uuid(), revision: oid,
+    commit: z.string().max(90000).optional() }),
+  z.strictObject({ method: z.literal("permit"), reviewId: z.string().uuid(), action: z.enum(["commit", "push"]),
+    head: oid, tree: oid, worktree: z.string().min(1).max(4096), session: id, host: family, agentId: id }),
+]);
+const hold = () => { throw new Error("Independent verification held the assignment."); };
+const identity = r => ({ workspaceId: r.workspaceId, agentId: r.agentId });
+const binding = r => Object.fromEntries(Object.keys(scope).map(k => [k, r[k]]));
+
+// Materialize the current assignment from the same celld journal the client
+// uses. The signer chooses the endpoint, keys, enrollment and project base.
+async function current(hub, r, resolved = false) {
+  const who = identity(r);
+  const { problems } = await hub.data("listProblems", who);
+  const problem = problems.find(p => p.id === r.problemId);
+  if (!problem || problem.assignedTo !== r.agentId ||
+      problem.status !== (resolved ? "resolved" : "in-progress") || !problem.description?.trim()) hold();
+  if ((await hub.attention(who)).some(i => i.severity === "blocking")) hold();
+  if (resolved) return problem;
+  let intent, after = 0;
+  for (;;) {
+    const { events } = await hub.data("readWorkspaceEvents", { ...who, after, limit: 100 });
+    if (!Array.isArray(events)) hold();
+    if (!events.length) break;
+    for (const event of events) {
+      if (event.workspaceId !== r.workspaceId || event.sequence !== ++after) hold();
+      const value = event.data?.intent;
+      if (event.type === "work_intent_declared" && value?.agentId === r.agentId &&
+          value.problemId === r.problemId) intent = value;
+    }
+  }
+  if (intent?.generation !== r.generation || intent.teamRunId !== r.teamRunId ||
+      !(Date.parse(intent.leaseUntil) > Date.now())) hold();
+  return { task: problem.description, scopes: intent.writeScopes, lease: intent.leaseUntil };
+}
+
+export function decisions(authority) {
+  const { policy, request } = authority;
+  const db = new DatabaseSync(join(policy.state, "reviews.sqlite"));
+  db.exec("CREATE TABLE IF NOT EXISTS inspections(id TEXT PRIMARY KEY, body TEXT, seal TEXT, packet TEXT);" +
+    "CREATE TABLE IF NOT EXISTS completions(id TEXT PRIMARY KEY, envelope TEXT)");
+  const permitted = new Map();
+  const save = db.prepare("INSERT INTO inspections VALUES(?,?,?,?)");
+  async function review(hub, q) {
+    if (q.workspaceId !== policy.workspaceId || q.teamRunId !== policy.teamRunId || q.base !== policy.base) hold();
+    const named = Object.hasOwn(policy.families, q.agentId) ? policy.families[q.agentId] : null;
+    if (named && named !== q.host) hold();
+    const fact = await current(hub, q);
+    const c = q.candidate;
+    const managed = c.kind === "managed";
+    if (managed && (!policy.managedSource || policy.supervisor !== c.supervisor || c.supervisor === q.agentId ||
+        c.sourceId !== digest(policy.managedSource))) hold();
+    if (c.kind === "report" ? q.files.length !== 0 : !q.files.length) hold();
+    const packet = snapshot(policy, q, fact.scopes, state => {
+      if (managed && commitId(state.dir, c.commit, q.tree, q.base) !== c.revision) hold();
+      const observations = managed ? measureManaged(policy, state) : exercise(policy, state);
+      if (!observations.length || (c.kind === "report" && observations.length !== 1)) hold();
+      const revision = managed ? c.revision : c.kind === "report" ? q.base : q.tree;
+      const evidence = { base: q.base, tree: q.tree, revision, observations };
+      const artifact = c.kind === "report" ? observations[0].stdout : state.artifact +
+        (managed ? "\nWorker answer\n" + c.answer : "");
+      const task = managed ? policy.managedSource + "\nAssignment\n" + fact.task : fact.task;
+      return { revision, evidence, artifact, task };
+    });
+    const subject = { ...binding(q), tree: q.tree, base: q.base, kind: c.kind, assignment: digest(fact),
+      ...(managed && { worker: c.worker, answer: c.answer, attempt: c.attempt, pin: c.pin, supervisor: c.supervisor }),
+      ...(c.kind === "report" && { answer: packet.artifact }) };
+    const { receipt, reports } = await request({ method: "inspect", subject, packet });
+    authority.check();
+    if (digest(await current(hub, q)) !== digest(fact)) hold();
+    const record = verified(authority.pub, receipt);
+    if (record.version !== "uc.inspection/2" || record.reviewDigest !== digest(reports) ||
+        record.report.revision !== packet.revision || Object.keys(subject).some(k => record[k] !== subject[k])) hold();
+    save.run(record.id, receipt.signed, receipt.signature, JSON.stringify({ packet, reports }));
+    const row = db.prepare("SELECT body,seal FROM inspections WHERE id=?").get(record.id);
+    if (row?.body !== receipt.signed || row.seal !== receipt.signature) hold();
+    if (record.report.approved) permitted.set(record.id, digest(record));
+    return receipt;
+  }
+
+  async function decide(raw) {
+    const q = action.parse(raw);
+    authority.check();
+    if (q.method === "binding") return request({ method: "binding", challenge: q.challenge,
+      workspaceId: policy.workspaceId, teamRunId: policy.teamRunId, hub: policy.hub, base: policy.base });
+    const hub = connectHub(policy.hub, authority.token());
+    if (q.method === "inspect") return review(hub, q);
+    const row = db.prepare("SELECT body, seal FROM inspections WHERE id=?").get(q.reviewId);
+    if (!row) hold();
+    const r = verified(authority.pub, { signed: row.body, signature: row.seal });
+    if (!r.report.approved || r.id !== q.reviewId || r.workspaceId !== policy.workspaceId ||
+        r.teamRunId !== policy.teamRunId || r.base !== policy.base || r.kind === "report" && q.method === "permit") hold();
+    const prior = db.prepare("SELECT envelope FROM completions WHERE id=?").get(r.id);
+    const pushing = q.method === "permit" && q.action === "push";
+    // Lost response after sealing. Only replay that same, still-current
+    // envelope. Never renew an expired review by retrying the endpoint.
+    if (prior && q.method === "finish") {
+      const envelope = JSON.parse(prior.envelope);
+      const claim = verified(authority.pub, envelope);
+      if (claim.version !== "uc.review/2" || claim.reviewId !== r.id ||
+          claim.update.output.revision !== q.revision || claim.expires <= Date.now() ||
+          r.assignment !== digest(await current(hub, r))) hold();
+      return envelope;
+    }
+    if (!pushing && (permitted.get(r.id) !== digest(r) || r.at + 900000 < Date.now() || prior ||
+        r.assignment !== digest(await current(hub, r)))) hold();
+    if (q.method === "permit") {
+      if (q.tree !== r.tree || !q.worktree.startsWith("/")) hold();
+      if (pushing) {
+        if (!prior) hold();
+        const problem = await current(hub, r, true);
+        if (problem.output?.reviewId !== r.id || problem.output.revision !== q.head ||
+            problem.completion?.signature !== JSON.parse(prior.envelope).signature) hold();
+        if (r.kind === "managed") {
+          if (q.agentId !== r.supervisor || q.agentId !== policy.supervisor ||
+              (await hub.attention(identity({ ...r, agentId: q.agentId }))).some(i => i.severity === "blocking")) hold();
+        }
+      } else if (r.kind !== "commit" || r.base !== q.head) hold();
+      if (r.kind !== "managed" && (q.agentId !== r.agentId || q.host !== r.host || q.session !== r.session)) hold();
+      return request({ ...q, id: randomUUID() });
+    }
+
+    if (r.kind === "commit") {
+      if (!q.commit || commitId(policy.repository, q.commit, r.tree, r.base) !== q.revision) hold();
+    } else if (q.commit || r.report.revision !== q.revision) hold();
+    const completion = await request({ method: "finish", reviewId: r.id, revision: q.revision });
+    const seal = verified(authority.pub, completion);
+    if (seal.version !== "uc.review/2" || seal.reviewId !== r.id || seal.update.output.tree !== r.tree ||
+        seal.update.output.revision !== q.revision || seal.agentId !== r.agentId ||
+        seal.update.problemId !== r.problemId || seal.update.intentGeneration !== r.generation) hold();
+    db.prepare("INSERT INTO completions VALUES(?,?)").run(r.id, JSON.stringify(completion));
+    permitted.delete(r.id);
+    if (db.prepare("SELECT envelope FROM completions WHERE id=?").get(r.id)?.envelope !== JSON.stringify(completion)) hold();
+    return completion;
+  }
+  return { decide, close: () => db.close() };
+}

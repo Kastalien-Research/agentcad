@@ -260,7 +260,11 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       if (current.dirty || current.head !== head || (await pending(hub, w)).length) {
         throw new Error("Changed checkout or unacknowledged impacts. Reconcile before finishing.");
       }
-      const update = release.seal(w);
+      const update = await release.seal(w);
+      const confirmed = await sv.prepare(w);
+      if (confirmed.dirty || confirmed.head !== head || (await pending(hub, w)).length) {
+        throw new Error("Checkout or impacts changed during verification.");
+      }
       await mutate(hub, w, "updateProblem", update);
       const { problems } = await hub("listProblems", { workspaceId, agentId: w.agentId });
       if (!problems.some(p => p.id === w.problemId && p.status === "resolved" &&

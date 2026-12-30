@@ -34,7 +34,7 @@
           {
             "type": "command",
             "command": "node \"${PLUGIN_ROOT}/wiki.mjs\" hook pre-tool-use codex",
-            "timeout": 240,
+            "timeout": 610,
             "additionalContextLimit": 0
           }
         ]
@@ -68,7 +68,7 @@
           {
             "type": "command",
             "command": "node \"${PLUGIN_ROOT}/wiki.mjs\" hook stop codex",
-            "timeout": 240
+            "timeout": 610
           }
         ]
       }

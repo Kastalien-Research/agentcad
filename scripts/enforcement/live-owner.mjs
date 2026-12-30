@@ -1,5 +1,6 @@
 // Run from an operator's terminal. The device-owner dialog is real.
 // Use only the throwaway project created below, never an existing impact.
+import { trialPin } from "./trial-pin.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -25,7 +26,7 @@ await once(port, "listening");
 Object.assign(process.env, {
   COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial",
   UNICOMPLEX_HUB_PORT: String(port.address().port), UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"),
-  UNICOMPLEX_STATE_DIR: join(root, "state"),
+  UNICOMPLEX_STATE_DIR: join(root, "state"), UNICOMPLEX_REVIEW_KEY_FILE: trialPin,
 });
 port.close();
 await once(port, "close");
@@ -69,11 +70,14 @@ try {
   }
   const args = [join(import.meta.dirname, "clear-abandoned.mjs"), cwd, impactId];
   const declined = spawnSync(process.execPath, args, { cwd, encoding: "utf8", stdio: "pipe" });
-  assert.ok(declined.status && declined.stderr.includes("operator"));
+  assert.ok(declined.status && declined.stderr.includes("verifier operator"));
   assert.deepEqual(await read(), before);
   if (!negative) {
-    console.log("This recovery applies only to a disposable test. Enter a reason and CLEAR to request device authentication.");
-    execFileSync(process.execPath, args, { cwd, stdio: "inherit" });
+    console.log("Only the verifier operator may clear this disposable response.", { workspaceId, operator, teamRunId, impactId });
+    const { createInterface } = await import("node:readline/promises");
+    const prompt = createInterface({ input: process.stdin, output: process.stdout });
+    try { await prompt.question("Press Return after independent owner clearance. "); }
+    finally { prompt.close(); }
   }
   const after = await read();
   const { events } = await hub("readWorkspaceEvents", { agentId: operator, workspaceId, after: 0, limit: 100 });

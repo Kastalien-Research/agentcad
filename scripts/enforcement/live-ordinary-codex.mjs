@@ -1,6 +1,7 @@
 // node scripts/enforcement/live-ordinary-codex.mjs [commit|question|report] [--interactive]
 // Native Codex session and Claude reviewer. This project, Hub, Codex home
 // and trusted hook hashes exist only for this invocation.
+import { trialPin, confirmTrial } from "./trial-pin.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, createPublicKey, randomUUID, verify } from "node:crypto";
@@ -25,7 +26,7 @@ assert.ok(["commit", "question", "report"].includes(mode));
 const repo = realpathSync(join(import.meta.dirname, "../.."));
 const plugin = join(repo, "plugins/unicomplex-impact");
 const codex = findHostCodex();
-assert.ok(codex && existsSync(join(plugin, "dist/reviewer.mjs")), "Install Codex and run pnpm build:wiki.");
+assert.ok(codex && existsSync(join(plugin, "dist/wiki-engine.cjs")), "Install Codex and run pnpm build:wiki.");
 const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-codex-ordinary-")));
 const cwd = join(root, "sample");
 const home = join(root, "codex");
@@ -45,7 +46,7 @@ let child, db, started = false, session, monitor, beforeUse;
 const hashes = () => Object.fromEntries([import.meta.filename, join(import.meta.dirname, "session-hooks.mjs"),
   join(import.meta.dirname, "install-git.mjs"), join(repo, "scripts/workers/host.mjs"),
   ...["codex-hooks.json", "wiki.mjs", "guard.mjs", "completion.mjs", "project.mjs", "exercise.mjs",
-    "dist/reviewer.mjs"].map(file => join(plugin, file))].map(file => [file.slice(repo.length + 1), digest(read(file))]));
+    "verifier.mjs"].map(file => join(plugin, file))].map(file => [file.slice(repo.length + 1), digest(read(file))]));
 const initialHashes = hashes();
 function hasSpace() {
   const { bavail, bsize } = statfsSync(root);
@@ -122,7 +123,7 @@ async function runInteractive(options, prompt) {
     for (;;) {
       assert.ok(hasSpace(), "Disk below 8 GiB");
       assert.equal(child.exitCode, null, "Codex PTY closed before finishing a turn");
-      assert.ok(Date.now() - startedAt < (session ? 390000 : 45000), "Codex PTY timed out");
+      assert.ok(Date.now() - startedAt < (session ? 650000 : 45000), "Codex PTY timed out");
       if (/do you trust|trust (?:the files|this (?:folder|directory|workspace|hook))|sign in with chatgpt/i.test(screen))
         throw new Error("Codex requires interactive trust or login. No response sent.");
       await delay(250);
@@ -228,7 +229,7 @@ try {
   Object.assign(process.env, {
     COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial", UNICOMPLEX_HUB_PORT: number,
     UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"), UNICOMPLEX_STATE_DIR: join(root, "state"),
-    UNICOMPLEX_REVIEW_KEY_FILE: join(root, "state/verification/review-key.json"), CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+    UNICOMPLEX_REVIEW_KEY_FILE: trialPin, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
   });
   mkdirSync(destination, { recursive: true, mode: 0o700 });
   console.log("Ordinary Codex trial", name, mode, interactive ? "interactive" : "exec");
@@ -250,6 +251,7 @@ try {
   assert.ok(hasSpace(), "Trial requires 8 GiB free space.");
   started = true;
   const project = await setup(cwd);
+  if (mode !== "question") await confirmTrial(project);
   assert.ok(hasSpace(), "Trial requires 8 GiB free space.");
   installGitChecks(cwd);
   const hooks = join(cwd, ".git/hooks");
@@ -322,7 +324,8 @@ try {
   const rows = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='direct_use'").get() ?
     db.prepare("SELECT body, signature FROM direct_use ORDER BY rowid").all() : [];
   const records = rows.map(row => JSON.parse(row.body));
-  const observations = records.filter(r => !r.action);
+  const local = mode === "question" ? [] : db.prepare("SELECT body FROM local_observations ORDER BY rowid").all().map(r => JSON.parse(r.body));
+  const observations = [...local, ...records.filter(r => !r.action)];
   const permits = records.filter(r => r.action);
   const used = globSync(join(cwd, ".git/unicomplex-used/*")).map(file => {
     const marker = JSON.parse(read(file));
@@ -402,9 +405,16 @@ try {
       assert.equal(o.host, "codex");
       assert.equal(o.base, initial);
       assert.equal(o.tree, tree);
-      assert.equal(o.binding.task, task);
-      assert.equal(o.binding.agentId, agentId);
-      assert.equal(o.binding.problemId, problem.id);
+      if (o.report) {
+        assert.equal(o.version, "uc.inspection/2");
+        assert.equal(o.agentId, agentId);
+        assert.equal(o.problemId, problem.id);
+        assert.equal(o.report.taskSha256, digest(task));
+      } else {
+        assert.equal(o.binding.task, task);
+        assert.equal(o.binding.agentId, agentId);
+        assert.equal(o.binding.problemId, problem.id);
+      }
     }
     assert.equal(observations[0].stdout.trim(), expected.trim());
     assert.equal(observations[0].reportOnly, mode === "report");
@@ -425,12 +435,15 @@ try {
     assert.equal(seal.agentId, agentId);
     assert.equal(seal.workspaceId, project.workspaceId);
     assert.equal(seal.update.problemId, problem.id);
-    assert.equal(seal.reviewDigest, digest(JSON.stringify(report)));
+    assert.equal(seal.version, "uc.review/2");
+    assert.equal(seal.reviewDigest, observations.find(o => o.report?.runId === report.runId).reviewDigest);
+    assert.ok(seal.providers.includes(seal.reviewer));
+    if (!seal.familyPinned) assert.deepEqual(new Set(seal.providers), new Set(["claude", "codex"]));
     assert.equal(seal.evidenceDigest, report.evidenceSha256);
     assert.deepEqual(seal.update.output, problem.output);
     assert.deepEqual(saved[0].data.output, { tree, revision: head, kind: mode,
-      attempt: mode === "report" ? observations[0].id : report.runId, reviewId: report.runId,
-      ...(mode === "report" && { answer: observations[0].stdout }) });
+      attempt: report.runId, reviewId: report.runId,
+      ...(mode === "report" && { answer: expected }) });
     console.log("Verified ordinary Codex", mode, "direct use, native Claude review and signed Hub result",
       session, report.runId, saved[0].sequence);
   }

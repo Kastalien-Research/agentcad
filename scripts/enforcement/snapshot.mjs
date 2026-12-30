@@ -1,0 +1,96 @@
+// The verifier never opens a caller's worktree, .git/config, hooks, object
+// directory, executable or alternate. Start from a private, pinned mirror.
+// Changes enter a disposable index as bytes, with no checkout or filters.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod/v4";
+import { inScope, path } from "../workers/protocol.mjs";
+
+export const oid = z.string().regex(/^[0-9a-f]{40}$/);
+export const delta = z.array(z.strictObject({
+  path: z.string().refine(name => path.safeParse(name).success),
+  mode: z.enum(["000000", "100644", "100755"]), data: z.string().max(10 * 1024 * 1024),
+})).max(256);
+
+const bytes = data => {
+  const value = Buffer.from(data, "base64");
+  if (value.toString("base64") !== data) throw new Error("Noncanonical snapshot bytes.");
+  return value;
+};
+
+function git(dir, args, input) {
+  return execFileSync("/usr/bin/git", ["--no-replace-objects", "--literal-pathspecs", ...args], {
+    cwd: dir, input, timeout: 10000, maxBuffer: 9 * 2 ** 20, stdio: ["pipe", "pipe", "pipe"],
+    env: { PATH: "/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_ATTR_NOSYSTEM: "1", GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0" },
+  });
+}
+
+export function commitId(dir, raw, tree, base) {
+  const content = bytes(raw);
+  const headers = content.toString("utf8").split("\n\n", 1)[0].split("\n");
+  if (headers[0] !== "tree " + oid.parse(tree) || headers[1] !== "parent " + oid.parse(base) ||
+      headers.slice(2).some(line => /^(?:parent|tree) /.test(line))) throw new Error("Commit differs from inspected tree or parent.");
+  return git(dir, ["hash-object", "-t", "commit", "--stdin"], content).toString().trim();
+}
+
+export function snapshot(policy, input, scopes, visit) {
+  const { base, tree, files } = input;
+  if (base !== policy.base || !oid.safeParse(base).success || !oid.safeParse(tree).success) {
+    throw new Error("Unrecognized revision.");
+  }
+  const dir = mkdtempSync(join(policy.state, "snapshot-"));
+  try {
+    const source = realpathSync(join(policy.repository, "objects"));
+    if (source !== join(policy.repository, "objects") || /[\r\n]/.test(source)) throw new Error("Unsafe base mirror.");
+    git(dir, ["init", "-q", "--bare", "--template="]);
+    writeFileSync(join(dir, "objects/info/alternates"), source + "\n", { flag: "wx" });
+    git(dir, ["update-ref", "HEAD", base]);
+    git(dir, ["read-tree", base]);
+    const paths = new Set();
+    const changes = [];
+    for (const file of delta.parse(files)) {
+      if (paths.has(file.path) || !inScope(file.path, scopes) ||
+          (file.mode === "000000" && file.data)) throw new Error("Unauthorized or repeated change.");
+      paths.add(file.path);
+      const id = file.mode === "000000" ? "0".repeat(40) :
+        git(dir, ["hash-object", "-w", "--stdin"], bytes(file.data)).toString().trim();
+      changes.push(file.mode + " " + id + "\t" + file.path + "\0");
+    }
+    git(dir, ["update-index", "-z", "--index-info"], changes.join(""));
+    if (git(dir, ["write-tree"]).toString().trim() !== tree) throw new Error("Tree mismatch.");
+    const diff = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames"];
+    const changed = git(dir, [...diff, "--name-only", "-z", base, tree, "--"]).toString().split("\0").filter(Boolean);
+    if (changed.length !== paths.size || changed.some(name => !paths.has(name))) throw new Error("Incomplete change set.");
+    const artifact = git(dir, [...diff, "--binary", base, tree, "--"]).toString();
+    return visit({ dir, tree, base, artifact, changed });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// Build a data-only export for the verifier's isolated application account.
+// Refuse links, gitlinks, collisions and partial exports. Never execute the
+// candidate on the signing account.
+export function exportTree(dir, tree) {
+  const files = git(dir, ["ls-tree", "-rlz", oid.parse(tree)]).toString().split("\0").filter(Boolean);
+  if (!files.length || files.length > 1024) throw new Error("Application tree outside export limits.");
+  let size = 0;
+  const entries = files.map(line => {
+    const match = /^(100644|100755) blob ([0-9a-f]{40}) +([0-9]+)\t(.+)$/.exec(line);
+    if (!match || (size += Number(match[3])) > 8 * 1024 * 1024) throw new Error("Unsupported application tree.");
+    return { name: path.parse(match[4]), mode: match[1] === "100755" ? 0o700 : 0o600, id: match[2], length: Number(match[3]) };
+  });
+  const objects = git(dir, ["cat-file", "--batch"], entries.map(e => e.id + "\n").join(""));
+  let pos = 0;
+  return entries.map(({ name, mode, id, length }) => {
+    const header = id + " blob " + length + "\n";
+    if (objects.toString("ascii", pos, pos + header.length) !== header) throw new Error("Incomplete tree export.");
+    pos += header.length;
+    const data = objects.toString("base64", pos, pos + length);
+    pos += length;
+    if (objects[pos++] !== 10) throw new Error("Incomplete tree export.");
+    return { name, mode, data };
+  });
+}

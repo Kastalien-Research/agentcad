@@ -1,6 +1,7 @@
 // node scripts/enforcement/live-interactive.mjs <trusted throwaway checkout> <private evidence directory>
 // The checkout must contain only a committed label.txt (zone-old). Prompt for
 // workspace trust separately. This driver never answers interactive prompts.
+import { trialPin } from "./trial-pin.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -243,11 +244,11 @@ try {
   port.close();
   await once(port, "close");
   for (const key of Object.keys(process.env)) if (/^(UNICOMPLEX_|AGENTCAD_|CLAUDE_CODE_SESSION_ID$)/.test(key)) delete process.env[key];
-  const key = join(root, "state/verification/review-key.json");
+  const key = join(root, "state/verification/verifier.json");
   Object.assign(process.env, {
     COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial", UNICOMPLEX_HUB_PORT: number,
     UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"), UNICOMPLEX_STATE_DIR: join(root, "state"),
-    UNICOMPLEX_REVIEW_KEY_FILE: key, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1", TERM: "xterm-256color",
+    UNICOMPLEX_REVIEW_KEY_FILE: trialPin, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1", TERM: "xterm-256color",
   });
   console.log("Private evidence", dir, "session", session);
   const url = "http://127.0.0.1:" + number + "/mcp/modern";
@@ -262,9 +263,9 @@ try {
   project = await setup(cwd);
   assert.equal(projectLocation(cwd).id, before.id);
   assert.equal(projectEndpoint(cwd), url);
-  assert.ok(existsSync(key) && JSON.parse(readFileSync(key, "utf8")).publicKey);
+  assert.ok(existsSync(key) && JSON.parse(readFileSync(key, "utf8")).file === trialPin);
   log("enrollment", { project: projectLocation(cwd).id, url: projectEndpoint(cwd), reviewKey: true });
-  console.log("Pre-key enrollment preserved", before.id, "review key provisioned");
+  console.log("Pre-key enrollment preserved", before.id, "independent verifier pinned");
   db = new DatabaseSync(before.file, { readOnly: true });
   db.exec("PRAGMA busy_timeout=3000");
   await exercise();

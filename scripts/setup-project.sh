@@ -34,6 +34,10 @@ if [[ -z $codex_bin && -z $claude_bin ]]; then
 fi
 
 cd "$repo"
+# Refuse missing or client-owned credentials before installing, building or
+# touching a standing Hub. Only the trusted deployment provides the pin.
+UNICOMPLEX_REVIEW_KEY_FILE=$(node scripts/enforcement/key.mjs "$project")
+export UNICOMPLEX_REVIEW_KEY_FILE
 pnpm install --frozen-lockfile
 pnpm build:wiki
 health=http://127.0.0.1:1731/health
@@ -45,8 +49,6 @@ else
     exit 1
   fi
   # Rebuild the Hub and cell deployment together with the public verifier.
-  UNICOMPLEX_REVIEW_KEY_FILE=$(node scripts/enforcement/key.mjs "$project")
-  export UNICOMPLEX_REVIEW_KEY_FILE
   CELLD_IMAGE=$(./scripts/celld-image.sh) docker compose up -d --build
   curl -fsS --max-time 3 --retry 20 --retry-all-errors --retry-delay 1 "$health" >/dev/null
 fi

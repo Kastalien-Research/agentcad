@@ -18,11 +18,6 @@ await build({
   outExtension: { ".js": ".cjs" },
   legalComments: "linked",
 });
-await build({
-  entryPoints: [join(root, "scripts/enforcement/reviewer.mjs")],
-  outfile: join(outdir, "reviewer.mjs"), bundle: true, platform: "node", target: "node22",
-  format: "esm", legalComments: "linked",
-});
 copyFileSync(join(root, "packages/decision-wiki/LICENSE"), join(outdir, "decision-wiki.LICENSE"));
 
 // Codex resolves relative MCP cwd against the plugin and does not interpolate
