@@ -6,6 +6,9 @@ through Unicomplex. The [runner](../../evals/harbor/run.py) writes local
 [Harbor tasks](https://docs.harborframework.com/tasks/overview), runs one
 Harbor job per pair and reads the individual trial results back.
 
+See the [first pilot and trial data](../../evals/harbor/results/README.md)
+for outcomes and measured overhead on both clients.
+
 ## Run the controls
 
 Use Python 3.13, Node 22.13 or newer, pnpm and Docker Compose. Put the

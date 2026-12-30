@@ -76,11 +76,11 @@ export function observeClaude(event, result) {
     result.tools += event.message.content.filter(b => b.type === "tool_use").length;
   }
   if (event.type === "result") {
-    const usage = event.usage;
-    if (usage && Number.isSafeInteger(usage.input_tokens) && Number.isSafeInteger(usage.output_tokens)) {
-      const cached = usage.cache_read_input_tokens ?? 0;
-      result.usage = { input: usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + cached,
-        cached, output: usage.output_tokens };
+    const { input_tokens: input, output_tokens: output, cache_read_input_tokens: cached = 0,
+      cache_creation_input_tokens: created = 0 } = event.usage ?? {};
+    if ([input, output, cached, created].every(n => Number.isSafeInteger(n) && n >= 0) &&
+        Number.isSafeInteger(input + created + cached)) {
+      result.usage = { input: input + created + cached, cached, output };
     }
     result.complete = !event.is_error;
     result.answer = (event.result ?? "").slice(-12000);

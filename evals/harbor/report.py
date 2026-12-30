@@ -14,6 +14,10 @@ def read(path):
     return json.loads(path.read_text())
 
 
+def digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 def mechanism(family, evidence):
     if family == "decision":
         return evidence.get("delivered") is True
@@ -25,8 +29,19 @@ def mechanism(family, evidence):
     )
 
 
-def native_row(path, pair, arm, trial):
+def native_row(path, pair, arm, trial, task):
     e = read(path.parent / "agent/native.json")
+    if e["submission"] != read(path.parent / "agent/submission.json"):
+        raise ValueError("submission differs from guest snapshot")
+    if trial["agent_result"]["metadata"] != {k: v for k, v in e.items() if k != "submission"}:
+        raise ValueError("Harbor metadata differs from native receipt")
+    scenario = read(task / "scenario.json")
+    objectives = [digest((task / "instruction.md").read_text().strip())]
+    publication = scenario["publication"]
+    if publication:
+        objectives.append(digest(scenario["review"]))
+    if e.get("publication") != (digest(publication["contents"]) if publication else None):
+        raise ValueError("publication mismatch")
     turns = e["turns"]
     if (
         e["arm"] != arm
@@ -36,15 +51,14 @@ def native_row(path, pair, arm, trial):
         or not e["version"]
         or not e["base"]
         or not e["session"]
-        or len(turns) != (1 if pair["family"] == "decision" else 2)
-        or not all(t["model"] and t["objective"] for t in turns)
+        or scenario["family"] != pair["family"]
+        or [t["objective"] for t in turns] != objectives
+        or not all(t["model"] for t in turns)
         or len({t["model"] for t in turns}) != 1
     ):
         raise ValueError("worker mismatch")
     if trial["config"]["agent"]["kwargs"] != dict(client=pair["client"], task_hash=pair["task_hash"]):
         raise ValueError("agent configuration mismatch")
-    if (pair["family"] != "decision") != bool(e.get("publication")):
-        raise ValueError("publication mismatch")
     timing = trial["agent_execution"]
     elapsed = datetime.fromisoformat(timing["finished_at"]) - datetime.fromisoformat(timing["started_at"])
     row = dict(
@@ -53,7 +67,7 @@ def native_row(path, pair, arm, trial):
         base=e["base"],
         turn_limit_ms=e["turnLimitMs"],
         objectives=[t["objective"] for t in turns],
-        session_hash=hashlib.sha256(e["session"].encode()).hexdigest(),
+        session_hash=digest(e["session"]),
         publication=e.get("publication"),
         client_ms=sum(t["ms"] for t in turns),
         agent_ms=round(elapsed.total_seconds() * 1000),
@@ -86,10 +100,15 @@ def collect(root, pair, live):
                 errors.append(f"{arm} trial error")
                 continue
             scores = r["verifier_result"]["rewards"]
-            if scores.get("reward") not in (0, 1) or scores != read(path.parent / "verifier/reward.json"):
+            components = [scores[k] for k in ("within_scope", "first_correct", "final_correct")]
+            if (
+                any(v not in (0, 1) for v in scores.values())
+                or scores["reward"] != int(all(components))
+                or scores != read(path.parent / "verifier/reward.json")
+            ):
                 raise ValueError("invalid reward")
             if live:
-                row.update(native_row(path, pair, arm, r))
+                row.update(native_row(path, pair, arm, r, task))
             row["scores"] = scores
         except (OSError, KeyError, TypeError, ValueError, IndexError) as error:
             errors.append(f"{path.parent.name} invalid evidence ({error})")
@@ -103,11 +122,24 @@ def collect(root, pair, live):
             for key in ("base", "version", "model", "turn_limit_ms", "publication", "objectives"):
                 if a[key] != b[key]:
                     errors.append("different " + key)
-            if a["session_hash"] == b["session_hash"]:
-                errors.append("shared session")
         elif rows["oracle"]["scores"]["reward"] != 1 or rows["nop"]["scores"]["reward"] != 0:
             errors.append("invalid controls")
     return {**pair, "results": rows, "errors": errors}
+
+
+def reject_reused_sessions(rows):
+    seen = {}
+    for row in rows:
+        for trial in row["results"].values():
+            session = trial.get("session_hash")
+            if not session:
+                continue
+            if session in seen:
+                for assignment in (seen[session], row):
+                    if "shared session" not in assignment["errors"]:
+                        assignment["errors"].append("shared session")
+            else:
+                seen[session] = row
 
 
 def summarize(rows):
@@ -142,6 +174,8 @@ def summarize(rows):
 def report(root, plan):
     live = plan["mode"] == "live"
     rows = [collect(root, p, live) for p in plan["pairs"]]
+    if live:
+        reject_reused_sessions(rows)
     result = dict(plan, pairs=rows)
     for row in rows:
         scores = {arm: r["scores"]["reward"] for arm, r in row["results"].items() if "scores" in r}
