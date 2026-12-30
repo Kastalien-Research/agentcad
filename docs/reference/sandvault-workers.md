@@ -180,7 +180,19 @@ its own snapshot. The guest keeps each previous version under
 recovery. The host still checks the returned bundle and obtains fresh
 evidence for every attempt. A single prior snapshot from an older
 version can be retained when the host recorded its exact commit.
-An unrelated commit in the guest checkout stops collection.
+The native PreToolUse hook refuses commands that would change the assigned
+branch. Git hooks in the private guest repository also reject direct
+commits, ordinary scripts using `--no-verify` and unmatched ref updates.
+They leave other repositories alone. A guest can change its own Git
+configuration, so no guest hook or ref establishes approval.
+
+If the worker already committed, the supervisor checks committed, staged
+and outstanding paths against the edit receipts and assignment. It retains
+the original history under `refs/unicomplex/recovered/<worker-id>/<commit>`
+and any distinct staged tree under `refs/unicomplex/index/<worker-id>/<tree>`.
+The collected snapshot has the original assignment base as its only
+parent. Merges, unrelated history, missing edit receipts and out-of-scope
+changes stop collection without discarding the work.
 
 An open supervisor checks the durable pending inbox on startup and while a
 worker is idle. A blocking impact arriving mid-turn holds the next covered mutation. The
