@@ -30,10 +30,10 @@ const selection = z.object({ terms: z.array(z.string()).min(1), kinds: z.array(i
 const filter = selection.extend({ selection: id.optional() });
 const paging = z.object({ cursor: id.optional(), limit: integer.min(1).max(50).default(8) }).passthrough();
 
-function lease(v: Vault, filterKey: string, position: number, members?: string[]) {
+function lease(v: Vault, filterKey: string, position: number, members = "[]") {
   const token = uid();
   execute(v.s.db, "INSERT INTO leases VALUES(?,?,?,?,?,?)", token, v.cut(), filterKey,
-    position, v.s.now + 60_000, JSON.stringify(members ?? []));
+    position, v.s.now + 60_000, members);
   return token;
 }
 function open(v: Vault, token: string, filterKey: string) {
@@ -44,8 +44,7 @@ function open(v: Vault, token: string, filterKey: string) {
   return saved;
 }
 
-// The basic reader stays available after the archive exceeds the experimental
-// graph/SQL window. Only the small page being returned needs event payloads.
+// Only the requested page needs event payloads.
 function streams(v: Vault, op: string, params: Data, maximum: number, start: number) {
   const table = v.name + ".events";
   if (op === "sessions") {
@@ -187,14 +186,16 @@ export function page(v: Vault, op: string, params: Data) {
   const filterKey = keyed(v.s.project.key, [op, filter, limit]);
   const continuation = cursor ? open(v, cursor, filterKey) : undefined;
   const start = continuation?.offset ?? 0;
-  const paged = op === "sessions" || op === "turns" || op === "search";
-  const maximum = op === "select" ? 2001 : limit + 1;
-  const all = list(v, op, filter, maximum, paged ? start : 0);
-  if (op === "select") check(all.length <= 2000, "LIMIT");
+  const paged = op === "sessions" || op === "turns" || op === "search" || op === "select";
+  const all = list(v, op, filter, limit + 1, paged ? start : 0);
   const offset = paged ? 0 : start;
   const items = all.slice(offset, offset + limit);
   const truncated = offset + items.length < all.length;
-  const selected = op === "select" ? lease(v, "selection", 0, all.map(x => String((x as Data).ref))) : undefined;
+  let selected;
+  if (op === "select") {
+    const a = selection.parse(filter);
+    selected = lease(v, "selection", 0, v.selection(a.terms, { kinds: a.kinds, stream: a.session, run: a.run }));
+  }
   const next = truncated ? lease(v, filterKey, start + items.length) : undefined;
   if (continuation) check(continuation.expires > v.s.clock(), "STALE_VIEW");
   return { view: v.cut(), items, truncated, next, selection: selected,

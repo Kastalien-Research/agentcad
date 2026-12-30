@@ -63,8 +63,8 @@ export function claudeCommand(session, resume, hooks, mcpServers, allowed) {
     "--permission-mode", "dontAsk", "--tools", tools, "--allowedTools", tools, ...allowed, "--disallowedTools", "Agent"] };
 }
 
-// Only forward lifecycle information, counts and the final answer. No
-// transcript, intermediate reasoning, raw tool results or token material.
+// Keep ordinary worker status limited to counts and the final answer.
+// Native history uses a separate one-way stream to the project database.
 export function observeClaude(event, result) {
   if (event.type === "system" && event.subtype === "init") {
     result.session = event.session_id;

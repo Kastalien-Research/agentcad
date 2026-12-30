@@ -142,7 +142,7 @@ describe("an independent history broker", () => {
     }
   });
 
-  it("filters by the frozen selection before limiting or paging a broad search", () => {
+  it("queries, freezes and pages a history beyond 2,000 rows and 4 MiB", () => {
     const a = f.bind("one", [...access], { classes });
     // Batch the fixture's admissions in one transaction. The normal broker
     // opens a fresh process-independent transaction for each read below.
@@ -151,14 +151,19 @@ describe("an independent history broker", () => {
       const refs: string[] = [];
       for (let i = 0; i < 2001; i++) {
         const native = uid();
-        const text = i < 1998 ? "orchard" : "orchard banana";
+        const text = (i < 1998 ? "orchard" : "orchard banana") + " " + "x".repeat(2300);
         const event = admit(s, capture.parse({ native, kind: "response", text }));
         const saved = v.append(event, native, native);
         if (i >= 1998) refs.push(saved.ref);
       }
       return refs.sort();
     }, f.now);
-    expect(() => a.call("select", { terms: ["orchard"] })).toThrow("LIMIT");
+    const broad = a.call("select", { terms: ["orchard"], limit: 1 }) as any;
+    expect(broad.items).toHaveLength(1);
+    expect(broad.truncated).toBe(true);
+    expect((a.call("search", { terms: ["banana"], selection: broad.selection }) as any).items).toHaveLength(3);
+    expect(a.one("query", { sql: "SELECT count(*) AS n FROM events LIMIT 1" })).toEqual({ n: 2001 });
+    expect(a.one("coverage")).toMatchObject({ kind: "stream" });
     const selected = a.call("select", { terms: ["banana"], limit: 1 }) as any;
     const scoped = { terms: ["orchard"], selection: selected.selection, limit: 2 };
     const first = a.call("search", scoped) as any;

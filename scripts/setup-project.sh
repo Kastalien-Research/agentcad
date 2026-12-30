@@ -22,8 +22,8 @@ if [[ $# -gt 1 ]]; then
 fi
 project=$(cd "${1:-.}" && pwd -P)
 repo=$(cd "$(dirname "$0")/.." && pwd -P)
-if ! node -e 'require("node:sqlite")' 2>/dev/null; then
-  echo "Unicomplex project setup requires Node with built-in SQLite (22.13 or newer)." >&2
+if ! node -e 'require("node:sqlite"); if (!require("node:zlib").zstdDecompressSync) process.exit(1)' 2>/dev/null; then
+  echo "Unicomplex project setup requires Node with SQLite and Zstandard support (tested with 22.21.1 and 24.15.0)." >&2
   exit 1
 fi
 codex_bin=$(node "$repo/scripts/host-codex.mjs")
@@ -33,6 +33,7 @@ if [[ -z $codex_bin && -z $claude_bin ]]; then
   exit 1
 fi
 
+echo "Enrolled projects retain complete native event logs, including sensitive tool output, in local project.sqlite."
 cd "$repo"
 pnpm install --frozen-lockfile
 pnpm build:wiki

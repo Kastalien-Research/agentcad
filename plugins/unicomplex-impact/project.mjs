@@ -8,6 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { connectHub } from "./hub.mjs";
+import { expectSource, openLog, streamKey } from "./history/store.mjs";
 
 const exec = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -27,19 +28,20 @@ function checkout(cwd) {
   let root = directory;
   let metadata = join(directory, ".claude", "state");
   let worktree = directory;
+  let identity = directory;
   try {
     const [gitDir, top] = execFileSync("git", ["-C", directory, "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel"],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trimEnd().split("\n");
     const common = realpathSync(gitDir);
     worktree = realpathSync(top);
-    metadata = common;
+    metadata = identity = common;
     root = basename(common) === ".git" ? dirname(common) : common;
   } catch {
     // A plain directory is also a valid project.
   }
   const stateHome = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
   const state = process.env.UNICOMPLEX_STATE_DIR || join(stateHome, "unicomplex");
-  return { root, worktree, name: basename(root), state, marker: join(metadata, "unicomplex-id") };
+  return { root, worktree, directory: identity, name: basename(root), state, marker: join(metadata, "unicomplex-id") };
 }
 
 function readOptional(file) {
@@ -103,7 +105,7 @@ export function projectLocation(cwd) {
 
 // Attach an existing local enrollment without registering another agent,
 // copying a database or changing the workspace on the Hub.
-export function attachProject(cwd, database) {
+export function attachProject(cwd, database, { migrate = false } = {}) {
   const file = realpathSync(database);
   const row = readEnrollment(file);
   const id = row.run_id;
@@ -116,6 +118,7 @@ export function attachProject(cwd, database) {
     saveOnce(join(dir, "existing.json"), JSON.stringify({ file }));
   }
   saveOnce(project.marker, id);
+  openLog(projectLocation(cwd), { initialize: true, attach: !migrate }).close();
   return row.workspace_id;
 }
 
@@ -123,7 +126,7 @@ export function enableProject(cwd, url = defaultHub, codexBin = "codex") {
   const project = projectLocation(cwd);
   if (project.previous) {
     if (readEnrollment(project.file).url !== url) throw new Error("This project is already connected to a different Hub.");
-    attachProject(cwd, project.file);
+    attachProject(cwd, project.file, { migrate: true });
   } else if (!project.id) saveOnce(project.marker, randomUUID());
   const { name, file, id } = project.id ? project : projectLocation(cwd);
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
@@ -147,6 +150,7 @@ export function enableProject(cwd, url = defaultHub, codexBin = "codex") {
     if (saved.url !== url) throw new Error("This project is already connected to a different Hub.");
     db.prepare("UPDATE project SET codex_bin = ? WHERE id = 1").run(codexBin);
   } finally { db.close(); }
+  openLog(projectLocation(cwd), { initialize: true }).close();
 }
 
 function openProject(cwd) {
@@ -271,11 +275,25 @@ export function supervisorActivity(cwd, event, input) {
 }
 
 export async function sessionStart(host, input) {
-  if (explicitBinding(host) || input.agent_id || input.agent_type) return;
-  const db = openProject(input.cwd);
-  if (!db) return;
+  const project = projectLocation(input.cwd);
+  if (!project.file || !existsSync(project.file)) return;
+  const session = input.session_id;
+  if (!session) throw new Error("The host did not provide its session ID.");
+  // A child or an explicitly bound client can skip Hub registration. It
+  // still owns a native log, including when startup fails or the Hub is down.
+  const history = openLog(project, { initialize: true });
   try {
-    if (!input.session_id) throw new Error("The host did not provide its session ID.");
+    const child = host === "claude" ? input.agent_id : undefined;
+    const parent = child ? session : input.parent_session_id;
+    const actor = process.env.UNICOMPLEX_SUPERVISOR === project.id
+      ? history.prepare("SELECT agent_id FROM sessions WHERE host='supervisor' AND session_id=?").get(project.id)?.agent_id
+      : undefined;
+    await transaction(history, () => expectSource(history, { host, session, child, stream: streamKey(host, session, child),
+      parent: parent && streamKey(host, parent), actor }));
+  } finally { history.close(); }
+  if (explicitBinding(host) || input.agent_id || input.agent_type) return;
+  const db = openDatabase(project.file);
+  try {
     const key = sessionKey(db, host, input.session_id);
     const actor = await joinSession(db, ...key);
     const context = `Unicomplex has joined this project for you. Your workspaceId is ${actor.workspaceId} and your agentId is ${actor.agentId}. Use the Unicomplex Hub MCP tools for this workspace. For each assigned task, create or claim its problem and declare your read/write scopes, contract references or assumptions with a future leaseUntil. Supply command.teamRunId ${actor.teamRunId} and a fresh command.id for each logical mutation. Reuse that ID for a retry. Report relevant changes with recordWorkChange. When you receive an impactId, find it with listImpacts, read its change via readWorkspaceEvents, discuss it in the target problem's channel and acknowledgeImpact. Record a further work change if your response affects another task.`;
@@ -339,7 +357,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const workspaceId = attachProject(arg, value);
       console.log(JSON.stringify({ workspaceId }));
     } else if (action === "join" && ["claude", "codex"].includes(arg)) {
-      if (!explicitBinding(arg)) await sessionStart(arg, JSON.parse(readFileSync(0, "utf8")));
+      await sessionStart(arg, JSON.parse(readFileSync(0, "utf8")));
     } else throw new Error("Use enable <project-directory>, attach <project-directory> <project.sqlite> or join codex|claude.");
   } catch (error) {
     console.error("Unicomplex:", error.message);

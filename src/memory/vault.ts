@@ -32,6 +32,10 @@ function schema(name: string) {
     INSERT INTO ${name}.search(search,rank) VALUES('secure-delete',1);`;
 }
 
+interface SearchOptions {
+  kinds?: string[]; stream?: string; run?: string; scope?: string; members?: string; offset?: number;
+}
+
 export class Vault {
   readonly name: "personal" | "team";
   readonly vault: string;
@@ -103,12 +107,9 @@ export class Vault {
   }
 
   snapshot(): RecordView[] {
-    const all = rows<EventRow>(this.db, `SELECT * FROM ${this.name}.events ORDER BY seq LIMIT 2001`);
-    check(all.length <= 2000, "LIMIT");
-    let total = 0;
-    return all.map(({ data, ...e }) => {
-      total += Buffer.byteLength(data) + Math.min(4096, e.nbytes ?? 0);
-      check(total <= 4 * 1024 * 1024, "LIMIT");
+    const all = this.db.prepare(`SELECT * FROM ${this.name}.events ORDER BY seq`).iterate();
+    return Array.from(all, entry => {
+      const { data, ...e } = entry as unknown as EventRow;
       check(e.expires > this.s.now, "STALE_VIEW");
       const text = e.digest && !e.binary ? this.preview(e, 4096).text : undefined;
       return { ...e, fields: JSON.parse(data), edges: this.links(e.ref), text };
@@ -127,10 +128,8 @@ export class Vault {
     return excerpt(Buffer.from(first?.bytes ?? []), max);
   }
 
-  search(terms: string[], maximum: number, options: {
-    kinds?: string[]; stream?: string; run?: string; scope?: string; members?: string; offset?: number;
-  } = {}) {
-    const { kinds, stream, run, scope, members, offset = 0 } = options;
+  private matches(terms: string[], options: SearchOptions) {
+    const { kinds, stream, run, scope, members } = options;
     check(terms.length > 0 && terms.length <= 16 && terms.every(t => t.trim() && t.length <= 128));
     const parameters = [terms.map(t => '"' + t.replaceAll('"', '""') + '"').join(" AND ")];
     const filters: string[] = [];
@@ -141,16 +140,27 @@ export class Vault {
     if (stream) { filters.push("e.stream=?"); parameters.push(stream); }
     if (run) { filters.push("json_extract(e.data,'$.run')=?"); parameters.push(run); }
     if (scope) { filters.push("json_extract(e.data,'$.scope')=?"); parameters.push(scope); }
-    // The server-issued lease stores a bounded JSON array of references.
+    // The server-issued lease stores only references, never bodies.
     // Intersect it before ordering and paging, even when the array is empty.
     if (members !== undefined) {
       filters.push("e.ref IN (SELECT value FROM json_each(?))");
       parameters.push(members);
     }
+    const from = `FROM ${this.name}.search JOIN ${this.name}.events e ON search.ref=e.ref
+      WHERE search MATCH ? ${filters.length ? "AND " + filters.join(" AND ") : ""}`;
+    return { from, parameters };
+  }
+
+  selection(terms: string[], options: SearchOptions) {
+    const { from, parameters } = this.matches(terms, options);
+    return row<{ refs: string }>(this.db, "SELECT json_group_array(e.ref) refs " + from, ...parameters)!.refs;
+  }
+
+  search(terms: string[], maximum: number, options: SearchOptions = {}) {
+    const { from, parameters } = this.matches(terms, options);
     const found = rows<EventRow & { score: number }>(this.db,
-      `SELECT e.*,bm25(search) score FROM ${this.name}.search JOIN ${this.name}.events e ON search.ref=e.ref
-       WHERE search MATCH ? ${filters.length ? "AND " + filters.join(" AND ") : ""}
-       ORDER BY score,e.ref LIMIT ? OFFSET ?`, ...parameters, maximum, offset);
+      `SELECT e.*,bm25(search) score ${from} ORDER BY score,e.ref LIMIT ? OFFSET ?`,
+      ...parameters, maximum, options.offset ?? 0);
     return found.map(e => ({
       ref: e.ref, session: e.stream, turn: JSON.parse(e.data).turn, run: JSON.parse(e.data).run,
       kind: e.kind, provenance: e.provenance, fidelity: e.fidelity, score: e.score,

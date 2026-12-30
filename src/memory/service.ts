@@ -50,7 +50,7 @@ function capabilities(s: Session, trusted: boolean) {
     audiences: b.permissions.includes("team") ? ["private", "project"] : ["private"],
     classes: b.classes, host: b.host, child: Boolean(b.child), destination: b.destination,
     catalog: b.permissions.includes("tools") ? keyed(s.project.key, b.catalog) : undefined,
-    limits: { page: 50, read: 65536, snapshot: 2000, sql: 4096, body: 8388608 },
+    limits: { page: 50, read: 65536, sql: 4096, body: 8388608 },
     coverage: "launcher observations only. Native hook attempts cannot prove execution. No transcript or reasoning collection.",
     native: { fields: ["session_id", "agent_id", "turn_id or prompt_id", "tool_name", "tool_use_id",
       "parent_tool_use_id", "tool_input.file_path", "source", "is_interrupt"],

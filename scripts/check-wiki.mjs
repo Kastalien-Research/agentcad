@@ -38,7 +38,8 @@ async function codexHooks(codex, cwd) {
 }
 
 function checkInstall(location, files) {
-  for (const name of ["project.mjs", "hub.mjs", "wiki.mjs", "dist/wiki-engine.cjs", "dist/wiki-server.cjs", ...files]) {
+  for (const name of ["project.mjs", "hub.mjs", "wiki.mjs", "dist/wiki-engine.cjs", "dist/wiki-server.cjs", "dist/history/reader.cjs",
+    "history.mjs", "history/collect.mjs", "history/native.mjs", "history/store.mjs", ...files]) {
     if (!existsSync(join(location, name)) ||
         !readFileSync(join(location, name)).equals(readFileSync(join(plugin, name)))) {
       throw new Error("The installed plugin is missing or stale. Reinstall Unicomplex before editing. " + name);

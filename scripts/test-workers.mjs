@@ -134,9 +134,11 @@ test("only the supervisor chooses runtime, identity and endpoint", () => {
   const codex = hostCommand("codex", project);
   assert.ok(codex.includes("agents.enabled=false") && codex.includes("features.multi_agent_v2=false"));
   assert.ok(codex.includes('mcp_servers.unicomplex_supervisor.required=true'));
+  assert.ok(codex.includes("mcp_servers.unicomplex-history.required=true"));
   const claude = hostCommand("claude", project);
   assert.equal(claude[claude.indexOf("--disallowedTools") + 1], "Agent");
   assert.ok(claude.at(-1).includes("UNICOMPLEX_HUB_TOKEN"));
+  assert.equal(JSON.parse(claude.at(-1)).mcpServers["unicomplex-history"].args.at(-1), "serve");
 });
 
 test("host Codex falls back to the ChatGPT bundle only when PATH has no executable", t => {

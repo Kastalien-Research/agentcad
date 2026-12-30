@@ -8,7 +8,7 @@ Hub key and the authority to review and publish work.
 ## Prepare the Mac
 
 Use a trusted, host-owned Unicomplex checkout with pnpm, Docker, Git, Node
-22.13 or newer, and at least one host client. The managed adapter currently
+with SQLite and Zstandard support, and at least one host client. The managed adapter currently
 targets Apple Silicon Homebrew paths. Install SandVault and build its default
 profile if needed.
 
@@ -145,6 +145,11 @@ explicit `--host-only` flag and an unprotected, trusted-local Hub.
   After a gated edit an authorized supervisor can record the required decision
   with the installed wiki tools. The guest cannot append to the host ledger.
   Project memory grants stay local to the account that received them.
+- The guest sends the complete native session log to the supervisor in
+  bounded frames. The supervisor verifies the length and digest and stores
+  it in the host's [project event log](project-history.md). A worker needs
+  a verified receipt to finish. The guest receives no host database path
+  or query capability. Worker status and channel messages omit the log.
 - Workers in the same profile share one macOS user. Their worktrees separate
   Git changes, but the workers can see each other's guest files and sign-ins.
   Use this for cooperative workers. Scopes govern supported edit hooks and

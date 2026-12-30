@@ -24,7 +24,15 @@ their wikis immediately after installing the plugin. If you moved a project
 before upgrading or already run a Hub, see [Keep an existing workspace](docs/reference/server.md#keep-an-existing-workspace).
 
 From this checkout, run setup once for the project where the agents will work.
-You need Docker, pnpm, Node 22.13 or newer, and the clients you want to use.
+You need Docker, pnpm, Node with built-in SQLite and Zstandard support
+(tested with 22.21.1 and 24.15.0), and the clients you want to use.
+
+**Enrolled projects automatically retain their native event logs.** Codex,
+Claude Code, their child sessions and managed workers save complete records
+in the existing private project database. Host agents can use
+`unicomplex-history` to search and read prior work or run read-only SQL.
+Logs can contain sensitive tool inputs and outputs.
+[Storage, queries and verification](docs/reference/project-history.md)
 
 ### Managed workers on macOS
 
@@ -73,8 +81,8 @@ For an example with two assignments and a return handoff, see the
 To try [project memory and change reviews](docs/reference/project-memory.md)
 on disposable data, run `pnpm demo:memory` after installing dependencies.
 It exercises a fresh reader in another worktree, two failed checks, the fix,
-withdrawal and two-way contact. Project setup leaves capture, sharing,
-review routing and feedback disabled.
+withdrawal and two-way contact. The pilot's publication, review routing
+and feedback features require separate grants.
 
 ## Run the Hub separately
 
@@ -129,6 +137,7 @@ your personal checkout and credentials under your host account.
 Run these commands from the Unicomplex checkout.
 
 ```sh
+pnpm test:history            # immutable event capture and project-scoped SQL
 pnpm test:wiki:live          # real Claude Code and Codex sessions in a disposable project
 pnpm test                    # build and run the Hub tests
 pnpm check:types

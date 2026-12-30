@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
+import { startWatcher } from "./history.mjs";
 import { requireLoadedThread } from "./codex-session.mjs";
 import { connectHub } from "./hub.mjs";
 import { notifySession, watchSession } from "./project.mjs";
@@ -24,6 +25,10 @@ async function start() {
   const input = fromHook ? JSON.parse(readFileSync(0, "utf8"))
     : { cwd: process.cwd(), session_id: process.env.CLAUDE_CODE_SESSION_ID };
   if (fromHook && !input.session_id) throw new Error("Codex SessionStart did not supply a session ID.");
+  if (!input.agent_id && !input.agent_type) {
+    try { startWatcher(input.cwd); }
+    catch { console.error("Unicomplex: project history unavailable. Run history status."); }
+  }
   const file = fromHook ? process.env.UNICOMPLEX_CODEX_BINDING
     : arg || (host === "claude" ? process.env.UNICOMPLEX_CLAUDE_BINDING : process.env.UNICOMPLEX_CODEX_BINDING);
   if (!file) {

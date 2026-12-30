@@ -88,8 +88,8 @@ env -u SANDVAULT_ARGS sv --profile default --no-build codex "$vault_clone" -- lo
 For automatic Unicomplex handoffs, first start the celld-backed Hub on the host.
 Open the guest shell from the host with
 `env -u SANDVAULT_ARGS sv --profile default --no-build shell "$vault_clone"`.
-Run the following inside it. This requires Node with built-in SQLite (22.13
-or newer) and a Codex CLI with the `queue` subcommand for wakeups.
+Run the following inside it. This requires Node with built-in SQLite and Zstandard support
+(tested with 22.21.1) and a Codex CLI with the `queue` subcommand for wakeups.
 
 ```sh
 curl --fail --silent --show-error http://127.0.0.1:1731/health
