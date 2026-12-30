@@ -19,15 +19,26 @@ backend cannot issue new verified terminal results.
 | --- | --- |
 | Ordinary Claude Code or Codex | Requests a review from a native hook. Its local stdout record triggers a check and cannot grant one. |
 | Managed worker | Runs in the existing SandVault `default` profile. Has no publication key. |
-| Operator's verifier | Reads the assignment from celld, reconstructs the changes against an independently pinned Git base, measures the output, and owns the private pipe to the reviewer. |
-| SandVault `review` process | Runs the real opposite-family reviewer and holds a process-lifetime non-extractable Ed25519 key. It publishes only the public descriptor. |
+| Operator's verifier | Reads the assignment from celld, reconstructs the changes against an independently pinned Git base, measures the output, verifies the review and signs with a process-lifetime, non-extractable host key. |
+| SandVault `review` process | Runs the real opposite-family reviewer. Publishes the public descriptor and returns a fresh native judgment on a private pipe. It receives no signing capability. |
 | Workspace cell | Checks the signature against its deployed public key and rechecks assignment and blocking impacts at the write. |
 
-One process in `review` retains the signing key in memory. A second shell
-in that profile does not inherit its pipe or key. A user who can run the
-SandVault launcher can start another shell in that profile. File ownership
-alone cannot establish review. Changing the descriptor on a client cannot
-replace the public key of a running cell.
+The host verifier generates the Ed25519 key in memory. Only the host
+evaluates citations, records eligibility, issues permits and signs. Its
+private channel sends the review process a challenge and the review
+packet. The client cannot request a signature on that channel. The cell
+requires a version 3 descriptor and binds the host signer and reviewer
+to separate identities. Changing a client descriptor cannot replace the
+public key of a running cell.
+
+SandVault 1.48.0 permits writes throughout a profile's home and shared
+workspace (installed `libexec/sv`, lines 2242–2252). A default worker
+can run shell commands there. Claude's installation and the Codex
+response schema would both be in reach of another default worker.
+Running the two commands in sequence or making a temporary directory
+does not isolate either file. This is why the reviewer needs separation
+even though the worker cannot read a host key. The host can launch a
+new shell in a profile it owns. Trust in the host operator is explicit.
 
 The verifier accepts only a challenge, an inspection request, a specific
 Git permit request or the finalization of an existing inspection. It
@@ -179,8 +190,8 @@ Interactive owner authentication still needs a live operator trial.
 ## Trust boundary and verification
 
 **Outstanding limits.** Only one pinned project, base and active review
-session are supported per isolated deployment. Exiting the reviewer
-destroys its private key. Existing records and public keys remain, but
+session are supported per isolated deployment. Exiting the host verifier
+destroys the private key. A lost guest connection stops new approvals. Existing records and public keys remain, but
 new work requires a fresh trusted pin and deployment. A restart cannot
 re-authorize old permits. The Git snapshot currently covers regular
 files, at most 256 changes and 10 MiB of base64 content. The application

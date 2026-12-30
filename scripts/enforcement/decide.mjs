@@ -77,6 +77,7 @@ export function decisions(authority) {
     const fact = await current(hub, q);
     const c = q.candidate;
     const managed = c.kind === "managed";
+    if (policy.managedSource && !managed) hold();
     if (managed && (!policy.managedSource || policy.supervisor !== c.supervisor || c.supervisor === q.agentId ||
         c.sourceId !== digest(policy.managedSource))) hold();
     if (c.kind === "report" ? q.files.length !== 0 : !q.files.length) hold();
