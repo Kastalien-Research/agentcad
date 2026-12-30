@@ -5,6 +5,7 @@ import { z } from "zod";
 import { openWiki } from "../../plugins/unicomplex-impact/wiki.mjs";
 import { channelNotices, offer } from "../../plugins/unicomplex-impact/notices.mjs";
 import { hookInput, inScope, workerTools } from "./protocol.mjs";
+import { historyReasons } from "./history.mjs";
 import { readTree } from "../acceptance/files.mjs";
 
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32);
@@ -141,6 +142,12 @@ export function createBridge(hub, w, save) {
       const event = hookInput.parse(input).event;
       w.hookTrace ??= {};
       w.hookTrace[event] = (w.hookTrace[event] ?? 0) + 1;
+      if (input.historyHold) {
+        if (event !== "pre-tool-use") throw new Error("Invalid history hold.");
+        save();
+        return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny",
+          permissionDecisionReason: "Worker change held. " + historyReasons[input.historyHold] } };
+      }
       if (event === "pre-tool-use" || event === "stop") {
         const inbox = await workerInbox(hub, w);
         const blocks = inbox.impacts.filter(i => i.severity === "blocking" && !(event === "stop" && i.respondedAt));

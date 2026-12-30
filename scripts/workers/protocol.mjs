@@ -46,6 +46,7 @@ export const hookInput = z.object({
   session_id: z.string().uuid(),
   source: z.string().max(40).optional(),
   turn_id: id.optional(), tool_use_id: id.optional(),
+  historyHold: z.enum(["history", "restore"]).optional(),
   paths: z.array(path).max(2048).optional(),
   tool_calls: z.array(z.object({ tool_use_id: id, tool_response: z.string().max(60000) }).strict()).max(256).optional(),
 }).strict();

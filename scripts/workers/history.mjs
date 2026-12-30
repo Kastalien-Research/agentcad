@@ -6,7 +6,11 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 
 import { basename, join } from "node:path";
 import { words } from "../../plugins/unicomplex-impact/shell-words.mjs";
 
-const reason = "The supervisor collects your changes. Leave the assigned branch in place and do not commit or publish.";
+export const historyReasons = {
+  history: "The supervisor collects your changes. Leave the assigned branch in place and do not commit or publish.",
+  restore: "Git would replace files outside the edit hooks. Undo your own changes with Edit or apply_patch so the supervisor can check each path.",
+};
+const reason = historyReasons.history;
 const inspect = new Set(["status", "log", "show", "diff", "diff-files", "diff-index", "diff-tree", "rev-list",
   "rev-parse", "ls-files", "ls-tree", "ls-remote", "show-ref", "grep", "blame", "cat-file", "describe", "merge-base",
   "name-rev", "shortlog", "check-ignore", "check-attr", "check-ref-format", "count-objects", "range-diff",
@@ -25,7 +29,7 @@ function allowed(args) {
   const verb = args[i++], rest = args.slice(i);
   if (!verb || inspect.has(verb)) return true;
   if (verb === "restore" || (verb === "checkout" && rest.includes("--"))) {
-    throw new Error("Git would replace files outside the edit hooks. Undo your own changes with Edit or apply_patch so the supervisor can check each path.");
+    throw new Error(historyReasons.restore);
   }
   if (["branch", "tag"].includes(verb)) {
     return !rest.length || rest.every(v => /^(?:--(?:show-current|list|all|remotes|verbose|no-color|contains|merged)|-[alrv]+)$/.test(v));
