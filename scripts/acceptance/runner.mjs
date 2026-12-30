@@ -152,6 +152,7 @@ export function runner(project, workers) {
     get pin() { return current.pin; }, get sourceId() { return current.sourceId; },
     measurementPlan: () => current.measurementPlan(),
     propose, outcome: () => current.outcome(), ready: w => current.ready(w),
+    admitted: w => current.admitted(w),
     measure: (w, review) => current.measure(w, review), evidence: w => current.evidence(w),
     rank: () => current.rank(), nominate: raw => current.nominate(raw),
     accept: (raw, guard) => current.accept(raw, guard), close: () => db.close(),
@@ -167,6 +168,11 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
   // of trials this process actually ran. A copied row and a recomputed
   // digest in SQLite cannot mint a runner observation.
   const issued = new Map();
+  // A saved worker row is not evidence of admission under this plan.
+  // Bind the exact assignment which passed preflight in this generation.
+  const admitted = new WeakMap();
+  const assignment = w => json([w.id, w.pin, w.sourceId, w.base, w.readScopes, w.writeScopes, w.contractRefs]);
+  const bound = w => !!w && workers.get(w.id) === w && admitted.get(w) === assignment(w);
   const identity = digest(source ?? null);
   const inventory = json(checks.map(c => [c.id, c.span, c.path, c.destination, c.window, c.population, c.expected]));
   const previous = db.prepare("SELECT inventory FROM plans WHERE source=? AND inventory IS NOT NULL LIMIT 1").get(identity);
@@ -224,7 +230,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
     for (const [id, { candidate, proofs }] of issued) {
       candidates.push(candidate);
       const w = workers.get(id);
-      if (!w || w.reviewed !== candidate.revision || w.attempt !== candidate.attempt) continue;
+      if (!bound(w) || w.reviewed !== candidate.revision || w.attempt !== candidate.attempt) continue;
       const row = db.prepare("SELECT binding,seal FROM attempts WHERE pin=? AND worker=? ORDER BY rowid DESC LIMIT 1").get(pin, id);
       if (row?.binding !== json(candidate) || row.seal !== digest(proofs)) continue;
       const records = rows(candidate.attempt);
@@ -247,14 +253,17 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
       targets: ready ? checks.map(({ id, path, destination }) => ({ id, path, destination })) : [] };
   }
   function ready(w) {
-    const allowed = w.pin === pin && w.sourceId === identity && outcome().preflight === "READY" &&
+    const allowed = workers.get(w.id) === w && w.pin === pin && w.sourceId === identity && outcome().preflight === "READY" &&
       (!manifest.base || w.base === manifest.base) &&
       w.writeScopes.every(s => inScope(s, scope));
-    if (allowed) dispatched = true;
+    if (allowed) {
+      dispatched = true;
+      admitted.set(w, assignment(w));
+    } else admitted.delete(w);
     return allowed;
   }
   function measure(w, review) {
-    if (!w.writeScopes.length || outcome().preflight !== "READY" || !w.writeScopes.every(s => inScope(s, scope))) return;
+    if (!bound(w) || !w.writeScopes.length || w.reviewed !== review.head || outcome().preflight !== "READY") return;
     const candidate = { id: w.id, revision: review.head, attempt: randomUUID(), start: ++seq };
     const read = file => readTree(review.bundle ? dirname(review.bundle) : project.cwd, review.head, file);
     const proofs = transaction(db, () => {
@@ -338,6 +347,6 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
     if (!current() || outcome().preflight !== "READY") stale();
     return { manifestId: digest(manifest), ...(manifest.proposal && { checks: structuredClone(manifest.proposal) }) };
   }
-  return { pin, sourceId: manifest ? identity : null, ready, outcome, measure, evidence, measurementPlan,
+  return { pin, sourceId: manifest ? identity : null, ready, admitted: bound, outcome, measure, evidence, measurementPlan,
     locked: () => dispatched || issued.size > 0, rank, nominate, accept };
 }

@@ -303,8 +303,9 @@ test("I12 only a host-bound route and current observed candidate can supply revi
   const active = runner(f.project, candidates);
   t.after(() => active.close());
   active.propose({ pin: active.pin, checks: [check] });
-  const job = { id: "job", writeScopes: ["routes.json"], sourceId: active.sourceId, pin: active.pin };
+  const job = { id: "job", base, writeScopes: ["routes.json"], sourceId: active.sourceId, pin: active.pin };
   candidates.set(job.id, job);
+  assert.ok(active.ready(job));
   function measure(head) {
     job.reviewed = head;
     active.measure(job, { head });

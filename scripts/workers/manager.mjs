@@ -245,6 +245,9 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     if (!["idle", "attention", "stopped", "interrupted"].includes(w.status) || !w.checkout || !w.generation) {
       throw new Error("Wait for a bound worker to stop before reviewing.");
     }
+    if (w.writeScopes.length && !gate.admitted(w)) {
+      throw new Error("Resume under the current preflight before reviewing this previous assignment.");
+    }
     const previous = w.status;
     w.status = "reviewing";
     save(w);

@@ -362,6 +362,22 @@ try {
   assert.deepEqual(savedProblems.filter(p => p.status === "resolved").map(p => p.id), [resolved.id]);
   assert.equal((await call("worker_status", { id: a.worker.id, waitSeconds: 0 })).activity.completedRuns, 1);
   log("after repair", { problems: savedProblems, state: await observe("CD"), reviews: readReviews.map(r => r.report.runId) });
+  const priorPin = pin;
+  await client.close();
+  const reopened = await connect(task);
+  assert.notEqual(reopened.pin, priorPin);
+  assert.equal(reopened.preflight, "READY");
+  await call("review_worker", { id }, true);
+  await ballot("");
+  await call("accept_outcome", next.choice, true);
+  const untouched = await call("worker_status", { id, waitSeconds: 0 });
+  assert.equal(untouched.attempt, next.choice.candidate.attempt);
+  assert.equal(untouched.reviewed, next.review.head);
+  assert.deepEqual(untouched.activity, repaired.activity);
+  assert.deepEqual(read(untouched.checkout), labels);
+  assert.deepEqual(db.prepare("SELECT worker FROM attempts WHERE pin=?").all(pin), []);
+  noAcceptance();
+  log("restart", { priorPin, pin, held: id, attempt: untouched.attempt, revision: untouched.reviewed });
   console.log("Checked four guests, 24 advisory orders and two revisions of the same checkout", one.outcomes);
 } finally {
   db?.close();

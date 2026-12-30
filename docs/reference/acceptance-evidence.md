@@ -17,6 +17,18 @@ the staged route and observed HTTP 410 for `GET /timing`. The real runner
 accepted the matching control and rejected the absent route and HTTP 409
 for the expected reasons. Neither run used a model or granted approval.
 
+The Git restart diagnostic reproduced a stale ranking on `dffdaca`.
+The runner measured the correct file contents under five assignments.
+Four lacked current preflight, including a previous plan, a different
+source, a different base and an assignment that skipped admission.
+The runner now binds the assignment at preflight and checks that binding
+again at measurement and ranking. Only the current assignment ranked on
+the repeat. A second process must obtain fresh preflight before a new
+review. The earlier checkout and review remain available as history.
+Run `node --test scripts/acceptance/generation.test.mjs` for this
+diagnostic. The native ballot driver also attempts to reuse the repaired
+assignment after restarting its supervisor. That run is outstanding.
+
 The managed live drivers require two existing, authenticated
 [profiles](enforcement.md#isolated-installation-and-upgrade). Each driver
 acquires the same single-trial lock, creates a fresh project and private
@@ -70,7 +82,7 @@ node scripts/acceptance/mutations.mjs
 ```
 
 The adapter matched 108 fixed and 754 generated decisions with zero mismatches.
-It ran zero integration scenarios. The diagnostic suite passed 21 tests.
+It ran zero integration scenarios.
 Disabling either dispatch gating or eligibility filtering in a disposable
 copy failed its corresponding assertion.
 
