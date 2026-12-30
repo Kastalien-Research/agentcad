@@ -87,6 +87,10 @@ export function applicationPolicy(state, project, source) {
   if (!source?.trim() || source !== policy.managedSource) {
     throw new Error("Unexpected managed application binding.");
   }
+  if (!policy.applications.length) {
+    throw Object.assign(new Error("No approved application for this project. Configure applications in the private verifier policy."),
+      { code: "NO_APPROVED_APPLICATION" });
+  }
   return policy.applications;
 }
 

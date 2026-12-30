@@ -246,6 +246,11 @@ or an agent statement cannot supply an approval.
 ## Managed sessions
 
 The supervisor takes `--request /private/path` after the project directory.
+Startup requires a valid managed verifier pin. A missing or invalid pin
+stops the managed supervisor. With a valid deployment, a missing approved
+application holds ordinary writes and leaves read-only investigation
+available. Worker status names the missing setup. Restart the supervisor
+after repairing the private policy.
 For ordinary language, configure trusted `applications` in the private
 policy, for example `"applications": [["node", "checkout.cjs", "declined"]]`.
 The worker cannot choose an executable. The verifier exports the reviewed

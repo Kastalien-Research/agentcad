@@ -79,17 +79,19 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   };
   let closing = false;
   function held(w) {
-    if ((!project.managed && !project.sourceArgs) || !w.writeScopes.length || gate.ready(w)) return false;
+    if ((!project.managed && !project.sourceArgs) || !w.writeScopes.length) return false;
+    const reason = gate.refusal(w);
+    if (!reason) return false;
     w.status = "held";
-    w.error = "Implementation held. Check the host source, scope and evaluator controls.";
+    w.error = "Implementation held. " + reason;
     w.blocked = w.writeScopes;
     return true;
   }
   async function turn(w, message, signal) {
     const store = () => save(w);
     await project.verify();
-    const who = sv.probe(w.client);
     if (held(w)) return;
+    const who = sv.probe(w.client);
     w.guest = { user: who.user, profile: who.profile, sandboxed: who.sandboxed, version: who.version };
     wikiFor(w);
     signal.throwIfAborted();
