@@ -172,6 +172,26 @@ product acceptance.
 
 ## Blocking handoffs
 
+A channel post in an active problem addresses its assignee by default.
+Use `recipientAgentId` to address a different member explicitly. A post
+without a target stays in the discussion. A delivery warning targets the
+original sender and cannot trigger a chain of more warnings.
+
+The idle watcher and the next covered mutation or Stop independently
+surface the problem and message IDs. The worker bridge provides
+`read_message` and `reply_message`. A channel notice can interrupt once.
+Only an unresolved blocking impact keeps the mutation held. Read the
+message with `readChannel` and `messageId`. No untrusted message text goes
+into a queue or hook. A message in a pre-upgrade journal has no recorded
+recipient and remains available through its channel.
+
+Look for `delivery` in `readChannel` and `listImpacts`. The cell stores
+`recordedAt` on creation. Recipient transport reports add the first
+`queueFailedAt`, `queuedAt` or `hookOfferedAt` separately. They describe
+a transport action only. A saved context, actual native tool response
+or reply is needed to establish receipt. Queueing and hook notification
+cannot acknowledge a change or authorize publication.
+
 The notification cursor advances after successful handoff. A delivery error
 leaves it in place, posts a sender-visible warning and retries. The next
 covered mutating tool also checks the durable inbox. A recipient reads the

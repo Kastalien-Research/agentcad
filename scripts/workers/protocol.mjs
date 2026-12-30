@@ -25,6 +25,8 @@ export const inScope = (file, scopes) => scopes.some(root => file === root || fi
 export const workerTools = {
   read_source: ["Read a committed text file within the assigned read scopes.", { file: path }],
   inbox: ["List pending impacts and open questions for this assignment.", {}],
+  read_message: ["Read a channel notification addressed to this worker.", { messageId: id }],
+  reply_message: ["Reply to a message you read, in the assigned channel.", { messageId: id, content: text }],
   read_impact: ["Read an impact, its originating change, open questions and this task's channel.", { impactId: id }],
   reply: ["Discuss a change in this task's channel. If there are several open questions, supply the message ID in replyTo.",
     { impactId: id, content: text, replyTo: id.optional() }],
@@ -49,7 +51,7 @@ export const hookInput = z.object({
 export async function serve(name, tools, call, instructions) {
   const server = new McpServer({ name, version: "1.0.0" }, { instructions });
   for (const [tool, [description, inputSchema]] of Object.entries(tools)) {
-    const readOnlyHint = ["inbox", "read_impact", "read_module", "worker_status", "worker_activity"].includes(tool);
+    const readOnlyHint = ["inbox", "read_impact", "read_message", "read_module", "worker_status", "worker_activity"].includes(tool);
     const annotations = readOnlyHint ? { readOnlyHint, destructiveHint: false, openWorldHint: false } : undefined;
     server.registerTool(tool, { description, inputSchema: z.object(inputSchema).strict(), annotations }, async args => {
       try {

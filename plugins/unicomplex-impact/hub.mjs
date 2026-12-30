@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { channelNotices } from "./notices.mjs";
 
 const version = "2026-07-28";
 const extension = "io.modelcontextprotocol/events";
@@ -111,15 +112,20 @@ export function connectHub(url, token = process.env.UNICOMPLEX_HUB_TOKEN) {
     return result;
   }
 
-  async function attention(scope) {
-    const result = await data("listImpacts", { ...scope, targetAgentId: scope.agentId, status: "pending" });
+  async function inbox(scope, channel = "hook") {
+    const result = await data("listImpacts", { ...scope, targetAgentId: scope.agentId, status: "pending",
+      channelNotices: channel });
     const rows = result.impacts;
     if (!Array.isArray(rows) || rows.length !== result.count || result.next ||
         rows.some(row => !isId(row.impactId) || !isId(row.changeId) || !isId(row.targetProblemId) ||
           row.targetAgentId !== scope.agentId || row.status !== "pending" || !["blocking", "advisory"].includes(row.severity))) {
       throw new Error("Invalid pending impact list.");
     }
-    return rows;
+    return { impacts: rows, messages: channelNotices(result), transport: Object.hasOwn(result, "channelNotices") };
+  }
+
+  async function attention(scope) {
+    return (await inbox(scope)).impacts;
   }
 
   async function hub(method, args) {
@@ -135,7 +141,7 @@ export function connectHub(url, token = process.env.UNICOMPLEX_HUB_TOKEN) {
     return value.result;
   }
 
-  return { hub, data, rpc, initialImpactCursor, impactPages, poll, attention };
+  return { hub, data, rpc, initialImpactCursor, impactPages, poll, attention, inbox };
 }
 
 export const retryable = error =>

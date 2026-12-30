@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { recordTransport } from "./notices.mjs";
 
 // Adapted from Unicomplex PR 49 (969dd5e) for main's impact_detected
 // feed. A new enrollment and a resumed legacy cursor use the same binding.
@@ -26,6 +27,7 @@ export async function subscription(db, client, scope, binding, oldCursor) {
   const finish = db.prepare(`UPDATE handoff_watch SET cursor = ?, pending = ?, generation = generation + 1,
     owner = NULL, deadline = 0 WHERE binding = ? AND owner = ?`);
   const release = db.prepare("UPDATE handoff_watch SET owner=NULL, deadline=0 WHERE binding=? AND owner=?");
+  let reconcile = true;
 
   // No database lock spans the RPC or the host's queue call. Competing
   // watchers reload the durable position even after a lost compare-and-swap.
@@ -38,9 +40,16 @@ export async function subscription(db, client, scope, binding, oldCursor) {
     let wait = 0;
     if (!pending.length) {
       const page = await client.poll(scope, cursor);
-      if (cursor === page.cursor && !page.truncated) return page.wait;
+      const changed = cursor !== page.cursor || page.truncated;
+      if (!reconcile && !changed) return page.wait;
+      // An impact cursor advances across *all* journal entries. Use that
+      // same high-water mark for channel wakeups. No second idle poller.
+      const inbox = await client.inbox(scope, "queue");
+      reconcile = inbox.messages.length === 8;
+      if (!changed && !inbox.messages.length) return page.wait;
       cursor = page.cursor;
-      pending = page.truncated ? (await client.attention(scope)).map(({ impactId }) => ({ impactId })) : page.notices;
+      pending = page.truncated ? inbox.impacts.map(({ impactId }) => ({ impactId })) : page.notices;
+      pending.push(...inbox.messages);
       wait = page.wait;
     }
     const owner = randomUUID();
@@ -102,25 +111,38 @@ export async function watch(db, client, scope, binding, cursor, teamRunId, emit)
   for (;;) {
     try {
       queue ??= await subscription(db, client, scope, binding, cursor);
-      const wait = await queue.step(async ({ impactId }) => {
+      const wait = await queue.step(async notice => {
+        const { impactId } = notice;
+        const inbox = await client.inbox(scope, "queue");
         // A synchronous hook may have already forced discussion and
         // acknowledgment while a queue failure was being retried.
-        let row = (await client.attention(scope)).find(r => r.impactId === impactId);
-        if (!row) {
+        let row = impactId ? inbox.impacts.find(r => r.impactId === impactId) :
+          inbox.messages.find(m => m.messageId === notice.messageId && m.problemId === notice.problemId);
+        if (!impactId && !row) {
+          const result = await client.data("readChannel", { ...scope, ...notice });
+          const saved = result.messages?.find(m => m.id === notice.messageId);
+          if (saved?.recipientAgentId === scope.agentId && saved.delivery?.queuedAt) return;
+          throw new Error("Unconfirmed channel position.");
+        }
+        if (impactId && !row) {
           const result = await client.data("listImpacts", { ...scope, targetAgentId: scope.agentId, status: "acknowledged" });
           row = result.impacts.find(r => r.impactId === impactId && r.targetAgentId === scope.agentId);
           if (!row) throw new Error("Missing committed impact.");
           if (!row.clearedBy || row.severity !== "blocking") return;
         }
-        try { await emit(impactId); }
+        if (row.delivery?.queuedAt && !row.clearedBy) return;
+        const id = impactId || row.messageId;
+        try { await emit(notice); }
         catch (error) {
-          if (reported !== impactId) {
-            console.error("Unicomplex delivery failed for", impactId, "Retaining cursor and retrying.");
-            await reportFailure(client, scope, teamRunId, row);
-            reported = impactId;
+          if (reported !== id) {
+            console.error("Unicomplex delivery failed for", id, "Retaining cursor and retrying.");
+            if (inbox.transport) await recordTransport(client.data, scope, teamRunId, "queueFailedAt", [row]);
+            else await reportFailure(client, scope, teamRunId, row);
+            reported = id;
           }
           throw error;
         }
+        if (inbox.transport && !row.clearedBy) await recordTransport(client.data, scope, teamRunId, "queuedAt", [row]);
       });
       if (wait) await delay(wait);
     } catch (error) {

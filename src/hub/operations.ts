@@ -62,7 +62,7 @@ export const HUB_VOCABULARY = {
   decision: "A durable choice about a scope (a module or path), recorded with its rationale, the alternatives rejected, and evidence a reader can check. Decisions are hub-global, not workspace-scoped, and append-only: a decision that turns out wrong is retired with supersede_decision, which writes a NEW record pointing at the old one. Nothing is ever edited in place, and no decision carries a confidence or probability.",
   assumption: "A belief a decision rests on, recorded separately so it can be challenged independently. Status is never stored — it is derived: an assumption is 'challenged' once any challenge exists, 'proposed' otherwise. Challenging one surfaces the flag 'rests-on-challenged-assumption' on every decision linked to it, which is how a fired reversal condition reaches the decisions it invalidates.",
   outcome: "Raw observed facts about what a decision actually produced, recorded after the fact. `data` holds measurements only, never a verdict; the optional `expectationAssessment` ('consistent' | 'contradicts' | 'unclear') is a separate categorical adjudication kept apart from the data so a reader can check one against the other.",
-  coordination: "A celld-backed workspace (RFC 0001, canary; opt in via create_workspace({ backend: 'celld' })) routes atomic, idempotent claims, work-intent declarations, and impact detection through one WorkspaceCell — proving competing-claim safety, durable targeted impact delivery, and owner-failure recovery without filesystem fallback. A work intent (declare_work_intent) names the scopes and contracts an agent is about to touch; record_work_change matches a change against every OTHER agent's active intents and produces an impact (blocking or advisory) that must be acknowledged (acknowledge_impact) before a blocking-impacted problem can complete. read_workspace_events is the durable replay authority — SSE is only an ephemeral hint, deduped by eventId. These five operations are rejected with OPERATION_REQUIRES_CELLD_BACKEND on a filesystem workspace.",
+  coordination: "A celld-backed workspace (RFC 0001, canary; opt in via create_workspace({ backend: 'celld' })) routes atomic, idempotent claims, work-intent declarations, and impact detection through one WorkspaceCell — proving competing-claim safety, durable targeted impact delivery, and owner-failure recovery without filesystem fallback. A work intent (declare_work_intent) names the scopes and contracts an agent is about to touch; record_work_change matches a change against every OTHER agent's active intents and produces an impact (blocking or advisory) that must be acknowledged (acknowledge_impact) before a blocking-impacted problem can complete. read_workspace_events is the durable replay authority — SSE is only an ephemeral hint, deduped by eventId. The recipient may report transport progress with record_delivery. These operations are rejected with OPERATION_REQUIRES_CELLD_BACKEND on a filesystem workspace.",
 };
 
 // =============================================================================
@@ -165,7 +165,7 @@ const AGENT_OPERATIONS: OperationDefinition[] = [
   {
     name: "create_workspace",
     title: "Create Workspace",
-    description: "Create a new collaboration workspace. The creating agent becomes the coordinator. Pass backend: 'celld' to route this workspace's coordination through a celld WorkspaceCell (RFC 0001, canary) instead of filesystem storage — the default. Only celld-backed workspaces can use the coordination operations (declare_work_intent, record_work_change, list_impacts, acknowledge_impact, read_workspace_events).",
+    description: "Create a new collaboration workspace. The creating agent becomes the coordinator. Pass backend: 'celld' to route this workspace's coordination through a celld WorkspaceCell (RFC 0001, canary) instead of filesystem storage — the default. Only celld-backed workspaces can use the coordination operations (declare_work_intent, record_work_change, list_impacts, record_delivery, acknowledge_impact, read_workspace_events).",
     category: "agent",
     stage: 1,
     inputSchema: {
@@ -618,6 +618,7 @@ const CHANNEL_OPERATIONS: OperationDefinition[] = [
         problemId: { type: "string", description: "Problem whose channel to post in" },
         content: { type: "string", description: "Message content" },
         agentId: CALLER_AGENT_SCHEMA,
+        recipientAgentId: { type: "string", description: "On celld, notify another member. Defaults to the active assignee. A channel post never clears an impact." },
         ref: {
           type: "object",
           description: "Thought reference for traceability",
@@ -650,6 +651,7 @@ const CHANNEL_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID" },
         problemId: { type: "string", description: "Problem whose channel to read" },
+        messageId: { type: "string", description: "Select a particular committed message on celld." },
         agentId: CALLER_AGENT_SCHEMA,
         since: { type: "string", description: "ISO 8601 timestamp — only return messages after this time" },
       },
@@ -1020,6 +1022,8 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
       properties: {
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         targetAgentId: { type: "string", description: "Filter to impacts targeting this agent" },
+        channelNotices: { type: "string", enum: ["hook", "queue"], description: "Include up to eight outstanding channel notification IDs for the calling agent." },
+        problemId: { type: "string", description: "Restrict channel notifications to a worker's assignment." },
         agentId: { type: "string", description: "Durable ID of the calling workspace member" },
         status: { type: "string", enum: ["pending", "acknowledged"], description: "Filter by acknowledgement status" },
       },
@@ -1029,6 +1033,28 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
       workspaceId: "ws-abc123",
       status: "pending",
     },
+  },
+  {
+    name: "record_delivery",
+    title: "Record Notice Transport",
+    description: "Recipient transport report on celld. Does not acknowledge, clear or approve anything. A queue failure also warns the sender.",
+    category: "coordination",
+    stage: 2,
+    inputSchema: {
+      type: "object",
+      properties: {
+        workspaceId: { type: "string", description: "Celld workspace ID" },
+        agentId: CALLER_AGENT_SCHEMA,
+        stage: { type: "string", enum: ["queueFailedAt", "queuedAt", "hookOfferedAt"], description: "First observation of this transport stage." },
+        notices: { type: "array", items: { type: "object", properties: {
+          problemId: { type: "string" }, noticeId: { type: "string" },
+        }, required: ["problemId", "noticeId"] }, description: "Up to 16 addressed message or impact IDs. Report failures individually." },
+        command: COMMAND_METADATA_SCHEMA,
+      },
+      required: ["workspaceId", "agentId", "notices", "stage", "command"],
+    },
+    example: { workspaceId: "ws-abc123", agentId: "agent-owner", notices: [{ problemId: "prob-x", noticeId: "msg:x" }],
+      stage: "queuedAt", command: { id: "report-queue" } },
   },
   {
     name: "acknowledge_impact",

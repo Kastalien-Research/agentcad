@@ -28,6 +28,7 @@ import {
   type ImpactMatchingReason,
   type ImpactSeverity,
   type ImpactV1,
+  type NoticeDelivery,
   type WorkChangeV1,
   type WorkIntentV1,
 } from './state.js';
@@ -176,6 +177,8 @@ export function reduce(
       return updateProblem(state, command);
     case 'post_message':
       return postMessage(state, command);
+    case 'record_delivery':
+      return recordDelivery(state, command);
     case 'declare_work_intent':
       return declareWorkIntent(state, command);
     case 'record_work_change':
@@ -458,9 +461,19 @@ function postMessage(state: CellWorkspaceState, command: ReducerCommand): Reduce
   if (state.problems[problemId] === undefined) {
     return { ok: false, rejection: rejection('NOT_FOUND', `Problem not found: ${problemId}`, { problemId }) };
   }
+  const problem = state.problems[problemId]!;
+  const target = optStr(command.payload, 'recipientAgentId');
+  if (isRejection(target)) return { ok: false, rejection: target };
+  if (target !== undefined && (!target || target === command.actorId || !Object.hasOwn(state.members, target))) {
+    return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Address another workspace member.') };
+  }
+  const recipient = target ?? (problem.status === 'in-progress' ? problem.assignedTo : undefined);
   const message: CellChannelMessage = {
     id: `msg:${command.commandId}`,
     agentId: command.actorId,
+    ...(recipient && recipient !== command.actorId && {
+      recipientAgentId: recipient, delivery: { recordedAt: command.issuedAt },
+    }),
     content,
     timestamp: command.issuedAt,
   };
@@ -475,8 +488,58 @@ function postMessage(state: CellWorkspaceState, command: ReducerCommand): Reduce
         data: { problemId, message: message as unknown as JsonValue } as Record<string, JsonValue>,
       },
     ],
-    result: { problemId, message: message as unknown as JsonValue },
+    result: { problemId, message: message as unknown as JsonValue,
+      notice: message.delivery ? 'Recorded. Delivery unconfirmed. Check readChannel for transport progress.'
+        : 'Recorded in the channel only. No other recipient was selected.' },
   };
+}
+
+// Observations are append-only hints from the addressed session. They grant
+// no rights. In particular a queued notification is not an acknowledgment.
+function recordDelivery(state: CellWorkspaceState, command: ReducerCommand): ReducerOutcome {
+  const { stage, notices } = command.payload;
+  const invalid = () => ({ ok: false as const,
+    rejection: rejection('VALIDATION_FAILED', 'Expected notifications addressed to this actor and a transport stage.') });
+  if ((stage !== 'queueFailedAt' && stage !== 'queuedAt' && stage !== 'hookOfferedAt') ||
+      !Array.isArray(notices) || !notices.length || notices.length > 16 ||
+      (stage === 'queueFailedAt' && notices.length !== 1)) return invalid();
+  const next = structuredClone(state);
+  const events: CellEventDraft[] = [];
+  const recorded: string[] = [];
+  for (const item of notices) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return invalid();
+    const { noticeId, problemId } = item;
+    if (typeof noticeId !== 'string' || typeof problemId !== 'string' || recorded.includes(noticeId) ||
+        !Object.hasOwn(next.problems, problemId)) return invalid();
+    const impact = noticeId.startsWith('imp:') ? next.impacts[noticeId] : undefined;
+    const message = noticeId.startsWith('msg:') ? next.channels[problemId]?.find(m => m.id === noticeId) : undefined;
+    if (impact ? impact.targetProblemId !== problemId || impact.targetAgentId !== command.actorId
+      : message?.recipientAgentId !== command.actorId) return invalid();
+    const row = impact ?? message!;
+    const delivery = row.delivery ?? { recordedAt: impact?.detectedAt ?? message!.timestamp };
+    recorded.push(noticeId);
+    if (delivery[stage]) continue;
+    delivery[stage] = command.issuedAt;
+    row.delivery = delivery;
+    events.push({ type: 'notice_delivery_recorded',
+      data: { problemId, noticeId, recipientAgentId: command.actorId, stage, delivery: delivery as unknown as JsonValue } });
+    // Record a single targeted warning in the same transaction. A broken
+    // sender transport must never generate an infinite chain of warnings.
+    if (stage !== 'queueFailedAt' || message?.failureOf) continue;
+    const sender = impact ? next.changes[impact.changeId]?.agentId : message?.agentId;
+    if (!sender || sender === command.actorId) continue;
+    const channel = Object.keys(next.problems).sort().find(id =>
+      next.problems[id]?.assignedTo === sender && next.problems[id]?.status === 'in-progress') ?? problemId;
+    const warning: CellChannelMessage = {
+      id: `msg:${command.commandId}`, agentId: command.actorId, recipientAgentId: sender, failureOf: noticeId,
+      timestamp: command.issuedAt, delivery: { recordedAt: command.issuedAt },
+      content: 'Unicomplex delivery failed for ' + noticeId + ' in ' + problemId +
+        '. Retrying. Check transport progress and the affected channel.',
+    };
+    (next.channels[channel] ??= []).push(warning);
+    events.push({ type: 'message_posted', data: { problemId: channel, message: warning as unknown as JsonValue } });
+  }
+  return { ok: true, state: next, events, result: { stage, recorded } };
 }
 
 function declareWorkIntent(state: CellWorkspaceState, command: ReducerCommand): ReducerOutcome {
@@ -627,6 +690,7 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
       targetIntentGeneration: intent.generation,
       severity,
       status: 'pending',
+      delivery: { recordedAt: command.issuedAt },
       matchingReasons: reasons,
       detectedAt: command.issuedAt,
     };
@@ -804,6 +868,13 @@ export function apply(state: CellWorkspaceState | null, event: AppliedCellEvent)
     case 'message_posted': {
       const message = event.data.message as unknown as CellChannelMessage;
       (next.channels[event.data.problemId as string] ??= []).push(structuredClone(message));
+      return next;
+    }
+    case 'notice_delivery_recorded': {
+      const id = event.data.noticeId as string;
+      const row = next.impacts[id] ?? next.channels[event.data.problemId as string]?.find(m => m.id === id);
+      if (!row) throw new Error('No such notice for delivery observation');
+      row.delivery = structuredClone(event.data.delivery) as unknown as NoticeDelivery;
       return next;
     }
     case 'work_intent_declared': {
