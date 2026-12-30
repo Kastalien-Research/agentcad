@@ -15,7 +15,7 @@ export function publicAuthority(file) {
       stat.uid === process.getuid() || stat.mode & 0o022 || realpathSync(file) !== file) invalid();
   const descriptor = JSON.parse(readFileSync(file, "utf8"));
   const { version, publicKey, verifierUid, clientUid, guestUid, socket } = descriptor;
-  if (version !== "uc.verifier/2" || descriptor.profile !== "review" || clientUid !== process.getuid() ||
+  if (version !== "uc.verifier/3" || descriptor.signerUid !== clientUid || descriptor.profile !== "review" || clientUid !== process.getuid() ||
       dirname(dirname(file)) !== "/Users/Shared/sv-" + userInfo().username + "-review" ||
       verifierUid !== stat.uid || ![verifierUid, clientUid, guestUid].every(n => Number.isSafeInteger(n) && n > 0) ||
       new Set([verifierUid, clientUid, guestUid]).size !== 3 ||

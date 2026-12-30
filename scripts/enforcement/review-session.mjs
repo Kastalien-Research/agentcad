@@ -2,12 +2,13 @@
 // Operator launches this once, outside any agent. Only this process owns the
 // private pipe. No profile creation, credential cloning or fallback launch.
 import { spawn, execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { buildSync } from "esbuild";
+import { hostSigner } from "./seals.mjs";
 import { publicAuthority, verified } from "../../plugins/unicomplex-impact/verifier.mjs";
 
 async function bootstrap() {
@@ -102,16 +103,26 @@ export async function reviewSession(policy, socket) {
     } finally { clearTimeout(timer); }
   }
   try {
+    const signer = await hostSigner({ clientUid, guestUid, verifierUid, families: policy.families },
+      async (provider, prompt, schema) => {
+        const challenge = randomUUID();
+        const { reply } = await exchange({ method: "review", challenge, provider, prompt, schema }, 205000);
+        if (reply?.challenge !== challenge || reply.provider !== provider) throw new Error("Wrong review response.");
+        return reply.result;
+      });
     const { publication, descriptor } = await exchange({ code: code.toString("base64"),
-      start: { host, clientUid, guestUid, socket, families: policy.families } }, 30000);
-    const { pub } = publicAuthority(publication);
-    if (dirname(dirname(publication)) !== root || descriptor.socket !== socket ||
+      start: { host, clientUid, guestUid, socket, publicKey: signer.publicKey } }, 30000);
+    const { pub, socket: savedSocket } = publicAuthority(publication);
+    if (dirname(dirname(publication)) !== root || descriptor.socket !== socket || savedSocket !== socket ||
+        descriptor.publicKey !== signer.publicKey ||
         descriptor.verifierUid !== verifierUid || descriptor.guestUid !== guestUid ||
         descriptor.publicKey !== pub.export({ type: "spki", format: "der" }).toString("hex")) {
       throw new Error("Unexpected reviewer process or public key.");
     }
     return { close, pub, verifierUid, publication, async request(q) {
-      const { reply } = await exchange(q, q.method === "inspect" ? 405000 : 10000);
+      if (stopped) throw new Error("Independent reviewer disconnected.");
+      const reply = await signer.respond(q);
+      if (stopped) throw new Error("Independent reviewer disconnected.");
       verified(pub, q.method === "inspect" ? reply.receipt : reply);
       return reply;
     } };

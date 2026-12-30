@@ -3,7 +3,6 @@
 // This is a required decision. An abstention or partial pass cannot clear it.
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod/v4';
-import { runProvider } from './reviewer/providers.mjs';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const requiredText = z.string().refine(value => value.trim().length > 0);
@@ -45,7 +44,7 @@ Return the structured judgment.`;
 
 // Inputs come from the trusted host's measured checkout and direct-use records.
 // There is no caller-supplied reviewer, command, judgment or verdict override.
-export async function adversarialReview(input) {
+export async function adversarialReview(input, review) {
   const { implementer, revision, task, artifact, evidence } = request.parse(input);
   const provider = implementer === 'codex' ? 'claude' : 'codex';
   const runId = randomUUID();
@@ -54,8 +53,15 @@ export async function adversarialReview(input) {
     throw new Error('Review packet exceeds 512 KiB. The output remains unverified.');
   }
   const startedAt = new Date().toISOString();
-  const { judgment: reply, session, model, cliVersion, warnings } = await runProvider(provider, prompt, schema);
-  const { results } = judgment.parse(reply);
+  const { judgment: reply, session, model, cliVersion, warnings } = z.strictObject({
+    judgment, session: z.string().uuid(), model: z.string().nullable(),
+    cliVersion: requiredText, warnings: z.array(z.string()).max(8),
+  }).parse(await review(provider, prompt, schema));
+  if (provider === 'claude' ? !cliVersion.includes('Claude Code') || !model?.startsWith('claude-')
+    : !cliVersion.startsWith('codex-cli ') || model?.startsWith('claude-')) {
+    throw new Error('Unexpected reviewer identity');
+  }
+  const { results } = reply;
   if (results.length !== 2 || results[0].criterion === results[1].criterion) {
     throw new Error('Review is missing a required criterion');
   }

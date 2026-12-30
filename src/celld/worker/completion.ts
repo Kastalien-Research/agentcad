@@ -20,7 +20,8 @@ export async function verifyCompletion(command: HubCommandV1): Promise<boolean |
     // The cell runtime supports digest but cannot import the host SPKI.
     // Accept only the canonical DER header for an Ed25519 public key.
     const principals = [deployment.verifierUid, deployment.clientUid, deployment.guestUid];
-    if (deployment.version !== 'uc.verifier/2' || deployment.profile !== 'review' || new Set(principals).size !== 3 ||
+    if (deployment.version !== 'uc.verifier/3' || deployment.signerUid !== deployment.clientUid ||
+        deployment.signerUid === deployment.verifierUid || deployment.profile !== 'review' || new Set(principals).size !== 3 ||
         !principals.every(id => Number.isSafeInteger(id) && id > 0)) return 'independent verifier required';
     const key = /^302a300506032b6570032100([a-f0-9]{64})$/.exec(deployment.publicKey)?.[1];
     if (!key) return 'missing deployment key';
@@ -41,6 +42,7 @@ export async function verifyCompletion(command: HubCommandV1): Promise<boolean |
     const output = claim.update?.output;
     if (!output) return 'missing reviewed output';
     return claim.version === 'uc.review/2' && claim.verifierUid === deployment.verifierUid &&
+      claim.signerUid === deployment.signerUid &&
       claim.reviewId === output.reviewId && typeof claim.reviewId === 'string' && !!claim.reviewId &&
       Array.isArray(claim.providers) && claim.providers.includes(claim.reviewer) &&
       (claim.familyPinned === true || (claim.providers.includes('claude') && claim.providers.includes('codex'))) &&
