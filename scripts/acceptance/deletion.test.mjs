@@ -64,7 +64,26 @@ test("real Git deletion requires an existing tracked target and rejects truncati
   assert.notEqual(independent.observation.trial, local.observation.trial);
   assert.deepEqual(independent.controls.map(c => c.actual), [[file, "absent"], [file], [file, "present"]]);
   assert.deepEqual(independent.controls.map(c => c.observation.reason), [null, "missing", "mismatch"]);
+  // A completed deletion cannot admit a second worker. Publication of
+  // the original result still needs the current runner's controls.
+  git("-c", "user.name=Example", "-c", "user.email=trial@example.invalid", "commit", "-qm", "Delete");
+  const restarted = start(file).gate;
+  assert.notEqual(restarted.outcome().preflight, "READY");
+  Object.assign(w, { pin: restarted.pin, base: git("rev-parse", "HEAD") });
+  assert.equal(restarted.ready(w), false);
+  assert.deepEqual((await restarted.rank()).eligible, []);
   const view = new DatabaseSync(join(state, "acceptance.sqlite"), { readOnly: true });
-  try { assert.deepEqual(view.prepare("SELECT receipt FROM acceptances").all(), []); }
+  try {
+    const controls = pin => view.prepare("SELECT evidence FROM trials WHERE pin=? AND attempt IS NULL ORDER BY rowid")
+      .all(pin).map(row => JSON.parse(row.evidence));
+    const previous = controls(gate.pin), current = controls(restarted.pin);
+    assert.deepEqual(current.map(c => c.actual), [[file, "absent"], [file], [file, "present"]]);
+    assert.deepEqual(current.map(c => c.observation.reason), [null, "missing", "mismatch"]);
+    assert.ok(current.every(c => !previous.some(p => p.observation.trial === c.observation.trial)));
+    const inventory = pin => view.prepare("SELECT inventory FROM plans WHERE pin=?").get(pin).inventory;
+    assert.ok(inventory(gate.pin));
+    assert.equal(inventory(restarted.pin), inventory(gate.pin));
+    assert.deepEqual(view.prepare("SELECT receipt FROM acceptances").all(), []);
+  }
   finally { view.close(); }
 });

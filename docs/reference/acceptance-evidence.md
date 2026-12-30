@@ -80,6 +80,14 @@ evaluator with this installation. The same runner matched on restart.
 The changed collector required a new review on both the original base
 and the applied child. No acceptance was created.
 
+On `77bc276`, committing a tracked deletion and restarting produced no
+current controls. Publication skipped that check for deletions. Run
+`node --test scripts/acceptance/deletion.test.mjs` to check the repair.
+The same Git operation now gives three fresh readbacks, one each for
+deletion, truncation and replacement. A second implementation remains
+held, ranking is empty and the acceptance table has no rows. This run
+does not establish a signed push.
+
 The signed path is still outstanding. The optional continuity run
 `node scripts/enforcement/live-continuity.mjs /private/evidence --upgrade`
 starts with the earlier supervisor and verifier in the disposable project.

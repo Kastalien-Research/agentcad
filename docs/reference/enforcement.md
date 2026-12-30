@@ -263,7 +263,9 @@ Each additional exact file requirement occupies one line such as
 `Write notes/label.txt exactly "Delivered\\n"`. Use `Delete "old/value.json"` to
 require removal of a tracked UTF-8 file. The runner checks the original
 tree and distinguishes an absent entry from a truncated or replaced file.
-Missing targets hold implementation. The automatic deletion check
+Missing targets hold implementation. After a deletion reaches the branch,
+a restart repeats the original plan's controls for publication. It cannot
+qualify a second attempt on the missing file. The automatic deletion check
 cannot be replaced with a proposed contrast. Keep the request file
 outside the checkout, owned by the operator with mode 0600. The verifier repeats the
 measurements against the reconstructed tree before requesting review.

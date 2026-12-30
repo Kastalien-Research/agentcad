@@ -39,8 +39,7 @@ const fingerprints = (evaluate, collect) =>
   ({ evaluator: digest(String(evaluate)), collector: digest(String(collect)) });
 export const managedEvaluator = () => fingerprints(managedAdapters.evaluate, managedAdapters.collect);
 
-function valid({ source, checks, scope, absentDeletes }) {
-  if (absentDeletes?.length) return false;
+function valid({ source, checks, scope }) {
   if (!source?.trim() || !checks.length || !scope.length || !scope.every(s => path.safeParse(s).success)) return false;
   const covered = Array.from({ length: source.length }, () => false);
   for (const c of checks) {
@@ -213,10 +212,14 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
   const bound = w => !mismatch(w);
   const inventory = json(checks.map(c => [c.id, c.span, c.path, c.destination, c.window, c.population, c.expected]));
   const previous = db.prepare("SELECT inventory FROM plans WHERE source=? AND inventory IS NOT NULL LIMIT 1").get(identity);
-  const complete = !!manifest && valid(manifest) && (!previous || previous.inventory === inventory);
+  // After a deletion reaches HEAD, repeat the known plan's controls for
+  // publication. An absent target can never admit another implementation.
+  const absent = !!manifest?.absentDeletes?.length;
+  const calibrate = !!manifest && valid(manifest) && (previous ? previous.inventory === inventory : !absent);
+  const complete = calibrate && !absent;
   const provenance = json({ workspace: project.workspaceId, team: project.teamRunId, checkout: project.cwd,
     ...fingerprints(evaluate, collect),
-    cut: complete ? 3 * checks.length + 1 : 1 });
+    cut: calibrate ? 3 * checks.length + 1 : 1 });
   db.exec("CREATE TABLE IF NOT EXISTS generations(pin TEXT PRIMARY KEY, provenance TEXT)");
   const insert = db.prepare("INSERT INTO trials VALUES (?,?,?)");
   const rows = attempt => db.prepare("SELECT evidence FROM trials WHERE pin=? AND attempt IS ? ORDER BY rowid")
@@ -227,7 +230,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
   const seal = transaction(db, () => {
     db.prepare("INSERT INTO generations VALUES (?,?)").run(pin, provenance);
     const controls = [];
-    if (complete) for (const check of checks) {
+    if (calibrate) for (const check of checks) {
       for (const role of adapters.reverse ? ["bad", "good", "substitution"] : ["good", "bad", "substitution"]) {
         const evidence = trial(collect, evaluate, check, {}, ++seq, role);
         insert.run(pin, null, json(evidence));
@@ -235,7 +238,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
       }
     }
     const seal = digest(controls);
-    db.prepare("INSERT INTO plans VALUES (?,?,?,?,?)").run(pin, json(manifest), identity, complete ? inventory : null, seal);
+    db.prepare("INSERT INTO plans VALUES (?,?,?,?,?)").run(pin, json(manifest), identity, calibrate ? inventory : null, seal);
     return seal;
   });
   const plan = { pin, cut: ++seq, requirements: checks.map(c => ({

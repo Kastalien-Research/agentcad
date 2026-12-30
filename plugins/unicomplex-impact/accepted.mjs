@@ -147,9 +147,7 @@ function validate(state, claim, signature, inspection, historical, currentReview
         }));
     };
     requireFact(plan.inventory && calibrated(plan), "Acceptance controls changed.");
-    // A deletion already applied to HEAD cannot qualify as another
-    // implementation. In that case the original controls still bind it.
-    if (!latest.absentDeletes?.length) requireFact(active.inventory === plan.inventory && calibrated(active),
+    requireFact(active.inventory === plan.inventory && calibrated(active),
       "Current controls failed or were withdrawn.");
     const measured = facts(c.attempt);
     requireFact(attempt && equal(JSON.parse(attempt.binding), c) && attempt.seal === hash(measured.map(hash)) &&
