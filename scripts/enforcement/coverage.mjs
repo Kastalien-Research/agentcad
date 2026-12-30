@@ -89,7 +89,7 @@ function inputs(db, policy, pin) {
     .all(pin).map(r => JSON.parse(r.evidence));
   if (provenance.workspace !== policy.workspaceId || provenance.team !== policy.teamRunId ||
       provenance.settings !== settingsId(policy) || plan.controls !== digest(controls) ||
-      !calibratedControls(manifest.checks, controls) ||
+      !calibratedControls(manifest.checks, controls, manifest.base) ||
       controls.some(row => row.observation.seq >= provenance.cut)) mismatch();
   const subject = { ...subjectFor(policy), pin, controlsId: plan.controls, base: manifest.base,
     sourceId: plan.source, manifestId: digest(manifest) };

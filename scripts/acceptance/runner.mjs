@@ -10,7 +10,7 @@ import { collectStatus, proposal, requestAt, resolveProposal } from "./proposals
 import { collectWorkload } from "./workload.mjs";
 import { collectProgram, programWeak } from "./program.mjs";
 import { decide, selection } from "./policy.mjs";
-import { availableDestination, calibratedControls, rolesFor } from "../../plugins/unicomplex-impact/accepted.mjs";
+import { appliedProgramBase, availableDestination, calibratedControls, rolesFor } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { observationSetup, planJudgment } from "../enforcement/coverage.mjs";
 import { observationReason } from "../enforcement/observation-errors.mjs";
 
@@ -192,6 +192,26 @@ export function runner(project, workers, replay) {
   };
 }
 
+// The selected pin may be a fresh measurement after restart. The original
+// signed assignment alone is not an acceptance. Use the selected plan and
+// the actual Git parent only to reconstruct examples for publication.
+function publicationBase(project, db, manifest) {
+  if (!project.managed || !project.sourceArgs) return;
+  const source = digest(manifest.source);
+  const lookup = db.prepare("SELECT manifest FROM plans WHERE pin=? AND source=?");
+  for (const row of db.prepare("SELECT receipt FROM acceptances ORDER BY rowid DESC").iterate()) {
+    const { approval: a, selected, actor } = JSON.parse(row.receipt);
+    if (!a || a.revision !== manifest.base || a.sourceId !== source || actor !== project.agentId ||
+        selected?.candidate?.revision !== a.revision || selected.candidate.id !== a.worker) continue;
+    const plan = lookup.get(selected.pin, source);
+    if (!plan) continue;
+    const saved = JSON.parse(plan.manifest);
+    if (saved.base !== a.base) continue;
+    const base = appliedProgramBase(project.cwd, saved, manifest, a.revision, a.manifestId);
+    if (base) return base;
+  }
+}
+
 function generation(project, workers, db, manifest, adapters, unchanged, replay) {
   const pin = randomUUID();
   const { source, checks = [], scope } = manifest ?? {};
@@ -220,15 +240,20 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
   const setup = program ? observationSetup(project, manifest, replay, true) : undefined;
   const inventory = json(checks.map(c => c.method === "program" ? c :
     [c.id, c.span, c.path, c.destination, c.window, c.population, c.expected]));
-  const previous = db.prepare("SELECT inventory FROM plans WHERE source=? AND inventory IS NOT NULL LIMIT 1").get(identity);
+  // A failed proposal may precede the plan that was actually reviewed.
+  // Match the complete inventory rather than the first row for this source.
+  const prior = db.prepare("SELECT max(inventory=?) AS matched FROM plans WHERE source=? AND inventory IS NOT NULL")
+    .get(inventory, identity).matched;
+  const applied = program && !setup.reason && !replay && publicationBase(project, db, manifest);
+  const controlBase = applied || manifest?.base;
   // After a deletion reaches HEAD, repeat the known plan's controls for
   // publication. An absent target can never admit another implementation.
   const absent = !!manifest?.absentDeletes?.length;
   // The original source cannot change. A program proposal can be repaired
   // before use. Every repair seals a new inventory and needs fresh review.
   const calibrate = !!manifest && valid(manifest) && !setup?.reason &&
-    (previous?.inventory === inventory || (!absent && (program || !previous)));
-  const complete = calibrate && !absent;
+    (prior === 1 || (!absent && (program || prior === null)));
+  const complete = calibrate && !absent && !applied;
   const provenance = json({ workspace: project.workspaceId, team: project.teamRunId, checkout: project.cwd,
     ...fingerprints(evaluate, collect),
     ...(program && { settings: setup.settings }),
@@ -247,7 +272,7 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
       const roles = rolesFor(check);
       if (adapters.reverse) [roles[0], roles[1]] = [roles[1], roles[0]];
       for (const role of roles) {
-        const context = check.method === "program" ? { policy: setup.policy, dir: project.cwd, revision: manifest.base } : {};
+        const context = check.method === "program" ? { policy: setup.policy, dir: project.cwd, revision: controlBase } : {};
         const evidence = trial(collect, evaluate, check, context, ++seq, role);
         insert.run(pin, null, json(evidence));
         controls.push(evidence);
@@ -277,7 +302,7 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
     if (program) {
       const coverage = { state: "held" };
       if (packet) packet.coverage = coverage;
-      if (ready && calibratedControls(checks, evidence)) {
+      if (ready && calibratedControls(checks, evidence, controlBase)) {
         try {
           const review = planJudgment(db, pin, manifest, setup, replay);
           coverage.state = !review ? "pending" : review.approved ? "approved" : "refused";
@@ -293,7 +318,7 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
       for (const check of checks) {
         const { id } = check;
         const pair = evidence.filter(r => r.check === id);
-        if (!calibratedControls([check], pair)) continue;
+        if (!calibratedControls([check], pair, controlBase)) continue;
         controls.push({ pin, check: id, good: pair.find(r => r.role === "good").observation,
           bad: pair.find(r => r.role === "bad").observation });
       }
@@ -345,7 +370,8 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
             "exited " + error.wire.exit + " instead of " + (c.expectedExit ?? 0) + "." : "did not complete successfully.");
         else if (pair.length !== 2) reason = "Both example executions are required.";
         else if (pair.some(row => !row.weakPassed)) reason = "Both examples must satisfy the weaker observation.";
-        else if (!calibratedControls([c], pair)) reason = "Examples did not produce the distinct, declared clean outputs.";
+        else if (!calibratedControls([c], pair, controlBase)) reason = "Examples did not produce the distinct, declared clean outputs.";
+        else if (applied) reason = "Already applied. Repeated the original controls for publication only. Use publish_accepted to continue.";
         else if (coverage.state === "pending") reason = "Waiting for independent review of source coverage.";
         else if (coverage.state === "refused") reason = "Coverage review refused. Repair the proposal using the findings.";
         else reason = "Source, controls, settings or signed plan review unavailable or changed.";

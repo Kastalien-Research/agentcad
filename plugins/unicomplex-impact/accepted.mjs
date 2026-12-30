@@ -59,6 +59,18 @@ function matchesCurrentPlan(saved, current, out, id) {
   return equal(absentDeletes ?? [], deleted) && equal({ ...now, base: saved.base }, saved);
 }
 
+// A control can be an empty edit, meaning "run the original program".
+// Once that program is fixed the checkout can no longer supply the example.
+// This identifies a base for repeating controls only. It grants no authority.
+export function appliedProgramBase(cwd, saved, current, revision, manifestId) {
+  if (current?.base !== revision || !current?.checks.some(c => c.method === "program") ||
+      !matchesCurrentPlan(saved, current, { revision }, manifestId)) return;
+  const line = execFileSync("/usr/bin/git", ["--no-replace-objects", "rev-list", "--parents", "-1", "HEAD"],
+    { cwd, encoding: "utf8", timeout: 4000, stdio: ["ignore", "pipe", "pipe"],
+      env: { PATH: "/usr/bin:/bin", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } }).trim();
+  if (line === revision + " " + saved.base) return saved.base;
+}
+
 export function acceptanceFor(state, claim, signature, inspection, currentReview) {
   return validate(state, claim, signature, inspection, false, currentReview);
 }
@@ -101,7 +113,7 @@ export function requireEvaluator(origin, current, currentReview, claim, out, a) 
 // Built-in checks also require a separate same-cardinality substitution.
 export const rolesFor = check => check.method === "program" ? ["good", "bad"] : ["good", "bad", "substitution"];
 
-export function calibratedControls(checks, controls) {
+export function calibratedControls(checks, controls, base) {
   if (!checks.length || controls.length !== checks.reduce((n, c) => n + rolesFor(c).length, 0) ||
       new Set(controls.map(row => row.observation.trial)).size !== controls.length) return false;
   return checks.every(c => {
@@ -112,7 +124,8 @@ export function calibratedControls(checks, controls) {
       if (!test?.weakPassed || !equal(test.expected, c.expected)) return false;
       const o = test.observation;
       if (o.by !== "runner" || o.basis !== "external") return false;
-      if (c.method === "program" && (test.wire?.exit !== (c.expectedExit ?? 0) || !test.wire.inputId ||
+      if (c.method === "program" && (!base || test.wire?.revision !== base ||
+          test.wire.exit !== (c.expectedExit ?? 0) || !test.wire.inputId ||
           test.wire.entry !== c.path || !equal(test.wire.argv, c.argv) ||
           !equal(test.wire.environment, c.environment) ||
           (c.environment && !/^[0-9a-f]{64}$/.test(test.wire.sourceId)))) return false;
@@ -181,7 +194,7 @@ function validate(state, claim, signature, inspection, historical, currentReview
     const facts = (id, pin = selected.pin) => trials.all(pin, id).map(v => JSON.parse(v.evidence));
     const calibrated = p => {
       const controls = facts(null, p.pin);
-      return p.controls === hash(controls) && calibratedControls(saved.checks, controls);
+      return p.controls === hash(controls) && calibratedControls(saved.checks, controls, saved.base);
     };
     if (saved.checks.some(c => c.method === "program")) {
       const context = { supervisor: actor, workspaceId: claim.workspaceId, teamRunId: claim.teamRunId };
@@ -200,7 +213,7 @@ function validate(state, claim, signature, inspection, historical, currentReview
       measured.length > 0 && measured.length === saved.checks.length &&
       measured.every((m, i) => m.check === saved.checks[i].id && m.observation.value === "PASS" &&
         m.observation.basis === "external" && m.observation.by === "runner" && equal(m.actual, saved.checks[i].expected) &&
-        (saved.checks[i].method !== "program" || m.wire?.entry === saved.checks[i].path &&
+        (saved.checks[i].method !== "program" || m.wire?.revision === c.revision && m.wire.entry === saved.checks[i].path &&
           equal(m.wire.argv, saved.checks[i].argv) && m.wire.exit === (saved.checks[i].expectedExit ?? 0) &&
           equal(m.wire.environment, saved.checks[i].environment) &&
           (!saved.checks[i].environment || /^[0-9a-f]{64}$/.test(m.wire.sourceId)))) &&

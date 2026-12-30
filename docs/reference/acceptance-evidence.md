@@ -155,8 +155,18 @@ two authenticated vaults and an isolated Hub. It exercises a greeting
 and a report with a generated config value through the ordinary supervisor
 tools. It checks worker access to the private plan, bad controls, distinct
 signed plan and output reviews, independent measurements, a restart,
-the saved acceptance and a local fast-forward. It makes no GitHub push.
-This live run remains outstanding.
+the saved acceptance and a local fast-forward. After applying the result
+it restarts again and checks the fresh controls, the single unchanged
+acceptance and a push to the disposable bare repository. It makes no
+GitHub push. This live run remains outstanding.
+
+On `05448cc` an empty near-miss patch used the fixed program after the
+fast-forward. The two command outputs had been different at the parent
+but became identical on the child. The Git and Node diagnostic in
+`program.test.mjs` reconstructs the original pair for both an ordinary
+command and a command combined with a deletion. It refuses a different
+parent, a later edit, changed controls, scope, source or manifest ID.
+It does not create an acceptance or grant publication.
 
 ## Package and build evidence
 

@@ -398,6 +398,13 @@ delivery. A fresh supervisor can check the accepted revision after a
 restart without accepting it again. The original signed assignment and
 the later measured attempt have separate identities.
 
+An empty example patch means to run the command as it was before the
+change. After applying an accepted command change, the supervisor reruns
+both examples on the original parent for publication. It checks the saved
+plan and the exact child at HEAD. A later edit or a different request
+cannot reuse this path. `managed_outcome` holds new implementation while
+these controls are in use. Call `publish_accepted` to finish delivery.
+
 Git checks for conflicts during the fast-forward with
 `--no-overwrite-ignore`. It refuses a file or directory collision even
 when the path is ignored. Unrelated untracked files can stay in place.

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import * as publication from "../../plugins/unicomplex-impact/accepted.mjs";
 import { bindRequest } from "../supervisor.mjs";
 import * as application from "../enforcement/application.mjs";
 import * as observation from "./program.mjs";
@@ -280,4 +281,49 @@ test("a new direct command receives execute permission only in its two controlle
   assert.equal(entryMode(), 0o600);
   git("add", "--chmod=+x", name);
   assert.equal(entryMode(), 0o700);
+});
+
+test("applied program examples repeat the original contrast on only the matching direct child", t => {
+  const { cwd, state, git } = setup(t);
+  const source = 'Fix the default mode\nDelete "config.json"';
+  const commit = (text, message) => {
+    writeFileSync(join(cwd, path), text);
+    git("add", path);
+    git("-c", "user.name=Diagnostic", "-c", "user.email=local@example.invalid", "commit", "-qm", message);
+    return git("rev-parse", "HEAD");
+  };
+  const plan = base => resolveProposal(cwd, requestAt(cwd, source, base),
+    [{ ...check, nearMiss: [] }, { id: "line-2", method: "builtin" }]);
+  const parent = commit(wrong, "Clean but wrong");
+  const original = plan(parent);
+  git("rm", "-q", "config.json");
+  const child = commit(reference, "Correct");
+  const applied = plan(child);
+  const run = base => ["good", "bad"].map(role => {
+    const { files } = programInput(cwd, base, applied.checks[0], role);
+    const text = Buffer.from(files.find(f => f.name === path).data, "base64").toString();
+    assert.ok([reference, wrong].includes(text));
+    writeFileSync(join(state, path), text);
+    return execFileSync(process.execPath, [path], { cwd: state, env: {}, encoding: "utf8", timeout: 3000 });
+  });
+  assert.deepEqual(run(child), ["normal\n", "normal\n"]);
+  const base = (prior = original, current = applied, head = child, id = digest(prior)) =>
+    publication.appliedProgramBase(cwd, prior, current, head, id);
+  assert.equal(base(), parent);
+  assert.deepEqual(run(base()), ["normal\n", "debug\n"]);
+  const alone = revision => resolveProposal(cwd, requestAt(cwd, "Fix the default mode", revision),
+    [{ ...check, nearMiss: [] }]);
+  assert.equal(base(alone(parent), alone(child)), parent);
+  const edited = alone(child);
+  edited.proposal[0].expected = "changed\n";
+  assert.equal(base(alone(parent), edited), undefined);
+  assert.equal(base(original, applied, child, digest(applied)), undefined);
+  assert.equal(base(original, { ...applied, absentDeletes: [] }), undefined);
+  assert.equal(base(original, { ...applied, source: "New request" }), undefined);
+  assert.equal(base(original, { ...applied, scope: ["other"] }), undefined);
+  assert.equal(base(original, applied, parent), undefined);
+  assert.equal(base({ ...original, base: git("rev-parse", "HEAD~2") }), undefined);
+  const next = commit(wrong, "Later edit");
+  assert.equal(base(), undefined);
+  assert.equal(base(original, plan(next), next), undefined);
 });

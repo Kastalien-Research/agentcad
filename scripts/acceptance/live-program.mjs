@@ -1,5 +1,5 @@
 // Direct use only. Requires two existing, signed-in vaults. No substitute
-// clients, test signatures, account creation, live enrollment or remote push.
+// clients, test signatures, account creation, live enrollment or GitHub push.
 // node scripts/acceptance/live-program.mjs [private evidence directory] [--packages]
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -17,7 +17,10 @@ import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { prepareManagedTrial, requireManagedTrial } from "../enforcement/managed-trial.mjs";
 import { application, build, program, writeProject } from "../enforcement/package-project.mjs";
 import { trialPackages } from "../enforcement/package-trial.mjs";
-import { setup } from "../workers/host.mjs";
+import { pushAccepted } from "../enforcement/publication.mjs";
+import { managedService } from "../enforcement/service.mjs";
+import { bindRequest } from "../supervisor.mjs";
+import { connectProject, setup } from "../workers/host.mjs";
 import { digest, revision } from "./files.mjs";
 import { inspectReview } from "./inspect-review.mjs";
 
@@ -211,10 +214,10 @@ const common = { method: "program", argv: ["node", path, "--json"], scope: [path
   positive: edits(path, reference), weak: "nonempty-stdout" };
 const cases = packages ? [{ id: "line-1", method: "program", argv: application, scope: [path],
   expected: desired + "\n", nearMissOutput: "reciept-" + sample + "\n", weak: "nonempty-stdout",
-  positive: edits(path, program(desired)), nearMiss: edits(path, program("reciept-" + sample)) }] : [
+  positive: edits(path, program(desired)), nearMiss: [] }] : [
   { ...common, id: "line-1", inputs: edits("config.json", JSON.stringify({ limit: sample })),
     expected: JSON.stringify({ limit: sample }) + "\n", nearMissOutput: sample + "\n",
-    nearMiss: edits(path, reference.replace("json ? JSON.stringify({ limit }) : limit", "limit")) },
+    nearMiss: [] },
   { ...common, id: "line-2", absent: ["config.json"],
     expected: '{"limit":10}\n', nearMissOutput: '{"limit":0}\n',
     nearMiss: edits(path, reference.replace(": 10;", ": 0;")) },
@@ -358,6 +361,37 @@ async function exerciseResult(files, prior) {
     for (const file of ["dist", "node_modules", "lifecycle-ran"]) assert.ok(!existsSync(join(cwd, file)));
   }
   log("accepted after restart and applied locally", { receipt, head: revision(cwd) });
+
+  // The first near miss is the unedited original command. It no longer
+  // exists at HEAD. Publication needs fresh controls on its actual parent.
+  const applied = await open(task);
+  assert.equal(applied.preflight, "HOLD");
+  assert.deepEqual(applied.writeScopes, []);
+  assert.match(applied.gaps[0].reason, /publication only/);
+  assert.deepEqual((await call("rank_outcome")).eligible, []);
+  const replayed = records(applied.pin);
+  assert.equal(replayed.length, 2 * cases.length);
+  assert.ok(replayed.every(row => row.wire.revision === worker.base));
+  assert.deepEqual(replayed.map(row => row.actual), records(ready.pin).map(row => row.actual));
+  const originalTrials = new Set([...records(ready.pin), ...records(restarted.pin)].map(row => row.observation.trial));
+  assert.ok(replayed.every(row => !originalTrials.has(row.observation.trial)));
+  assert.deepEqual(await call("apply_accepted"), { branch: "trial", revision: review.head });
+  assert.deepEqual(db.prepare("SELECT receipt FROM acceptances").all().map(r => JSON.parse(r.receipt)), [receipt]);
+  await disconnect();
+
+  const projectAfter = await connectProject(cwd);
+  for (const key of ["workspaceId", "teamRunId", "agentId", "url"]) assert.equal(projectAfter[key], project[key]);
+  bindRequest(projectAfter, original);
+  const destination = join(root, "local.git");
+  assert.equal(git("remote", "get-url", "--push", "--all", "origin").toString().trim(), destination);
+  const service = managedService(projectAfter);
+  try {
+    const result = await pushAccepted(projectAfter, service);
+    assert.deepEqual(result, { branch: "trial", base: "main", pushed: true, revision: review.head, alreadyPushed: false });
+    assert.equal(git("-C", destination, "rev-parse", "refs/heads/trial").toString().trim(), review.head);
+    assert.deepEqual(await pushAccepted(projectAfter, service), { ...result, alreadyPushed: true });
+    log("repeated original contrast and published only to the disposable bare repository", { replayed, result });
+  } finally { await service.close(); }
 }
 
 try {
@@ -373,7 +407,7 @@ try {
   git("init", "--template=", "-q", "-b", "trial");
   let files;
   if (packages) {
-    files = writeProject(cwd, "initial");
+    files = writeProject(cwd, "reciept-" + sample);
     git("add", ...Object.keys(files));
   } else {
     writeFileSync(join(cwd, "greet.mjs"), 'console.log("bye");\n');
