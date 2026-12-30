@@ -17,13 +17,24 @@ const id = z.string().min(1).max(768);
 const family = z.enum(["claude", "codex"]);
 const scope = { workspaceId: id, agentId: id, teamRunId: id, problemId: id,
   generation: z.number().int().positive(), session: id, host: family };
+// The MCP tool uses Zod 3. Do not embed its nodes in the verifier's
+// Zod 4 schema, even as optional fields. Parse the same strict input.
+const submittedChecks = z.json().transform((raw, ctx) => {
+  const parsed = proposal.shape.checks.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  ctx.addIssue({ code: "custom", message: "Invalid managed observation proposal." });
+  return z.NEVER;
+});
+export const measurementPlan = z.strictObject({
+  manifestId: z.string().regex(/^[0-9a-f]{64}$/), checks: submittedChecks.optional(),
+});
 const inspect = z.strictObject({
   method: z.literal("inspect"), ...scope, tree: oid, base: oid, files: delta,
   candidate: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("commit") }),
     z.strictObject({ kind: z.literal("report") }),
     z.strictObject({ kind: z.literal("managed"), worker: z.string().uuid(), revision: oid,
-      plan: z.strictObject({ manifestId: z.string().regex(/^[0-9a-f]{64}$/), checks: proposal.shape.checks.optional() }),
+      plan: measurementPlan,
       commit: z.string().max(90000), attempt: z.string().uuid(), pin: z.string().uuid(),
       answer: z.string().max(12000), supervisor: id, sourceId: z.string().regex(/^[0-9a-f]{64}$/) }),
   ]),
