@@ -1,4 +1,4 @@
-// Only these fixed diagnostics cross the verifier boundary. No subprocess
+// Only fixed messages and bounded numbers cross the verifier boundary. No raw
 // output, private paths or guest-controlled exception strings reach a caller.
 const messages = {
   DEPENDENCY_CHANGE: "The lockfile or dependency list changed. The owner must approve a new dependency base.",
@@ -7,17 +7,33 @@ const messages = {
   DEPENDENCY_INSTALL: "Could not install packages from the approved frozen lockfile with scripts disabled. Check the package manager, lock and available packages.",
   DEPENDENCY_CACHE: "The read-only package tree is unavailable, writable or changed. Restore the approved packages before retrying.",
   DEPENDENCY_MISSING: "The program could not load a package or module. Check the approved dependencies and build output.",
-  BUILD_FAILED: "The configured application build failed. Check the private build command and its dependencies.",
+  BUILD_FAILED: "The build failed on the proposed example. Check the example source and the configured build.",
+  BUILD_BASE: "The build failed on the approved base. Check the build command and the pinned dependencies.",
+  BUILD_CANDIDATE: "The build failed on this candidate. Check the edited source using the configured build command.",
   BUILD_TIMEOUT: "The configured application build timed out.",
   BUILD_MISSING: "Application entry point is missing. Check the approved program path or configure a build in the private verifier policy.",
   BUILD_OUTPUT: "The configured build did not produce a safe, readable application entry point.",
 };
 
-export function observationError(code) {
+// Accept a bounded compiler code and coordinates, never message text or
+// paths from a build. Even this diagnostic is untrusted and has no role
+// in deciding success.
+export function compilerDiagnostic(output) {
+  const match = /\((\d{1,7}),(\d{1,7})\): error TS(\d{3,6}):/.exec(output);
+  if (match) return { line: Number(match[1]), column: Number(match[2]), number: Number(match[3]) };
+}
+
+export function observationError(code, compiler) {
   if (!Object.hasOwn(messages, code)) throw new Error("Unknown observation failure.");
-  return Object.assign(new Error(messages[code]), { code });
+  const detail = { code, compiler };
+  return Object.assign(new Error(observationReason(detail)), detail);
 }
 
 export function observationReason(error) {
-  return Object.hasOwn(messages, error?.code) ? messages[error.code] : undefined;
+  if (!Object.hasOwn(messages, error?.code)) return;
+  const message = messages[error.code];
+  const { line, column, number } = error.compiler ?? {};
+  if (!error.code.startsWith("BUILD_") ||
+      ![line, column, number].every(n => Number.isSafeInteger(n) && n > 0 && n < 10000000)) return message;
+  return message + " Untrusted compiler diagnostic TS" + number + " at line " + line + ", column " + column + ".";
 }

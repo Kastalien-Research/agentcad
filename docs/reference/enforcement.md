@@ -434,9 +434,12 @@ Omit `build` for source programs. It is one fixed argument list. It can
 also name a script such as `["npm", "run", "build"]` or
 `["pnpm", "run", "build:local"]`. Each observation starts in a fresh
 export in the default vault. The build runs there first with a 90-second
-limit, followed by the approved program with a 30-second limit. A failed
-build, missing output or missing package holds the observation. A worker's
-earlier build cannot supply the reviewed output.
+limit, followed by the approved program with a 30-second limit. The
+environment tells pnpm to keep the installed version for nested scripts
+and use offline mode. A failed build, missing output or missing package
+holds the observation. The diagnostic distinguishes an approved base,
+a proposed example and a candidate. A TypeScript code and location are
+labeled untrusted. A worker's earlier build cannot supply the reviewed output.
 
 For a single Node root, the host takes the dependency declarations and
 `pnpm-lock.yaml` or `package-lock.json` from the private mirror at the
@@ -464,9 +467,14 @@ install must reproduce that digest. A modified tree stays held.
 Changed locks or dependency declarations require an operator-approved
 base. Preserve the existing base and receipts when preparing that change.
 
-`node scripts/enforcement/check-packages.mjs` runs the host installer and
-a small TypeScript application in a disposable directory. This diagnostic
-does not establish guest permissions, client execution or approval.
+From a trusted Unicomplex installation, run
+`node scripts/enforcement/check-packages.mjs`. It exercises the host
+installer, a small TypeScript application and this repository's own
+`pnpm run build:local` in separate disposable directories. The repository
+build uses the observation process options on a fresh export of HEAD and
+checks the generated `dist/index.js`. Use `--repository-only` to run just
+that part. These diagnostics do not establish guest permissions, client
+execution or approval.
 
 After provisioning both profiles, run
 `node scripts/enforcement/live-packages.mjs` separately. It builds and

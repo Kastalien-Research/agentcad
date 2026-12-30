@@ -6,10 +6,23 @@ import { userInfo } from "node:os";
 import { isDeepStrictEqual as equal } from "node:util";
 import { linkPackages } from "../workers/package-link.mjs";
 import { withDependencies } from "./dependencies.mjs";
-import { observationError } from "./observation-errors.mjs";
+import { compilerDiagnostic, observationError } from "./observation-errors.mjs";
 import { exportTree } from "./snapshot.mjs";
 
-function runGuest(link) {
+// The real build and the disposable repository diagnostic share the
+// complete process options. pnpm 10 rewrites a lowercase false npm_config
+// value to the empty string in package scripts. The uppercase form reaches
+// nested invocations. pnpm 11 reads its own pmOnFail and offline settings.
+export function buildOptions(cwd, home) {
+  return { cwd, killSignal: "SIGKILL", timeout: 90000, maxBuffer: 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { PATH: "/opt/homebrew/bin:/usr/bin:/bin", HOME: home, TMPDIR: home, LANG: "en_US.UTF-8",
+      CI: "true", GOMAXPROCS: "1", PNPM_MAX_WORKERS: "1", NO_UPDATE_NOTIFIER: "1",
+      NPM_CONFIG_OFFLINE: "true", NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS: "false",
+      PNPM_CONFIG_OFFLINE: "true", PNPM_CONFIG_PM_ON_FAIL: "ignore", COREPACK_ENABLE_NETWORK: "0" } };
+}
+
+function runGuest(link, options, diagnose) {
   const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
   const { spawnSync } = require("node:child_process");
   const [host, client, worker, signer] = process.argv.slice(1);
@@ -39,7 +52,7 @@ function runGuest(link) {
       fs.writeFileSync(file, Buffer.from(data, "base64"), { mode, flag: "wx" });
       if (mode === 0o400) fixtures.set(file, identity(file));
     }
-    const reject = error => process.stdout.write(JSON.stringify({ error }));
+    const reject = (error, compiler) => process.stdout.write(JSON.stringify({ error, compiler }));
     let packages;
     try { packages = link(fs, cwd, modules); }
     catch { return reject("DEPENDENCY_CACHE"); }
@@ -51,14 +64,12 @@ function runGuest(link) {
       catch { return false; }
     };
     if (build) {
-      const built = spawnSync(build[0], build.slice(1), { cwd, killSignal: "SIGKILL", timeout: 90000,
-        maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
-        env: { PATH: "/opt/homebrew/bin:/usr/bin:/bin", HOME: home, TMPDIR: home, LANG: "en_US.UTF-8",
-          CI: "true", GOMAXPROCS: "1", PNPM_MAX_WORKERS: "1", npm_config_offline: "true",
-          npm_config_manage_package_manager_versions: "false", NO_UPDATE_NOTIFIER: "1" } });
+      const built = spawnSync(build[0], build.slice(1), options(cwd, home));
       if (!intact()) return reject("DEPENDENCY_CACHE");
       if (built.error?.code === "ETIMEDOUT") return reject("BUILD_TIMEOUT");
-      if (built.error || built.signal || built.status !== 0) return reject("BUILD_FAILED");
+      if (built.error || built.signal || built.status !== 0) {
+        return reject("BUILD_FAILED", diagnose(built.stdout + "\n" + built.stderr));
+      }
     }
     const program = path.resolve(cwd, entry);
     let source;
@@ -106,7 +117,7 @@ export function additionalApplications(policy, plan) {
 
 // This function accepts only the public application input. Keep the
 // comparison, expected outputs, example roles and review on the host.
-export function runApplication(policy, files, args) {
+export function runApplication(policy, files, args, phase = "candidate") {
   const { username, homedir, uid } = userInfo();
   if (process.platform !== "darwin" || !uid || uid !== policy.clientUid || username.startsWith("sandvault-") ||
       !/^[a-zA-Z0-9._-]+$/.test(username) || !policy.applications.some(approved => approvedInvocation(approved, args)) ||
@@ -120,8 +131,9 @@ export function runApplication(policy, files, args) {
     const build = policy.build;
     if (!build && !data) throw observationError("BUILD_MISSING");
     const root = "/Users/Shared/sv-" + username;
+    const driver = "(" + String(runGuest) + ")(" + [linkPackages, buildOptions, compilerDiagnostic].map(String).join(",") + ")";
     const bytes = execFileSync("/opt/homebrew/bin/sv", ["--profile", "default", "--no-build",
-      "shell", root, "--", "/opt/homebrew/bin/node", "-e", "(" + String(runGuest) + ")(" + String(linkPackages) + ")",
+      "shell", root, "--", "/opt/homebrew/bin/node", "-e", driver,
       username, String(policy.clientUid), String(policy.guestUid), String(policy.verifierUid)], {
       env: { HOME: homedir, USER: username, PATH: "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" },
       input: JSON.stringify({ files, args, entry, build, modules }), timeout: build ? 130000 : 40000,
@@ -129,6 +141,10 @@ export function runApplication(policy, files, args) {
     });
     const result = JSON.parse(bytes);
     if (result.error === "timeout") throw Object.assign(new Error("Application timed out."), { code: "ETIMEDOUT" });
+    if (result.error === "BUILD_FAILED") {
+      const code = phase === "base" ? "BUILD_BASE" : phase === "example" ? "BUILD_FAILED" : "BUILD_CANDIDATE";
+      throw observationError(code, result.compiler);
+    }
     if (result.error) throw observationError(result.error);
     if (!Number.isSafeInteger(result.uid) || result.uid <= 0 || result.uid !== policy.guestUid ||
         [uid, policy.verifierUid].includes(result.uid) || !Number.isInteger(result.status) ||
@@ -162,8 +178,10 @@ export function exercise(policy, snapshot, plan) {
     throw new Error("No approved application for this project.");
   }
   const files = exportTree(snapshot.dir, snapshot.tree);
+  const phase = snapshot.tree === policy.base || snapshot.base === policy.base && !snapshot.changed?.length ?
+    "base" : "candidate";
   return applications.map(args => {
-    const { entry, source, stdout: data, stderr, uid, status, environment } = runApplication(policy, files, args);
+    const { entry, source, stdout: data, stderr, uid, status, environment } = runApplication(policy, files, args, phase);
     if (status !== 0) explainExit(stderr);
     const stdout = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
     if (status !== 0 || !stdout.trim()) throw new Error("Failed or empty application result.");

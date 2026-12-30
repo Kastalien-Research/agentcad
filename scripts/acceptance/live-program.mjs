@@ -255,6 +255,10 @@ async function packageExamples(pin, files) {
     assert.equal(invalid.observation.value, "ERROR");
     assert.equal(invalid.wire.error, code);
     assert.match(result.gaps[0].reason, code === "DEPENDENCY_CHANGE" ? /lockfile or dependency list/ : /build failed/);
+    if (code === "BUILD_FAILED") {
+      assert.match(result.gaps[0].reason, /proposed example.*Untrusted compiler diagnostic TS2322/);
+      assert.equal(invalid.wire.compiler.number, 2322);
+    }
     assert.equal(db.prepare("SELECT * FROM plan_reviews WHERE pin=?").get(pin), undefined);
     empty();
     log("held package example", { result, invalid });

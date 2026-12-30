@@ -106,7 +106,9 @@ function trial(collect, evaluate, check, context, seq, role) {
     if (supported) result = evaluate(structuredClone({ expected, actual }));
   } catch (error) {
     if (check.method === "program" && error.code === "UNEXPECTED_EXIT") wire = error.wire;
-    if (check.method === "program" && observationReason(error)) wire = { error: error.code };
+    if (check.method === "program" && observationReason(error)) {
+      wire = { error: error.code, ...(error.compiler && { compiler: error.compiler }) };
+    }
     result = { value: error.code === "ETIMEDOUT" ? "TIMEOUT" : "ERROR", reason: null };
     supported = false;
   }
@@ -306,7 +308,7 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
       if (packet?.id === id) packet.records = records;
       for (const r of records) {
         const intact = proofs.includes(digest(r));
-        const reason = intact && observationReason({ code: r.wire?.error });
+        const reason = intact && observationReason({ code: r.wire?.error, compiler: r.wire?.compiler });
         if (packet && reason) (packet.failures ??= []).push({ id, check: r.check, reason });
         const observation = intact ? r.observation :
           { ...unknown, basis: "incomplete", by: "runner", trial: "unverified", seq: candidate.start + 1 };
@@ -337,7 +339,7 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay)
         const error = pair.find(row => ["ERROR", "TIMEOUT"].includes(row.observation.value));
         if (setup.reason) reason = setup.reason;
         else if (error && observationReason({ code: error.wire?.error })) {
-          reason = error.role + " example failed. " + observationReason({ code: error.wire.error });
+          reason = error.role + " example failed. " + observationReason({ code: error.wire.error, compiler: error.wire.compiler });
         } else if (error) reason = error.role + " example " +
           (error.observation.value === "TIMEOUT" ? "timed out." : Number.isInteger(error.wire?.exit) ?
             "exited " + error.wire.exit + " instead of " + (c.expectedExit ?? 0) + "." : "did not complete successfully.");

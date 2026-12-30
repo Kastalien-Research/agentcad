@@ -123,7 +123,9 @@ export function programOutput(check, { error, status, signal, stdout, stderr }) 
 
 export function collectProgram(check, { policy, dir, revision, role }) {
   const input = programInput(dir, revision, check, role, policy);
-  const result = runApplication(policy, input.files, input.args);
+  const original = revision === policy.base && role && !check.examples[role].length &&
+    !check.absent.length && !check.inputs?.length;
+  const result = runApplication(policy, input.files, input.args, original ? "base" : role ? "example" : "candidate");
   if (!equal(check.environment, result.environment)) throw new Error("Application environment changed.");
   return { actual: programOutput(check, result), wire: {
     entry: result.entry, argv: input.args, uid: result.uid, revision, inputId: digest(input), exit: result.status,
