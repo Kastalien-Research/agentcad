@@ -36,6 +36,8 @@ export const workerTools = {
   report_change: ["Report relevant changes to your declared files or contracts.", {
     summary: text, severity: z.enum(["advisory", "blocking"]), scopes,
   }],
+  read_response: ["Read the recipient's response and linked discussion for your own blocking report.", { impactId: id }],
+  clear_response: ["After reading and verifying the response, release this hold with your reason.", { impactId: id, note: text }],
   read_module: ["Consult the project's Decision Wiki. This does not release held edits.", { module: id }],
 };
 
@@ -51,7 +53,7 @@ export const hookInput = z.object({
 export async function serve(name, tools, call, instructions) {
   const server = new McpServer({ name, version: "1.0.0" }, { instructions });
   for (const [tool, [description, inputSchema]] of Object.entries(tools)) {
-    const readOnlyHint = ["inbox", "read_impact", "read_message", "read_module", "worker_status", "worker_activity"].includes(tool);
+    const readOnlyHint = ["inbox", "read_impact", "read_message", "read_response", "read_module", "worker_status", "worker_activity"].includes(tool);
     const annotations = readOnlyHint ? { readOnlyHint, destructiveHint: false, openWorldHint: false } : undefined;
     server.registerTool(tool, { description, inputSchema: z.object(inputSchema).strict(), annotations }, async args => {
       try {
