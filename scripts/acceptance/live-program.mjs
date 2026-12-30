@@ -328,6 +328,11 @@ async function exerciseResult(files, prior) {
   assert.equal(worker.guest.user, "sandvault-" + ids.host);
   assert.ok(worker.guest.sandboxed && worker.session && worker.activity.completedRuns);
   for (const event of ["session-start", "pre-tool-use", "pre-model-request", "stop"]) assert.ok(worker.hookTrace[event]);
+  const start = db.prepare("SELECT * FROM implementation_starts WHERE pin=?").get(ready.pin);
+  assert.equal(start.worker, id);
+  assert.equal(start.inventoryId, digest(db.prepare("SELECT inventory FROM plans WHERE pin=?").get(ready.pin).inventory));
+  assert.equal(db.prepare("SELECT count(*) AS n FROM attempts WHERE pin=?").get(ready.pin).n, 0);
+  log("writer startup recorded before the first measurement", start);
   await call("propose_checks", { pin: ready.pin, checks: cases }, true);
   const review = await call("review_worker", { id });
   assert.equal(review.qualification.state, "ELIGIBLE");
@@ -436,6 +441,46 @@ async function exerciseResult(files, prior) {
     assert.deepEqual(await pushAccepted(projectAfter, service), { ...result, alreadyPushed: true });
     log("repeated original contrast and published only to the disposable bare repository", { replayed, result });
   } finally { await service.close(); }
+  await repeatedRequest(destination, receipt, start);
+}
+
+// Move beyond the accepted child without changing the published branch.
+// All repositories involved belong to this trial. The additional commit
+// supplies history only. Never ask a reviewer to approve it.
+async function repeatedRequest(destination, receipt, start) {
+  const next = join(root, "later");
+  git("clone", "--no-local", "--template=", "-q", "-b", "trial", destination, next);
+  assert.equal(revision(next), receipt.approval.revision);
+  writeFileSync(join(next, "notes.txt"), "Unrelated later change\n", { flag: "wx" });
+  git("-C", next, "add", "notes.txt");
+  git("-C", next, "-c", "user.name=Trial", "-c", "user.email=trial@example.invalid",
+    "commit", "-qm", "Later work on the same branch");
+  const later = revision(next);
+  git("fetch", "--no-tags", "--no-write-fetch-head", next, later);
+  git("merge", "--ff-only", "--no-overwrite-ignore", "--no-edit", later);
+  assert.equal(revision(cwd), later);
+  const again = await open(task);
+  assert.equal(again.preflight, "HOLD");
+  assert.deepEqual(again.writeScopes, []);
+  assert.deepEqual(again.gaps.map(g => g.text), task.split("\n"));
+  assert.deepEqual(records(again.pin), []);
+  assert.ok(again.gaps.every(g => /No independent observation/.test(g.reason)));
+  // A new contrast is permitted but must still be measured. Both
+  // executions print the requested value, so it cannot admit a writer.
+  const first = cases[0];
+  const changed = { ...first, nearMiss: edits(path, first.positive[0].text + "\n") };
+  const held = await call("propose_checks", { pin: again.pin, checks: [changed, ...cases.slice(1)] });
+  assert.notEqual(held.pin, again.pin);
+  assert.equal(held.preflight, "HOLD");
+  assert.deepEqual(held.writeScopes, []);
+  const pair = records(held.pin).filter(r => r.check === first.id);
+  assert.deepEqual(pair.map(r => r.actual[1]), [first.expected, first.expected]);
+  assert.ok(pair.every(r => r.wire.revision === later));
+  assert.equal(db.prepare("SELECT 1 FROM plan_reviews WHERE pin=?").get(held.pin), undefined);
+  assert.deepEqual(db.prepare("SELECT * FROM implementation_starts WHERE pin=?").get(start.pin), start);
+  assert.deepEqual(db.prepare("SELECT receipt FROM acceptances").all().map(r => JSON.parse(r.receipt)), [receipt]);
+  assert.equal(git("-C", destination, "rev-parse", "refs/heads/trial").toString().trim(), receipt.approval.revision);
+  log("reused request on a descendant with fresh controls and intact prior acceptance", { later, again, held, pair });
 }
 
 try {

@@ -7,7 +7,7 @@ import { authority } from "./key.mjs";
 
 const sources = ["../acceptance/runner.mjs", "../acceptance/policy.mjs", "../acceptance/files.mjs",
   "../acceptance/proposals.mjs", "../acceptance/workload.mjs", "../acceptance/observe-workload.mjs",
-  "../acceptance/program.mjs", "./application.mjs", "./settings.mjs", "./coverage.mjs",
+  "../acceptance/program.mjs", "../acceptance/history.mjs", "./application.mjs", "./settings.mjs", "./coverage.mjs",
   "./dependencies.mjs", "./install.mjs", "./observation-errors.mjs", "./authority.mjs", "../workers/package-link.mjs",
   "../../plugins/unicomplex-impact/accepted.mjs", "./observer.mjs", "./snapshot.mjs", "./reviewer.mjs", "./decide.mjs", "./seals.mjs", "./review-proof.mjs",
   "../../plugins/unicomplex-impact/verifier.mjs"];

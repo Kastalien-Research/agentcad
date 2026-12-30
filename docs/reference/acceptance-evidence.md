@@ -158,8 +158,11 @@ tools. It checks worker access to the private plan, bad controls, distinct
 signed plan and output reviews, independent measurements, a restart,
 the saved acceptance and a local fast-forward. After applying the result
 it restarts again and checks the fresh controls, the single unchanged
-acceptance and a push to the disposable bare repository. It makes no
-GitHub push. This live run remains outstanding.
+acceptance and a push to the disposable bare repository. It also inspects
+the startup record before the first measurement and repeats the request
+after an unrelated later commit. A fresh proposal must run its own
+controls and an ineffective contrast must still hold implementation.
+It makes no GitHub push. This live run remains outstanding.
 
 On `05448cc` an empty near-miss patch used the fixed program after the
 fast-forward. The two command outputs had been different at the parent
@@ -173,12 +176,15 @@ At `099c8c0` the runner let a command proposal displace an established
 HTTP observation after restart. Run
 `node --test scripts/acceptance/observation-lock.test.mjs` for the
 isolated Git and HTTP check. A local route returned 503 while a command
-printed 200. Both before dispatch and after a failed measurement, a
-restart now preserves the HTTP observation. The refused replacement
-leaves the current pin intact. The same checks survive a second restart,
-and a separate amendment to the private request produces new response
-controls. No acceptance was recorded. Replacing a measured command with
-an easier command is also covered in the unrun signed program trial.
+printed 200. A restart preserves the HTTP observation before dispatch,
+after a recorded writer start and after a failed measurement. The refused
+replacement leaves the current pin intact. Moving to a sibling or to a
+descendant of the unaccepted result leaves unfinished checks in force.
+A separate amendment to the private request produces new response
+controls. No acceptance was recorded. The diagnostic calls the runner
+directly. Native hook delivery, refusal of an easier command after
+measurement and reuse after verified acceptance still need the signed
+program trial.
 
 ## Package and build evidence
 

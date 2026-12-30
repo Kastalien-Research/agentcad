@@ -39,6 +39,7 @@ test("I05 one-shot, inspection without mutation and unplanned investigation", as
   assert.deepEqual(f.runs, []);
   const read = await supervisor.runAssignment(w, { ...f.spec, writeScopes: [] });
   assert.equal(read.status, "idle");
+  assert.deepEqual(f.sql("SELECT * FROM implementation_starts"), []);
   assert.equal(readFileSync(join(read.checkout, "src/mode"), "utf8"), "base");
   assert.deepEqual(f.runs, [read.id]);
   assert.throws(() => w.launch({ ...f.spec, continuation: true }));

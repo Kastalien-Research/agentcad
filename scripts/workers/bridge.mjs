@@ -140,7 +140,7 @@ function decisionHook(w, input) {
   return result;
 }
 
-export function createBridge(hub, w, save, publication) {
+export function createBridge(hub, w, save, publication, recordStart) {
   const read = new Map();
   const opened = new Map();
   const responses = new Map();
@@ -178,6 +178,10 @@ export function createBridge(hub, w, save, publication) {
       }
       const result = decisionHook(w, input);
       if (input.event === "session-start") {
+        if (w.writeScopes.length) {
+          if (w.pin && !recordStart) throw new Error("Missing supervisor admission for this writer.");
+          recordStart?.();
+        }
         w.session = input.session_id;
         w.started = true;
       }

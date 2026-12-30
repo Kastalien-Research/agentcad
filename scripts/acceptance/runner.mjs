@@ -8,6 +8,7 @@ import { inScope, path } from "../workers/protocol.mjs";
 import { collectDeletion, collectFile, digest, original, readTree, revision } from "./files.mjs";
 import { collectStatus, proposal, replacesProgram, requestAt, resolveProposal } from "./proposals.mjs";
 import { collectWorkload } from "./workload.mjs";
+import { openHistory } from "./history.mjs";
 import { collectProgram, programWeak } from "./program.mjs";
 import { decide, selection } from "./policy.mjs";
 import { appliedProgramBase, availableDestination, calibratedControls, rolesFor } from "../../plugins/unicomplex-impact/accepted.mjs";
@@ -132,6 +133,7 @@ export function runner(project, workers, replay) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS plans(pin TEXT PRIMARY KEY, manifest TEXT, source TEXT, inventory TEXT, controls TEXT);
     CREATE TABLE IF NOT EXISTS plan_reviews(pin TEXT PRIMARY KEY, envelope TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS implementation_starts(pin TEXT PRIMARY KEY, worker TEXT NOT NULL, inventoryId TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS trials(pin TEXT, attempt TEXT, evidence TEXT);
     CREATE INDEX IF NOT EXISTS lookup ON trials(pin, attempt);
     CREATE TABLE IF NOT EXISTS attempts(pin TEXT, worker TEXT, binding TEXT, seal TEXT);
@@ -158,8 +160,9 @@ export function runner(project, workers, replay) {
     // Restore proposed inputs only. Resolve the original facts again and
     // recalibrate every check. A saved observation cannot admit any work.
     let manifest = initial;
+    openHistory(db, project, initial);
     if (initial && args) {
-      const last = db.prepare("SELECT manifest FROM plans WHERE source=? ORDER BY rowid DESC LIMIT 1")
+      const last = db.prepare("SELECT manifest FROM active_plans WHERE source=? ORDER BY ordinal DESC LIMIT 1")
         .get(digest(initial.source));
       const prior = last && JSON.parse(last.manifest);
       if (prior?.proposal) {
@@ -184,6 +187,7 @@ export function runner(project, workers, replay) {
     get pin() { return current.pin; }, get sourceId() { return current.sourceId; },
     measurementPlan: () => current.measurementPlan(),
     propose, outcome: () => current.outcome(), ready: w => current.ready(w),
+    recordStart: w => current.recordStart(w),
     admitted: w => current.admitted(w),
     measure: (w, review) => current.measure(w, review), evidence: w => current.evidence(w),
     rank: () => current.rank(), nominate: raw => current.nominate(raw),
@@ -218,7 +222,7 @@ function permitsStatusRepair(project, db, manifest) {
   if (!project.sourceArgs || !manifest.proposal || !manifest.checks.some(c => c.method === "http-status")) return false;
   const history = db.prepare(`SELECT p.pin, p.manifest, r.pin AS reviewed,
     EXISTS(SELECT 1 FROM attempts a WHERE a.pin=p.pin) AS measured
-    FROM plans p LEFT JOIN plan_reviews r ON p.pin=r.pin
+    FROM active_plans p LEFT JOIN plan_reviews r ON p.pin=r.pin
     WHERE p.source=? AND p.inventory IS NOT NULL`);
   for (const row of history.iterate(digest(manifest.source))) {
     const previous = JSON.parse(row.manifest);
@@ -236,16 +240,21 @@ function permitsStatusRepair(project, db, manifest) {
 // The in-memory dispatch lock ends with the supervisor. A measurement
 // survives it, even if it failed or belongs to a much older pin.
 function retainedChecks(db, source, inventory, checks) {
-  const conflict = db.prepare(`SELECT 1 FROM plans p JOIN attempts a ON a.pin=p.pin
+  const conflict = db.prepare(`SELECT 1 FROM active_plans p JOIN attempts a ON a.pin=p.pin
     WHERE p.source=? AND p.inventory IS NOT ? LIMIT 1`).get(source, inventory);
   if (conflict) {
     return "A candidate was already measured for this request. Keep the same checks or have the owner amend the original request.";
+  }
+  const started = db.prepare(`SELECT 1 FROM active_plans p JOIN implementation_starts s ON s.pin=p.pin
+    WHERE p.source=? AND s.inventoryId<>? LIMIT 1`).get(source, digest(inventory));
+  if (started) {
+    return "Implementation already started for this request. Keep the same checks or have the owner amend the original request.";
   }
   const commands = new Set(checks.filter(c => c.method === "program").map(c => c.id.split(".")[0]));
   if (!commands.size) return;
   // A response observed by the host cannot be replaced by a command
   // printing a status, even before dispatch. Keep other lines repairable.
-  const plans = db.prepare("SELECT manifest FROM plans WHERE source=? AND inventory IS NOT NULL");
+  const plans = db.prepare("SELECT manifest FROM active_plans WHERE source=? AND inventory IS NOT NULL");
   for (const row of plans.iterate(source)) {
     const prior = JSON.parse(row.manifest).checks;
     const route = prior.find(c => c.method === "http-status" && commands.has(c.id));
@@ -287,7 +296,7 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay,
   if (proposing && protectedReason) throw new Error(protectedReason);
   // A failed proposal may precede the plan that was actually reviewed.
   // Match the complete inventory rather than the first row for this source.
-  const prior = db.prepare("SELECT max(inventory=?) AS matched FROM plans WHERE source=? AND inventory IS NOT NULL")
+  const prior = db.prepare("SELECT max(inventory=?) AS matched FROM active_plans WHERE source=? AND inventory IS NOT NULL")
     .get(inventory, identity).matched;
   const applied = program && !setup.reason && !replay && publicationBase(project, db, manifest);
   const controlBase = applied || manifest?.base;
@@ -441,6 +450,19 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay,
     } else admitted.delete(w);
     return allowed;
   }
+  // Only the validated startup hook of an admitted writer gets here.
+  // A failed guest probe, a tentative preflight or a read cannot freeze a
+  // repair. Save the first start before allowing its native session to work.
+  function recordStart(w) {
+    if (!bound(w) || !w.writeScopes.length || outcome().preflight !== "READY") stale();
+    const id = digest(inventory);
+    const inserted = db.prepare(`INSERT INTO implementation_starts VALUES (?,?,?)
+      ON CONFLICT(pin) DO NOTHING`).run(pin, w.id, id);
+    const first = db.prepare("SELECT * FROM implementation_starts WHERE pin=?").get(pin);
+    if (first?.inventoryId !== id || (inserted.changes && (first.pin !== pin || first.worker !== w.id))) {
+      stale("The saved implementation checks do not match this assignment.");
+    }
+  }
   function measure(w, review) {
     if (!bound(w) || !w.writeScopes.length || w.reviewed !== review.head || outcome().preflight !== "READY") return;
     const candidate = { id: w.id, revision: review.head, attempt: randomUUID(), start: ++seq };
@@ -544,6 +566,6 @@ function generation(project, workers, db, manifest, adapters, unchanged, replay,
     if (!current() || outcome().preflight !== "READY") stale();
     return { manifestId: digest(manifest), ...(manifest.proposal && { checks: structuredClone(manifest.proposal) }) };
   }
-  return { pin, sourceId: manifest ? identity : null, ready, admitted: bound, outcome, measure, evidence, measurementPlan,
+  return { pin, sourceId: manifest ? identity : null, ready, admitted: bound, recordStart, outcome, measure, evidence, measurementPlan,
     locked: () => dispatched || issued.size > 0, rank, nominate, accept };
 }

@@ -143,7 +143,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       released.length ? "These holds were cleared. Resume the assigned work if no other holds remain. " + JSON.stringify(released) : "",
       !w.writeScopes.length ? "Read-only investigation. Use read_source to inspect committed files. Shell and edits are disabled." : "",
       message || w.task].filter(Boolean).join("\n\n");
-    const call = createBridge(hub, w, store, release.publication);
+    const call = createBridge(hub, w, store, release.publication, () => gate.recordStart(w));
     w.status = "running";
     w.started = false;
     w.hookTrace = {};

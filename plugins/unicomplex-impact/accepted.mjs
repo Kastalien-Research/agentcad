@@ -75,19 +75,26 @@ export function acceptanceFor(state, claim, signature, inspection, currentReview
   return validate(state, claim, signature, inspection, false, currentReview);
 }
 
+// A historical acceptance proves only that this assignment went through
+// both the signed completion and the separate protected acceptance write.
+export function historicalAcceptance(state, pub, project, envelope) {
+  const claim = verified(pub, envelope);
+  requireFact(claim.version === "uc.review/2" && claim.approved && claim.directUse &&
+    claim.reviewer !== claim.implementer && claim.workspaceId === project.workspaceId &&
+    claim.teamRunId === project.teamRunId && claim.supervisor === project.agentId &&
+    claim.update.status === "resolved" && claim.reviewId === claim.update.output.reviewId,
+  "Wrong historical assignment.");
+  return { claim, receipt: validate(state, claim, envelope.signature, undefined, true, { pub }) };
+}
+
 // A parent must itself have been accepted. Its original plan can prove
 // that fact, but cannot authorize the current tip or a new acceptance.
 export function acceptedParent(state, pub, project, problem, revision, targetId) {
   try {
-    const claim = verified(pub, problem.completion);
+    const { claim, receipt } = historicalAcceptance(state, pub, project, problem.completion);
     const out = claim.update.output;
-    if (problem.status !== "resolved" || claim.version !== "uc.review/2" ||
-        !claim.approved || !claim.directUse || claim.reviewer === claim.implementer ||
-        claim.workspaceId !== project.workspaceId || claim.teamRunId !== project.teamRunId ||
-        claim.agentId !== problem.assignedTo || claim.update.problemId !== problem.id ||
-        claim.supervisor !== project.agentId || claim.update.status !== "resolved" ||
-        out.revision !== revision || !equal(problem.output, out) || claim.reviewId !== out.reviewId) return false;
-    const receipt = validate(state, claim, problem.completion.signature, undefined, true, { pub });
+    if (problem.status !== "resolved" || claim.agentId !== problem.assignedTo ||
+        claim.update.problemId !== problem.id || out.revision !== revision || !equal(problem.output, out)) return false;
     return receipt.approval.targetId === targetId;
   } catch { return false; }
 }

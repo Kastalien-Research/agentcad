@@ -98,6 +98,8 @@ test("I01 original spans and independent population survive a narrower summary a
   const pins = [w.outcome().pin, randomUUID()];
   const spec = { ...f.spec, task: "Recover one result." };
   assert.equal((await w.wait(w.launch(spec).id)).status, "idle");
+  assert.deepEqual(f.sql("SELECT pin FROM implementation_starts").map(row => row.pin), [pins[0]]);
+  assert.deepEqual(f.sql("SELECT * FROM attempts"), []);
   for (const pin of pins) assert.throws(() => w.launch({ ...spec, pin, checks: plan.checks.slice(1) }));
   assert.deepEqual(manifest(f), saved);
   await w.close();

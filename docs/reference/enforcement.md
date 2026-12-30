@@ -358,12 +358,23 @@ three observed HTTP responses. It cannot replace an approved command
 plan or one that has already measured a candidate.
 
 The host keeps an established HTTP observation for its original clause
-across restarts. Printing the expected status cannot replace it. After the
-first candidate measurement, even a failed one, every later plan for the
-same original request must keep the measured checks. A replacement is
-refused before it can change the active pin or ask for approval. Repeat
-the same controls to continue. If the criteria were wrong, the owner can
-amend the original request and start fresh preflight.
+across restarts. Printing the expected status cannot replace it. Before
+returning permission from the first admitted writer's `SessionStart`
+hook, the supervisor saves the plan identifier, worker and digest of the
+mandatory checks. A read-only investigation or a failed preflight leaves
+the plan open to repair. Prior candidate measurements, including failed
+ones from versions without the startup record, also freeze the checks.
+A refused replacement leaves the active pin intact. Repeat the same
+controls to continue or have the owner amend the original request.
+
+The same words can start a new request after the accepted commit has
+become a strict ancestor of the checkout. The supervisor verifies the
+signed completion against its saved acceptance and measurements before
+leaving those earlier checks out of preflight. It preserves the original
+records. At the accepted tip, the original program checks still replay
+for publication. Moving to a different branch or making a later commit
+cannot release an unfinished request. If the verifier's evidence is
+missing, the earlier checks stay in force.
 
 This observation measures process exit and output. It cannot prove a screen became easier
 to read, a remote recipient received a message or an external side
