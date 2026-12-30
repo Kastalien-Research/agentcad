@@ -149,6 +149,15 @@ a process crash, a signal and a timeout. Run
 `node --test --test-concurrency=1 scripts/acceptance/{program,measurement-plan}.test.mjs`.
 These diagnostics do not exercise signed reviews or live vaults.
 
+The separate direct-use command is
+`node scripts/acceptance/live-program.mjs /private/evidence`. It requires
+two authenticated vaults and an isolated Hub. It exercises a greeting
+and a report with a generated config value through the ordinary supervisor
+tools. It checks worker access to the private plan, bad controls, distinct
+signed plan and output reviews, independent measurements, a restart,
+the saved acceptance and a local fast-forward. It makes no GitHub push.
+This live run remains outstanding.
+
 ## Subsequent observations
 
 - At `a0d1211`, the supervisor rejected unsigned, foreign and fabricated

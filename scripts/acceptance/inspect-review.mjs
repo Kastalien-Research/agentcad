@@ -48,8 +48,22 @@ export function inspectReview(problem, record, source) {
       assert.equal(fact.source, source);
       assert.deepEqual(fact.actual, measured.actual);
       assert.deepEqual(fact.expected, measured.expected);
-      assert.deepEqual(fact.controls.map(c => c.observation.value), ["PASS", "FAIL", "FAIL"]);
-      assert.deepEqual(fact.controls.map(c => c.observation.reason), [null, "missing", "mismatch"]);
+      if (fact.conditions) {
+        assert.deepEqual(fact.conditions, measured.conditions);
+        assert.deepEqual(fact.controls.map(c => c.observation.value), ["PASS", "FAIL"]);
+        assert.deepEqual(fact.controls.map(c => c.observation.reason), [null, "mismatch"]);
+        assert.equal(fact.wire.exit, fact.conditions.exit);
+        assert.equal(fact.wire.inputId, measured.wire.inputId);
+        for (const [i, c] of fact.controls.entries()) {
+          assert.ok(c.weakPassed);
+          assert.equal(c.wire.exit, fact.conditions.exit);
+          assert.equal(c.wire.inputId, measured.controls[i].wire.inputId);
+          assert.notEqual(c.observation.trial, measured.controls[i].observation.trial);
+        }
+      } else {
+        assert.deepEqual(fact.controls.map(c => c.observation.value), ["PASS", "FAIL", "FAIL"]);
+        assert.deepEqual(fact.controls.map(c => c.observation.reason), [null, "missing", "mismatch"]);
+      }
     }
     const saved = db.prepare("SELECT envelope FROM completions WHERE id=?").get(inspection.id);
     assert.deepEqual(JSON.parse(saved.envelope), problem.completion);
