@@ -516,6 +516,9 @@ test("private worker Git hooks stop script commits and collect older work withou
 
 test("worker PreToolUse distinguishes Git history changes from reads, tests, and text", () => {
   const check = command => protectWorkerHistory({ tool_name: "Bash", tool_input: { command } });
+  for (const command of ["git restore src/value", "git -C . checkout -- src/value"]) {
+    assert.throws(() => check(command), /Undo your own changes with Edit or apply_patch/);
+  }
   for (const command of ["git commit -am work", "git -C . commit --no-verify", "git rebase main", "git merge main",
     "env FOO=1 /usr/bin/git reset --hard", "git status && git checkout example", "git branch -f foo HEAD",
     "bash -lc 'git switch -c topic'", "git push", "git update-ref HEAD main", "git cherry-pick x", "git stash",
