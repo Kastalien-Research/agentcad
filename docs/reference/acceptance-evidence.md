@@ -53,6 +53,26 @@ checks still have to pass. `node --test scripts/acceptance/readback.test.mjs`
 exercises a changing clock in a real local process. The signed restart
 trial uses a clock in the guest display program as well.
 
+After a Node or evaluator change, `review_worker` on a finished worker
+requests a new inspection of its retained commit. The verifier reads
+the original signed assignment and its manifest, reconstructs the tree,
+runs the current controls and applications and requests a fresh review.
+It rejects any different source, scope, base, revision or checks. A
+renewal has its own signed record linked to the original. It cannot
+close an assignment. The original Hub result and acceptance stay intact.
+The next ballot still needs new measurements and a new nomination for
+an unaccepted result. A refused fresh review blocks that commit.
+
+The continuity driver exercises both the unchanged and changed settings
+paths, including a verifier restart after the new inspection. The signed
+positive is **unverified**. The available historical export was version
+`uc.review/1`. `node scripts/acceptance/verify-archive.mjs /path/to/http422-readback.json`
+matched its signature to its archived public key and checked the recorded
+reviewer, revision, attempt and pin. The current verifier rejected it
+for its old format and rejected a changed copy for its signature. The
+export contains no current signed inspection. The test makes no new
+approval and cannot establish current product acceptance.
+
 The Git diagnostic `node --test scripts/acceptance/publication.test.mjs`
 used two temporary repositories. It checked a default branch, a detached
 HEAD, a dirty tree, a changed URL, tag exclusion, a matching remote and a

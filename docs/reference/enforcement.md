@@ -266,6 +266,19 @@ Both reviewer criteria must be strong and cite the packet. The cell checks
 the signed update independently. A worker resolution is separate from a
 product acceptance.
 
+### Recovering a finished worker
+
+Restart the supervisor with the same original request. Check
+`managed_outcome` for held assignments and application output changes.
+If the runtime or evaluator changed, call `review_worker` with the
+finished worker's ID. The verifier can only renew the exact retained
+revision. It repeats the controlled measurements and requests independent
+review in a fresh session. It keeps the previous inspection and completion
+and reads back the new signed inspection. Missing or refused reviews hold
+the result. A failed review requires repair through a new assignment.
+Use a fresh ballot and nomination if acceptance is still outstanding.
+Never use `finish_worker` twice for one assignment.
+
 ### Managed publication
 
 Use a feature branch without pending tracked edits and one matching fetch

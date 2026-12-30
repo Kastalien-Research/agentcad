@@ -253,6 +253,24 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   async function inspect(id) {
     if (publishing) throw new Error("Publication in progress.");
     const w = get(id);
+    if (w.status === "finished" || (w.status === "interrupted" && w.reviewed && w.attempt && project.managed)) {
+      await project.verify();
+      const { problems } = await hub("listProblems", { agentId: project.agentId, workspaceId });
+      const problem = problems.find(p => p.id === w.problemId && p.status === "resolved");
+      if (problem) {
+        if (w.pin === gate.pin && !gate.accepted(w.attempt)) {
+          throw new Error("Restart the supervisor with the original request before renewing a finished review.");
+        }
+        const result = await publish(() => release.renew(w, problem));
+        release.invalidate(w.id);
+        evaluations.set(w.id, w);
+        applicationDifferences.delete(w.id);
+        recoveryIssues.delete(w.id);
+        if (!gate.accepted(w.attempt)) await restore();
+        return result;
+      }
+      if (w.status === "finished") throw new Error("Missing signed Hub result.");
+    }
     if (!["idle", "attention", "stopped", "interrupted"].includes(w.status) || !w.checkout || !w.generation) {
       throw new Error("Wait for a bound worker to stop before reviewing.");
     }

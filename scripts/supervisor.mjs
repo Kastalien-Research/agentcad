@@ -27,6 +27,7 @@ const instructions = [
   "Use propose_checks before dispatch if the host needs an observation. HTTP tables use routes.json, method http-status, weak response, and a plausible wrong status as nearMiss. Use the original request, never a candidate.",
   "Use the returned writeScopes and targets for launch_worker. Leave writeScopes empty for investigation.",
   "The review hook calls the opposite provider. If verification is missing or refused, report unverified and repair. Never claim completion.",
+  "After a restart check managed_outcome. If the verifier settings changed, call review_worker on that finished worker. Never finish the same assignment twice. Request a fresh ballot for unaccepted work.",
   "Review each candidate. Rank only the bindings offered by rank_outcome and return the exact choice via nominate_outcome.",
   "Report fulfillment only from a successful accept_outcome receipt. Assignment closure and repair preferences are separate.",
   "For authorized GitHub delivery, apply_accepted fast-forwards the clean feature branch. Then publish_accepted pushes and verifies the PR. Never merge.",
@@ -104,7 +105,7 @@ export async function supervisorServer(project, workers) {
     worker_activity: ["Show recorded activity by account. Includes coverage limits for host and incomplete runs.", {}],
     resume_worker: ["Continue the same guest worktree, Hub identity and native session.", { id, message }],
     stop_worker: ["Stop work and pause automatic notifications without discarding the checkout.", { id }],
-    review_worker: ["Inspect the private Git bundle, measure direct effects and automatically run the independent adversarial review. May take three minutes.", { id }],
+    review_worker: ["Measure and independently review a worker. After a settings change, review the exact retained commit of a finished worker again. May take several minutes.", { id }],
     finish_worker: ["Resolve only the assignment. This cannot accept an outcome.", {
       id, head: z.string().regex(/^[0-9a-f]{40}$/), resolution: message.optional(),
     }],

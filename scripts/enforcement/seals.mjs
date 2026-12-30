@@ -97,7 +97,7 @@ export async function hostSigner({ clientUid, guestUid, verifierUid, families, m
     const report = { ...reports[0], approved: accepted, findings: reports.flatMap(r => r.findings) };
     const r = { ...subject, version: "uc.inspection/2", id: report.runId, report,
       familyPinned: !!named, reviewDigest: hash(reports), providers: reports.map(r => r.provider), at: Date.now() };
-    if (accepted) approved.set(r.id, { r });
+    if (accepted && r.kind !== "renewal") approved.set(r.id, { r });
     return { receipt: await seal(r), reports };
   }
 

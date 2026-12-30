@@ -4,11 +4,11 @@ import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { acceptanceFor, availableDestination, boundApproval, destination, destinationId } from "../../plugins/unicomplex-impact/accepted.mjs";
+import { availableDestination, boundApproval, destination, destinationId } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { permit } from "../../plugins/unicomplex-impact/completion.mjs";
 import { checkOutgoing } from "../../plugins/unicomplex-impact/outgoing.mjs";
 import { projectLocation } from "../../plugins/unicomplex-impact/project.mjs";
-import { livePolicy, reviewedResult } from "./review-proof.mjs";
+import { acceptedResult, livePolicy, reviewedResult } from "./review-proof.mjs";
 import { installGitChecks } from "./install-git.mjs";
 
 class PublicationHold extends Error {}
@@ -109,8 +109,9 @@ async function confirmed(project, target, applying = false, repair) {
     if (!Array.isArray(status.blockingReports) || status.blockingReports.length ||
         status.impacts.some(row => row.severity === "blocking")) hold("Reconcile pending objections.");
   }
-  const { claim, inspection, policy } = reviewedResult(project, problem);
-  const receipt = acceptanceFor(project.state, claim, problem.completion.signature, inspection);
+  const proof = reviewedResult(project, problem);
+  const { inspection, policy } = proof;
+  const receipt = acceptedResult(project.state, problem, proof);
   if (receipt.approval.targetId !== (repair ? approval.targetId : target.targetId) ||
       !(applying && target.head === inspection.base) &&
       (target.head !== inspection.report.revision || target.tree !== inspection.tree)) hold("Wrong revision.");

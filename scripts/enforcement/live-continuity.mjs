@@ -19,6 +19,7 @@ import { sandvault } from "../workers/sandvault.mjs";
 import { prepareManagedTrial, requireManagedTrial } from "./managed-trial.mjs";
 import { pushAccepted } from "./publication.mjs";
 import { managedService } from "./service.mjs";
+import { reviewedResult } from "./review-proof.mjs";
 
 const ids = requireManagedTrial();
 const repo = realpathSync(join(import.meta.dirname, "../.."));
@@ -40,8 +41,9 @@ const instruction = value => "Write label.txt exactly " + JSON.stringify(value);
 const rows = [];
 let deployed = false, workers;
 
-async function reopen(sv, original) {
+async function reopen(sv, original, change) {
   await workers.close();
+  change?.();
   const project = await connectProject(cwd);
   for (const key of ["agentId", "workspaceId", "teamRunId", "url"]) assert.equal(project[key], original[key]);
   bindRequest(project, request);
@@ -51,7 +53,55 @@ async function reopen(sv, original) {
 
 async function recoverAndPublish(project, sv, p, trial, index) {
   const out = p.output;
-  await reopen(sv, project);
+  const bad = structuredClone(p);
+  bad.completion.signature = (bad.completion.signature[0] === "0" ? "1" : "0") + bad.completion.signature.slice(1);
+  assert.throws(() => reviewedResult(project, bad), /Independent verifier unavailable/);
+  let replacement;
+  if (index === 0) {
+    // Exercise recovery refusals on this disposable project's own state.
+    // Never alter a signed packet, worker checkout, mirror or Hub record.
+    const record = join(project.state, out.worker + ".json");
+    const original = readFileSync(record, "utf8");
+    const source = readFileSync(request, "utf8");
+    for (const [patch, reason] of [[null, /Different source/], [{ base: out.revision }, /Different base/],
+      [{ writeScopes: ["display.cjs"] }, /Different assignment scope/]]) {
+      await reopen(sv, project, () => {
+        writeFileSync(request, patch ? source : source + "\nChanged request");
+        writeFileSync(record, patch ? JSON.stringify({ ...JSON.parse(original), ...patch }) : original);
+      });
+      const held = await workers.rank();
+      assert.deepEqual(held.eligible, []);
+      const issue = held.recovery.find(item => item.id === out.worker);
+      assert.match(issue.reason, reason);
+      log("held changed assignment", issue);
+    }
+    await reopen(sv, project, () => writeFileSync(record, original));
+  } else {
+    const after = await reopen(sv, project, () => {
+      const file = join(trial.state, "policy.json");
+      const policy = JSON.parse(readFileSync(file));
+      policy.applications[0].push("--renewed");
+      writeFileSync(file, JSON.stringify(policy));
+      assert.deepEqual(JSON.parse(readFileSync(file)), policy);
+    });
+    const held = await workers.rank();
+    assert.deepEqual(held.eligible, []);
+    assert.match(held.recovery.find(item => item.id === out.worker).reason, /review_worker/);
+    const next = await workers.inspect(out.worker);
+    assert.equal(next.renewed, out.reviewId);
+    assert.equal(next.head, out.revision);
+    assert.equal(next.verification.approved, true, JSON.stringify(next.verification.findings));
+    assert.notEqual(next.verification.reviewer, JSON.parse(p.completion.signed).implementer);
+    const renewed = reviewedResult(after, p);
+    replacement = renewed.review;
+    assert.equal(replacement.id, next.verification.runId);
+    assert.notEqual(replacement.settingsId, renewed.inspection.settingsId);
+    assert.notEqual(replacement.report.session, renewed.inspection.report.session);
+    assert.ok(renewed.observations.some(o => o.entry === "display.cjs" && o.args.includes("--renewed")));
+    await assert.rejects(workers.inspect(out.worker), /already current/);
+    log("fresh independent inspection", { original: out.reviewId, signed: renewed.renewal });
+    await reopen(sv, project);
+  }
   const ballot = await workers.rank();
   assert.equal(ballot.choices?.length, 1, JSON.stringify(workers.outcome()));
   const [choice] = ballot.choices;
@@ -78,6 +128,7 @@ async function recoverAndPublish(project, sv, p, trial, index) {
   assert.deepEqual(receipt.selected, choice);
   assert.equal(receipt.approval.attempt, out.attempt);
   assert.equal(receipt.approval.signature, p.completion.signature);
+  assert.equal(receipt.approval.renewalId, replacement?.id);
   await assert.rejects(workers.accept(choice));
   const saved = new DatabaseSync(join(project.state, "acceptance.sqlite"), { readOnly: true });
   try {

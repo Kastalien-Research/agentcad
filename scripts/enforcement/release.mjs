@@ -10,7 +10,7 @@ import { ask, candidate, commitBytes } from "../../plugins/unicomplex-impact/ver
 import { managedService } from "./service.mjs";
 import { managedPolicy } from "./authority.mjs";
 import { authority } from "./key.mjs";
-import { checkSettings, livePolicy, reviewedResult } from "./review-proof.mjs";
+import { checkSettings, livePolicy, retainedProof, reviewedResult, settingsId } from "./review-proof.mjs";
 import { compareApplications, exercise } from "./observer.mjs";
 import { destination } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { checkOutgoing } from "../../plugins/unicomplex-impact/outgoing.mjs";
@@ -104,25 +104,52 @@ export function releaseHook(project, gate, journal) {
     const r = verified.get(w.id);
     if (!r || r.binding !== digest(binding(w)) || !gate.evidence(w) || !project.authorize?.() ||
         r.report.provider === w.client || !r.report.approved || r.report.revision !== w.reviewed) unverified();
-    const saved = journal.prepare("SELECT record FROM output_reviews WHERE id=?").get(r.report.runId);
+    const saved = journal.prepare("SELECT record FROM output_reviews WHERE id=?").get(r.inspection.id);
     if (!saved || digest(JSON.parse(saved.record)) !== r.digest) unverified();
-    checkSettings(livePolicy(project).policy, r.inspection);
+    checkSettings(livePolicy(project).policy, r.review ?? r.inspection);
     return r;
   }
-  async function recover(w, original, problem) {
-    const { policy, inspection: r, envelope, observations } = reviewedResult(project, problem);
+  function validateOriginal(w, original, problem, { inspection: r, envelope }) {
     if (r.pin !== original.pin || r.attempt !== original.attempt || r.worker !== w.id ||
         r.agentId !== w.agentId || r.generation !== w.generation || r.host !== w.client ||
         r.problemId !== w.problemId || r.session !== w.session || r.report.revision !== w.reviewed ||
         r.answer !== (w.answer ?? "") || r.sourceId !== w.sourceId ||
-        r.scopeId !== digest([w.readScopes, w.writeScopes, w.contractRefs]) ||
         (original.completionSignature && original.completionSignature !== problem.completion.signature)) unverified();
+    if (r.scopeId !== digest([w.readScopes, w.writeScopes, w.contractRefs])) throw new Error("Different assignment scope.");
     if (r.base !== w.base) throw new Error("Different reviewed base.");
-    if (r.manifestId !== gate.measurementPlan().manifestId) throw new Error("Different checks or base.");
     const row = journal.prepare("SELECT record FROM output_reviews WHERE id=?").get(r.id);
     const record = row && JSON.parse(row.record);
     if (!record || record.worker !== w.id || record.envelope.signed !== envelope.signed ||
         record.envelope.signature !== envelope.signature || digest(record.report) !== digest(r.report)) unverified();
+    return record;
+  }
+  async function renew(w, problem) {
+    const { policy, pub } = livePolicy(project);
+    const proof = retainedProof(policy, pub, problem);
+    validateOriginal(w, w, problem, proof);
+    if (proof.review.settingsId === settingsId(policy)) {
+      throw new Error(proof.review.report.approved ? "The signed review is already current." :
+        "The latest review refused this revision. Repair in a new assignment.");
+    }
+    if (!gate.accepted(w.attempt) && proof.inspection.manifestId !== gate.measurementPlan().manifestId) {
+      throw new Error("Different checks or base.");
+    }
+    const { record, envelope } = await ask(await service.ready(), { method: "renew", reviewId: proof.inspection.id });
+    const current = livePolicy(project);
+    const saved = retainedProof(current.policy, current.pub, problem);
+    if (saved.renewal?.signature !== envelope.signature || saved.renewal.signed !== envelope.signed ||
+        saved.review.id !== record.id || record.prior !== proof.inspection.id ||
+        record.report.revision !== w.reviewed || record.report.provider === w.client) unverified();
+    checkSettings(current.policy, record);
+    const { approved, provider, runId, model, findings } = record.report;
+    return { head: w.reviewed, files: w.reviewedFiles, renewed: record.prior,
+      verification: { approved, reviewer: provider, runId, model, findings } };
+  }
+  async function recover(w, original, problem) {
+    const proof = reviewedResult(project, problem);
+    const { policy, inspection: r, observations, review, renewal } = proof;
+    const record = validateOriginal(w, original, problem, proof);
+    if (r.manifestId !== gate.measurementPlan().manifestId) throw new Error("Different checks or base.");
     // A prior application run is evidence of the review only. Execute the
     // operator's current program on the immutable retained tree as well.
     await prepareDestination(w);
@@ -131,15 +158,17 @@ export function releaseHook(project, gate, journal) {
     if (!gate.ready(w)) throw new Error("Current preflight refused this assignment.");
     gate.measure(w, { head: w.reviewed, repository: policy.repository });
     if (!gate.evidence(w) || !w.attempt || w.attempt === original.attempt) unverified();
-    verified.set(w.id, { report: r.report, tree: r.tree, binding: digest(binding(w)), digest: digest(record),
-      inspection: r });
+    verified.set(w.id, { report: review.report, tree: r.tree, binding: digest(binding(w)), digest: digest(record),
+      inspection: r, review });
     requireCurrent(w);
-    return { attempt: w.attempt, ...readback };
+    return { attempt: w.attempt, ...readback, ...(renewal && { renewal }) };
   }
   function approval(w, problem) {
-    const { inspection: r } = requireCurrent(w);
-    const { inspection, claim } = reviewedResult(project, problem);
-    if (digest(inspection) !== digest(r) || r.manifestId !== gate.measurementPlan().manifestId ||
+    const { inspection: r, review } = requireCurrent(w);
+    const proof = reviewedResult(project, problem);
+    const { inspection, claim } = proof;
+    if (digest(inspection) !== digest(r) || digest(proof.review) !== digest(review ?? r) ||
+        r.manifestId !== gate.measurementPlan().manifestId ||
         r.worker !== w.id || r.problemId !== w.problemId || r.report.revision !== w.reviewed) unverified();
     const targetId = w.destinationId;
     if (targetId === undefined || (targetId && destination(project.cwd).targetId !== targetId)) {
@@ -147,6 +176,7 @@ export function releaseHook(project, gate, journal) {
     }
     return { worker: w.id, revision: w.reviewed, pin: r.pin, attempt: r.attempt, reviewId: r.id,
       ...(targetId && { targetId }),
+      ...(proof.renewal && { renewalId: proof.review.id, renewalSignature: proof.renewal.signature }),
       sourceId: r.sourceId, manifestId: r.manifestId, tree: r.tree, base: r.base,
       signature: problem.completion.signature, evidenceDigest: claim.evidenceDigest };
   }
@@ -165,7 +195,7 @@ export function releaseHook(project, gate, journal) {
         out.answer !== (w.answer ?? "")) unverified();
     return { ...update, completion: envelope };
   }
-  return { inspect, seal, publication, requireCurrent, recover, approval, close: service.close,
+  return { inspect, seal, publication, requireCurrent, renew, recover, approval, close: service.close,
     prepareDestination, bind: () => bindAccepted(project),
     apply: () => applyAccepted(project), publish: args => publishAccepted(project, service, args),
     invalidate: id => verified.delete(id) };

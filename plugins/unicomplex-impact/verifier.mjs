@@ -25,7 +25,7 @@ export function publicAuthority(file) {
   const parent = lstatSync(dirname(file));
   if (parent.uid !== verifierUid || parent.mode & 0o022) invalid();
   const pub = createPublicKey({ key: Buffer.from(publicKey, "hex"), type: "spki", format: "der" });
-  return { pub, socket, managed: descriptor.managed, publicFile: file };
+  return { pub, socket, managed: descriptor.managed, publicFile: file, clientUid, guestUid, verifierUid };
 }
 
 export function verifier(project) {
@@ -54,7 +54,7 @@ export async function ask(authority, query) {
   const envelope = await new Promise((resolve, reject) => {
     const req = request({ socketPath: authority.socket, path: "/v2", method: "POST",
       headers: { "Content-Type": "application/json", "Content-Length": body.length },
-      agent: false, signal: AbortSignal.timeout(query.method === "inspect" ? 580000 : 25000) }, res => {
+      agent: false, signal: AbortSignal.timeout(["inspect", "renew"].includes(query.method) ? 580000 : 25000) }, res => {
       const data = [];
       let size = 0;
       res.on("error", reject);
@@ -74,7 +74,7 @@ export async function ask(authority, query) {
     req.end(body);
   });
   const record = verified(authority.pub, envelope);
-  if (record.version !== ({ binding: "uc.binding/2", inspect: "uc.inspection/2", finish: "uc.review/2",
+  if (record.version !== ({ binding: "uc.binding/2", inspect: "uc.inspection/2", renew: "uc.inspection/2", finish: "uc.review/2",
     permit: "uc.permit/2", publication: "uc.main-history/1" })[query.method]) invalid();
   return { envelope, record };
 }

@@ -7,11 +7,10 @@ import { z } from "zod/v4";
 import { connectHub } from "../../plugins/unicomplex-impact/hub.mjs";
 import { digest } from "../acceptance/files.mjs";
 import { proposal } from "../acceptance/proposals.mjs";
-import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
-import { acceptanceFor } from "../../plugins/unicomplex-impact/accepted.mjs";
+import { candidate, commitBytes, verified } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { commitId, currentMain, delta, oid, ownerBase, publishedReviews, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
 import { exercise, measureManaged } from "./observer.mjs";
-import { settingsId, checkSettings } from "./review-proof.mjs";
+import { acceptedResult, settingsId, retainedProof } from "./review-proof.mjs";
 
 const id = z.string().min(1).max(768);
 const family = z.enum(["claude", "codex"]);
@@ -30,6 +29,7 @@ const inspect = z.strictObject({
 });
 const action = z.discriminatedUnion("method", [
   inspect,
+  z.strictObject({ method: z.literal("renew"), reviewId: z.string().uuid() }),
   z.strictObject({ method: z.literal("publication") }),
   z.strictObject({ method: z.literal("binding"), challenge: z.string().uuid() }),
   z.strictObject({ method: z.literal("finish"), reviewId: z.string().uuid(), revision: oid,
@@ -53,6 +53,11 @@ async function current(hub, r, resolved = false) {
       problem.status !== (resolved ? "resolved" : "in-progress") || !problem.description?.trim()) hold();
   if ((await hub.attention(who)).some(i => i.severity === "blocking")) hold();
   if (resolved) return problem;
+  return assignment(hub, r, problem);
+}
+
+async function assignment(hub, r, problem) {
+  const who = identity(r);
   let intent, after = 0;
   for (;;) {
     const { events } = await hub.data("readWorkspaceEvents", { ...who, after, limit: 100 });
@@ -66,7 +71,7 @@ async function current(hub, r, resolved = false) {
     }
   }
   if (intent?.generation !== r.generation || intent.teamRunId !== r.teamRunId ||
-      !(Date.parse(intent.leaseUntil) > Date.now())) hold();
+      (problem.status !== "resolved" && !(Date.parse(intent.leaseUntil) > Date.now()))) hold();
   return { task: problem.description, scopes: intent.writeScopes, lease: intent.leaseUntil,
     scopeId: digest([intent.readScopes, intent.writeScopes, intent.contractRefs]) };
 }
@@ -102,11 +107,41 @@ export function decisions(authority) {
     }
     return currentMain(policy, q.base);
   }
-  async function review(hub, q) {
+  async function renew(hub, r) {
+    if (r.kind !== "managed" || !policy.managedSource || r.supervisor !== policy.supervisor) hold();
+    const recheck = async () => {
+      const problem = await current(hub, r, true);
+      const proof = retainedProof(policy, authority.pub, problem);
+      if (proof.inspection.id !== r.id || proof.review.settingsId === settingsId(policy) ||
+          (await hub.attention({ workspaceId: r.workspaceId, agentId: r.supervisor })).some(i => i.severity === "blocking")) hold();
+      const fact = await assignment(hub, r, problem);
+      if (digest(fact) !== r.assignment || fact.scopeId !== r.scopeId) hold();
+      return fact;
+    };
+    await recheck();
+    // The caller supplies only the id of a signed, resolved assignment.
+    // Recover check inputs from the original, authenticated manifest.
+    const saved = new DatabaseSync(join(authority.workerState(), "acceptance.sqlite"), { readOnly: true });
+    let plan;
+    try {
+      const row = saved.prepare("SELECT manifest FROM plans WHERE pin=?").get(r.pin);
+      const manifest = JSON.parse(row.manifest);
+      if (digest(manifest) !== r.manifestId || manifest.base !== r.base || manifest.source !== policy.managedSource) hold();
+      plan = { manifestId: r.manifestId, ...(manifest.proposal && { checks: proposal.shape.checks.parse(manifest.proposal) }) };
+    } finally { saved.close(); }
+    const revision = r.report.revision;
+    const query = inspect.parse({ method: "inspect", ...binding(r), base: r.base, tree: r.tree,
+      files: candidate(policy.repository, r.base, r.tree), candidate: { kind: "managed", worker: r.worker,
+        revision, commit: commitBytes(policy.repository, revision), attempt: r.attempt, pin: r.pin, answer: r.answer,
+        supervisor: r.supervisor, sourceId: r.sourceId, plan } });
+    return review(hub, query, { original: r, recheck });
+  }
+  async function review(hub, q, renewal) {
     if (q.workspaceId !== policy.workspaceId || q.teamRunId !== policy.teamRunId) hold();
     const named = Object.hasOwn(policy.families, q.agentId) ? policy.families[q.agentId] : null;
     if (named && named !== q.host) hold();
-    const fact = await current(hub, q);
+    const check = renewal?.recheck ?? (() => current(hub, q));
+    const fact = await check();
     const c = q.candidate;
     const managed = c.kind === "managed";
     if (policy.managedSource && !managed) hold();
@@ -126,12 +161,13 @@ export function decisions(authority) {
       return { revision, evidence, artifact, task };
     });
     const subject = { ...binding(q), tree: q.tree, base: q.base, kind: c.kind, assignment: digest(fact),
+      ...(renewal && { kind: "renewal", prior: renewal.original.id }),
       ...(managed && { worker: c.worker, answer: c.answer, attempt: c.attempt, pin: c.pin, supervisor: c.supervisor,
         manifestId: c.plan.manifestId, scopeId: fact.scopeId, sourceId: c.sourceId, settingsId: settingsId(policy) }),
       ...(c.kind === "report" && { answer: packet.artifact }) };
     const { receipt, reports } = await request({ method: "inspect", subject, packet });
     authority.check();
-    if (digest(await current(hub, q)) !== digest(fact)) hold();
+    if (digest(await check()) !== digest(fact)) hold();
     const record = verified(authority.pub, receipt);
     if (record.version !== "uc.inspection/2" || record.reviewDigest !== digest(reports) ||
         record.report.revision !== packet.revision || Object.keys(subject).some(k => record[k] !== subject[k])) hold();
@@ -139,7 +175,7 @@ export function decisions(authority) {
     const row = db.prepare("SELECT body,seal FROM inspections WHERE id=?").get(record.id);
     if (row?.body !== receipt.signed || row.seal !== receipt.signature) hold();
     for (const [id, prior] of permitted) if (prior.expires <= Date.now()) permitted.delete(id);
-    if (record.report.approved) permitted.set(record.id,
+    if (!renewal && record.report.approved) permitted.set(record.id,
       { hash: digest(record), files: q.files, commit: c.commit, expires: record.at + 900000 });
     return receipt;
   }
@@ -166,8 +202,9 @@ export function decisions(authority) {
     const row = db.prepare("SELECT body, seal FROM inspections WHERE id=?").get(q.reviewId);
     if (!row) hold();
     const r = verified(authority.pub, { signed: row.body, signature: row.seal });
-    if (!r.report.approved || r.id !== q.reviewId || r.workspaceId !== policy.workspaceId ||
+    if (r.kind === "renewal" || !r.report.approved || r.id !== q.reviewId || r.workspaceId !== policy.workspaceId ||
         r.teamRunId !== policy.teamRunId || r.kind === "report" && q.method === "permit") hold();
+    if (q.method === "renew") return renew(hub, r);
     const prior = db.prepare("SELECT envelope FROM completions WHERE id=?").get(r.id);
     const pushing = q.method === "permit" && q.action === "push";
     // Lost response after sealing. Only replay that same, still-current
@@ -195,8 +232,9 @@ export function decisions(authority) {
             claim.reviewId !== r.id || claim.update.output.revision !== q.head || claim.update.output.tree !== r.tree ||
             claim.workspaceId !== policy.workspaceId || claim.teamRunId !== policy.teamRunId) hold();
         if (r.kind === "managed") {
-          checkSettings(policy, r);
-          const receipt = acceptanceFor(authority.workerState(), claim, stored.signature, r);
+          const proof = retainedProof(policy, authority.pub, problem);
+          if (proof.inspection.id !== r.id) hold();
+          const receipt = acceptedResult(authority.workerState(), problem, proof);
           if (q.host !== "supervisor" || q.session !== r.teamRunId || !q.targetId ||
               q.targetId !== receipt.approval.targetId) hold();
           if (q.agentId !== r.supervisor || q.agentId !== policy.supervisor ||
