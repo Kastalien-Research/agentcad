@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
+import { availableDestination } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { bindRequest } from "../supervisor.mjs";
 import { digest, readTree, revision } from "../acceptance/files.mjs";
 import { connectProject, setup } from "../workers/host.mjs";
@@ -83,6 +84,8 @@ async function recoverAndPublish(project, sv, p, trial, index) {
     assert.deepEqual(JSON.parse(saved.prepare("SELECT receipt FROM acceptances WHERE attempt=?")
       .get(out.attempt).receipt), receipt);
     assert.equal(saved.prepare("SELECT count(*) AS n FROM acceptances").get().n, index + 1);
+    assert.throws(() => availableDestination(saved, { ...receipt.approval, attempt: choice.candidate.attempt }),
+      /already have an accepted result/);
     for (const { trial: id } of receipt.evidence) {
       assert.equal(saved.prepare("SELECT count(*) AS n FROM trials WHERE pin=? AND attempt=? AND " +
         "json_extract(evidence,'$.observation.trial')=?").get(choice.pin, choice.candidate.attempt, id).n, 1);

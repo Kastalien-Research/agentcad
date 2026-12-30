@@ -9,6 +9,7 @@ import { collectDeletion, collectFile, digest, fileRequest, original, readTree, 
 import { collectStatus, proposal, resolveProposal } from "./proposals.mjs";
 import { bindWorkload, collectWorkload } from "./workload.mjs";
 import { decide, selection } from "./policy.mjs";
+import { availableDestination } from "../../plugins/unicomplex-impact/accepted.mjs";
 
 const json = JSON.stringify;
 const unknown = { value: "UNKNOWN", reason: null };
@@ -108,6 +109,8 @@ export function runner(project, workers) {
     CREATE INDEX IF NOT EXISTS lookup ON trials(pin, attempt);
     CREATE TABLE IF NOT EXISTS attempts(pin TEXT, worker TEXT, binding TEXT, seal TEXT);
     CREATE TABLE IF NOT EXISTS acceptances(attempt TEXT PRIMARY KEY, receipt TEXT);
+    CREATE TABLE IF NOT EXISTS publication_bindings(attempt TEXT PRIMARY KEY, review TEXT NOT NULL,
+      signature TEXT NOT NULL, previous TEXT, target TEXT NOT NULL);
   `);
   // The managed launcher supplies a private immutable source, never a
   // user-selectable evaluator. Non-CLI embedded runners own their adapters.
@@ -366,6 +369,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
         if (!approval.attempt || !approval.pin || !approval.reviewId ||
             approval.manifestId !== digest(manifest) || approval.worker !== selected.candidate.id ||
             approval.revision !== selected.candidate.revision) stale();
+        availableDestination(db, approval);
         saved.approval = approval;
       }
       // A restart can create many new measurements for a single signed

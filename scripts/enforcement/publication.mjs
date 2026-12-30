@@ -4,13 +4,14 @@ import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { acceptanceFor, destination } from "../../plugins/unicomplex-impact/accepted.mjs";
+import { acceptanceFor, availableDestination, boundApproval, destination, destinationId } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { permit } from "../../plugins/unicomplex-impact/completion.mjs";
 import { projectLocation } from "../../plugins/unicomplex-impact/project.mjs";
-import { reviewedResult } from "./review-proof.mjs";
+import { livePolicy, reviewedResult } from "./review-proof.mjs";
 import { installGitChecks } from "./install-git.mjs";
 
-const hold = message => { throw new Error("Publication held. " + message); };
+class PublicationHold extends Error {}
+const hold = message => { throw new PublicationHold("Publication held. " + message); };
 function git(cwd, ...args) {
   try {
     return execFileSync("/usr/bin/git", ["--no-replace-objects", ...args], {
@@ -32,7 +33,9 @@ export function cleanBranch(cwd) {
   if (Object.keys(process.env).some(k => /^GIT_(?:DIR|WORK_TREE|INDEX_FILE|CONFIG_|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|REPLACE_REF_BASE)/.test(k))) {
     hold("Use the enrolled checkout without Git path or configuration overrides.");
   }
-  const target = destination(cwd);
+  let target;
+  try { target = destination(cwd); }
+  catch { hold("Select a named feature branch with one matching fetch and push URL for origin."); }
   if (git(cwd, "status", "--porcelain=v1", "--untracked-files=no", "--ignore-submodules=untracked")) {
     hold("The checkout has pending changes.");
   }
@@ -67,11 +70,24 @@ function checkUnchanged(cwd, target) {
   }
   installGitChecks(cwd, { verifyOnly: true });
 }
-function chosen(project, target, applying) {
+export function deliveryTarget(cwd, delivery) {
+  if (delivery === "local" && !git(cwd, "remote").split("\n").includes("origin")) return;
+  const target = cleanBranch(cwd);
+  if (delivery === "local") {
+    if (!isAbsolute(target.url)) hold("Local delivery requires a local origin or none.");
+  } else githubRepository(target.url);
+  const remote = readRemote(cwd, target);
+  checkUnchanged(cwd, target);
+  return { ...target, remote };
+}
+
+function chosen(project, target, applying, repair) {
   const db = new DatabaseSync(join(project.state, "acceptance.sqlite"), { readOnly: true });
   try {
     const rows = db.prepare("SELECT receipt FROM acceptances").all()
-      .map(row => JSON.parse(row.receipt).approval).filter(a => a && a.targetId === target.targetId);
+      .map(row => boundApproval(db, JSON.parse(row.receipt).approval)).filter(a => a &&
+        (repair ? a.sourceId === project.sourceArgs[2] &&
+          (!a.targetId || repair.has(a.targetId)) : a.targetId === target.targetId));
     const children = applying ? rows.filter(a => a.base === target.head) : [];
     const matches = children.length ? children : rows.filter(a => a.revision === target.head);
     if (matches.length !== 1) hold("Expected one accepted revision for this checkout, branch and origin.");
@@ -79,9 +95,9 @@ function chosen(project, target, applying) {
   } finally { db.close(); }
 }
 
-async function confirmed(project, target, applying = false) {
+async function confirmed(project, target, applying = false, repair) {
   await project.verify();
-  const approval = chosen(project, target, applying);
+  const approval = chosen(project, target, applying, repair);
   const scope = { workspaceId: project.workspaceId, agentId: project.agentId };
   const { problems } = await project.hub("listProblems", scope);
   const problem = problems.find(p => p.output?.reviewId === approval.reviewId);
@@ -94,11 +110,40 @@ async function confirmed(project, target, applying = false) {
   }
   const { claim, inspection, policy } = reviewedResult(project, problem);
   const receipt = acceptanceFor(project.state, claim, problem.completion.signature, inspection);
-  if (receipt.approval.targetId !== target.targetId ||
+  if (receipt.approval.targetId !== (repair ? approval.targetId : target.targetId) ||
       !(applying && target.head === inspection.base) &&
       (target.head !== inspection.report.revision || target.tree !== inspection.tree)) hold("Wrong revision.");
   checkUnchanged(project.cwd, target);
   return { inspection, policy, approval: receipt.approval };
+}
+
+// Explicit recovery of an old unbound/default-branch acceptance. Both the
+// original task and the destination come from host state. A valid previous
+// feature binding can never be redirected, even to another branch of origin.
+export async function bindAccepted(project) {
+  const { cwd } = project;
+  const target = deliveryTarget(cwd, livePolicy(project).policy.delivery);
+  if (!target) hold("A publication destination is required.");
+  const defaults = new Set([target.remote.base, "main", "master"]
+    .map(branch => destinationId(cwd, "refs/heads/" + branch, target.url)));
+  const { approval: a } = await confirmed(project, target, true, defaults);
+  const db = new DatabaseSync(join(project.state, "acceptance.sqlite"));
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    const row = db.prepare("SELECT receipt FROM acceptances WHERE attempt=?").get(a.attempt);
+    const original = JSON.parse(row.receipt).approval;
+    if (original.signature !== a.signature || original.targetId !== a.targetId ||
+        original.reviewId !== a.reviewId || original.revision !== a.revision) hold("Confirmation changed.");
+    checkUnchanged(cwd, target);
+    availableDestination(db, { ...original, targetId: target.targetId });
+    db.prepare("INSERT INTO publication_bindings VALUES(?,?,?,?,?)").run(a.attempt, a.reviewId, a.signature,
+      a.targetId ?? null, target.targetId);
+    if (boundApproval(db, original).targetId !== target.targetId) hold("Could not save this destination.");
+    db.exec("COMMIT");
+  } finally { db.close(); }
+  const saved = await confirmed(project, target, true);
+  if (saved.approval.reviewId !== a.reviewId) hold("Destination readback differs.");
+  return { branch: target.branch, revision: a.revision };
 }
 
 // Let Git check path collisions at the write, including ignored files and
@@ -175,11 +220,36 @@ export async function readPullRequest(repository, { base, branch, revision }) {
   if (rows.length === 0) return;
   const [pr] = rows;
   const prefix = "https://github.com/" + repository + "/pull/";
-  if (pr.state !== "OPEN" || pr.baseRefName !== base || pr.headRefOid !== revision ||
+  if (pr.baseRefName !== base) hold("The existing PR targets " + JSON.stringify(pr.baseRefName) +
+    ". The default branch is " + JSON.stringify(base) + ".");
+  if (pr.headRefOid !== revision) hold("The existing PR head differs from " + revision + ".");
+  if (pr.state !== "OPEN" ||
       !pr.url.toLowerCase().startsWith(prefix.toLowerCase()) || !/^\d+$/.test(pr.url.slice(prefix.length))) {
-    hold("The open pull request does not match this revision and default branch.");
+    hold("The open pull request is outside the selected repository or has an invalid URL.");
   }
   return pr.url;
+}
+
+// Do not echo raw CLI arguments, credentials or the proposed PR body.
+export function publicationError(pushed, error) {
+  const prefix = "Push confirmed for " + pushed.branch + " at " + pushed.revision + ". ";
+  if (error instanceof PublicationHold) return new Error(prefix + error.message);
+  const details = String(error?.stderr ?? "");
+  if (error?.code === "ENOENT") return new Error(prefix + "GitHub CLI is unavailable.");
+  if (/auth login|bad credentials|authentication|HTTP 401/i.test(details)) {
+    return new Error(prefix + "GitHub CLI authentication is required.");
+  }
+  if (/no commits between|no commits to create/i.test(details)) {
+    return new Error(prefix + "GitHub found no commits between these branches.");
+  }
+  if (/permission|forbidden|resource not accessible|HTTP 403/i.test(details)) {
+    return new Error(prefix + "GitHub refused access to this repository or pull request.");
+  }
+  if (/timed? ?out|network|rate limit|connection|HTTP 5\d\d/i.test(details) ||
+      error?.killed || error?.code === "ETIMEDOUT") {
+    return new Error(prefix + "The GitHub request was interrupted. Retry publish_accepted to verify the PR.");
+  }
+  return new Error(prefix + "GitHub CLI could not confirm the PR. Check repository access and branch settings.");
 }
 
 export async function publishAccepted(project, service, { title, body }) {
@@ -192,18 +262,20 @@ export async function publishAccepted(project, service, { title, body }) {
       await confirmed(project, target);
       const remote = readRemote(project.cwd, target);
       if (remote.base !== pushed.base || remote.revision !== pushed.revision) hold("Remote moved.");
+      let creationError;
       try {
         await gh(["pr", "create", "--repo", repository, "--head", pushed.branch, "--base", pushed.base,
           "--title=" + title, "--body=" + body]);
-      } catch { /* A concurrent create or lost response still needs readback. */ }
+      } catch (error) { creationError = error; }
       pullRequest = await readPullRequest(repository, pushed);
+      if (!pullRequest && creationError) throw creationError;
     }
     const remote = readRemote(project.cwd, target);
-    if (!pullRequest || remote.revision !== pushed.revision || remote.base !== pushed.base) hold("Unconfirmed PR.");
+    if (!pullRequest) hold("No matching open PR after creation. Retry publish_accepted to check for a delayed response.");
+    if (remote.revision !== pushed.revision || remote.base !== pushed.base) hold("Remote branch or default base changed.");
     checkUnchanged(project.cwd, target);
     return { ...pushed, pullRequest };
-  } catch {
-    throw new Error("Push confirmed for " + pushed.branch + " at " + pushed.revision +
-      ". Pull request unconfirmed. Retry publish_accepted to check the remote and finish the PR.");
+  } catch (error) {
+    throw publicationError(pushed, error);
   }
 }

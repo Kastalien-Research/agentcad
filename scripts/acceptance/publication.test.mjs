@@ -8,7 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { destination } from "../../plugins/unicomplex-impact/accepted.mjs";
 import { installGitChecks } from "../enforcement/install-git.mjs";
-import { cleanBranch, fastForward, githubRepository, readRemote } from "../enforcement/publication.mjs";
+import { cleanBranch, deliveryTarget, fastForward, githubRepository, readRemote } from "../enforcement/publication.mjs";
 
 test("publication binds the real remote and refuses unapproved pushes, dirty trees and default branches", t => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-remote-")));
@@ -22,6 +22,8 @@ test("publication binds the real remote and refuses unapproved pushes, dirty tre
   }).trim();
   git("init", "--bare", "--template=", "-q", "-b", "main", remote);
   git("init", "--template=", "-q", "-b", "main");
+  assert.throws(() => deliveryTarget(cwd, "github"), /feature branch/);
+  assert.equal(deliveryTarget(cwd, "local"), undefined);
   git("remote", "add", "origin", remote);
   const commit = text => {
     writeFileSync(join(cwd, "value.txt"), text);
@@ -35,6 +37,7 @@ test("publication binds the real remote and refuses unapproved pushes, dirty tre
   push(base);
   const initial = cleanBranch(cwd);
   assert.throws(() => readRemote(cwd, initial), /feature branch/);
+  assert.throws(() => deliveryTarget(cwd, "local"), /feature branch/);
   git("switch", "--detach", "-q", base);
   assert.throws(() => cleanBranch(cwd));
   git("switch", "-qc", "team/repair");
@@ -59,6 +62,8 @@ test("publication binds the real remote and refuses unapproved pushes, dirty tre
   assert.throws(() => installGitChecks(cwd, { verifyOnly: true }));
   installGitChecks(cwd);
   installGitChecks(cwd, { verifyOnly: true });
+  assert.throws(() => deliveryTarget(cwd, "github"), /github.com origin/);
+  assert.equal(deliveryTarget(cwd, "local").targetId, target.targetId);
   assert.throws(() => push(denied), e => e.stderr.includes("Unicomplex Git hook held publication"));
   assert.equal(readRemote(cwd, cleanBranch(cwd)).revision, head);
   assert.equal(readFileSync(join(cwd, "dirty"), "utf8"), "untracked");

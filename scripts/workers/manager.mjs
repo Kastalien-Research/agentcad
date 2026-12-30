@@ -96,8 +96,9 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   async function turn(w, message, signal) {
     const store = () => save(w);
     await project.verify();
-    const who = sv.probe(w.client);
     if (held(w)) return;
+    release.prepareDestination(w);
+    const who = sv.probe(w.client);
     w.guest = { user: who.user, profile: who.profile, sandboxed: who.sandboxed, version: who.version };
     wikiFor(w);
     signal.throwIfAborted();
@@ -408,6 +409,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     // can never replace the Git object signed into the finished assignment.
     const current = evaluated === w ? await sv.prepare(w) : null;
     if (outstanding(await workerInbox(hub, w)).length) throw new Error("Pending impacts.");
+    if (confirmed) release.prepareDestination(evaluated);
     return gate.accept(selected, () => {
       release.requireCurrent(evaluated);
       if (!confirmed || closing || active.has(w.id) || w.status !== "finished" ||
@@ -429,7 +431,8 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     return publishing = action().finally(() => { publishing = undefined; });
   }
   return {
-    applyAccepted: () => publish(release.apply), publishAccepted: args => publish(() => release.publish(args)),
+    bindAccepted: () => publish(release.bind), applyAccepted: () => publish(release.apply),
+    publishAccepted: args => publish(() => release.publish(args)),
     outcome, restore, propose: gate.propose, rank: async () => { await restore(); return withRecovery(await gate.rank()); },
     nominate: gate.nominate, accept, readImpact,
     launch, wait, stop, inspect, finish, reconcile, list, check,

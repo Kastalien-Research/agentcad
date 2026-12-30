@@ -268,10 +268,19 @@ product acceptance.
 
 ### Managed publication
 
-Use a feature branch without pending tracked edits and one matching fetch and push URL for
-`origin`. At acceptance the host records a digest of the checkout path,
-branch and URL. A local acceptance without a destination cannot authorize
-a later push to a newly configured remote.
+Use a feature branch without pending tracked edits and one matching fetch
+and push URL for `origin`. The host verifies the branch, GitHub origin
+and installed hooks before dispatching a writer and again at acceptance.
+It keeps a digest of the checkout path, branch and URL. Only the operator's
+private policy can select `"delivery": "local"` for isolated work with
+no origin or a local bare repository. The default is GitHub delivery.
+
+An older receipt with no destination or a default-branch destination
+requires `bind_accepted` on the correct feature branch. This supervisor
+action accepts no parameters. It rechecks the signed result, request,
+checkout and origin. It records one binding separately and preserves the
+original acceptance. A valid feature destination cannot be redirected.
+The same branch and base cannot receive two competing acceptances.
 
 The host orchestrator calls `apply_accepted` to fast-forward the feature
 branch to the reviewed child, and `publish_accepted` with a PR title and

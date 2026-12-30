@@ -26,6 +26,9 @@ const config = z.strictObject({
   trustedMain: z.string().regex(/^https:\/\/[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/).optional(),
   workspaceId: id.optional(), teamRunId: id.optional(), hub: z.string().regex(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/modern$/).optional(),
   applications: z.array(application).max(4).default([]),
+  // This choice belongs to the operator's private policy. A job cannot
+  // opt out of the feature branch and GitHub origin check.
+  delivery: z.enum(["github", "local"]).default("github"),
   // A family binding must be independently provisioned. Without one the
   // service obtains both reviews, serially, regardless of the client's label.
   families: z.record(id, z.enum(["claude", "codex"])).default({}),

@@ -23,6 +23,29 @@ function requireFact(value, reason) {
   if (!value) throw new Error("Publication held. " + reason);
 }
 
+// Older receipts may predate destination preflight. A repair has its own
+// single-use row. Never rewrite the original acceptance or its signature.
+export function boundApproval(db, approval) {
+  if (!approval) return;
+  const row = db.prepare("SELECT * FROM publication_bindings WHERE attempt=?").get(approval.attempt);
+  if (!row) return approval;
+  requireFact(row.review === approval.reviewId && row.signature === approval.signature &&
+    (row.previous ?? undefined) === approval.targetId, "Destination repair does not match its acceptance.");
+  return { ...approval, targetId: row.target };
+}
+
+export function availableDestination(db, approval) {
+  if (!approval.targetId) return;
+  const others = db.prepare("SELECT receipt FROM acceptances WHERE attempt<>?").all(approval.attempt);
+  for (const row of others) {
+    const a = boundApproval(db, JSON.parse(row.receipt).approval);
+    if (a?.targetId === approval.targetId && a.base === approval.base) {
+      throw new Error("This branch and base already have an accepted result at " + a.revision +
+        ". Apply or publish that result first.");
+    }
+  }
+}
+
 function matchesCurrentPlan(saved, current, out, id) {
   if (!current || !saved || hash(saved) !== id) return false;
   if (equal(saved, current)) return true;
@@ -42,6 +65,7 @@ export function acceptanceFor(state, claim, signature, inspection) {
     const row = db.prepare("SELECT receipt FROM acceptances WHERE attempt=?").get(out.attempt);
     requireFact(row, "This signed assignment has not been accepted.");
     const receipt = JSON.parse(row.receipt);
+    receipt.approval = boundApproval(db, receipt.approval);
     const { actor, approval: a, selected, evidence } = receipt;
     const c = selected?.candidate;
     requireFact(a && actor === claim.supervisor && a.attempt === out.attempt && a.pin === out.pin &&

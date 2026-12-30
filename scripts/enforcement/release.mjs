@@ -13,7 +13,7 @@ import { authority } from "./key.mjs";
 import { checkSettings, livePolicy, reviewedResult } from "./review-proof.mjs";
 import { compareApplications, exercise } from "./observer.mjs";
 import { destination } from "../../plugins/unicomplex-impact/accepted.mjs";
-import { applyAccepted, publishAccepted } from "./publication.mjs";
+import { applyAccepted, bindAccepted, deliveryTarget, publishAccepted } from "./publication.mjs";
 
 const unverified = () => { throw new Error("UNVERIFIED. Re-run the live assignment and obtain independent review for this exact output."); };
 
@@ -45,7 +45,16 @@ export function releaseHook(project, gate, journal) {
     journal.prepare("INSERT OR IGNORE INTO report_history VALUES (?,?)").run(id, JSON.stringify(result ?? null));
     return JSON.parse(lookup.get(id).observation);
   }
-  const binding = w => [w.id, w.problemId, w.agentId, w.generation, w.client, w.session,
+  function prepareDestination(w) {
+    if (!project.managed || !w.writeScopes.length) return;
+    const target = deliveryTarget(project.cwd, livePolicy(project).policy.delivery);
+    if ((target && w.base !== target.head) ||
+        (w.destinationId !== undefined && w.destinationId !== (target?.targetId ?? null))) {
+      throw new Error("The checkout, feature branch or origin changed since dispatch.");
+    }
+    w.destinationId = target?.targetId ?? null;
+  }
+  const binding = w => [w.id, w.problemId, w.agentId, w.generation, w.client, w.session, w.destinationId,
     w.pin, w.attempt, w.reviewed, w.answer, w.hookTrace, gate.evidence(w)];
   async function inspect(w, bundle) {
     verified.delete(w.id);
@@ -113,6 +122,7 @@ export function releaseHook(project, gate, journal) {
         record.envelope.signature !== envelope.signature || digest(record.report) !== digest(r.report)) unverified();
     // A prior application run is evidence of the review only. Execute the
     // operator's current program on the immutable retained tree as well.
+    prepareDestination(w);
     const runs = policy.applications.length ? exercise(policy, { dir: policy.repository, tree: r.tree }) : [];
     const readback = compareApplications(observations.filter(o => o.entry), runs);
     if (!gate.ready(w)) throw new Error("Current preflight refused this assignment.");
@@ -128,10 +138,10 @@ export function releaseHook(project, gate, journal) {
     const { inspection, claim } = reviewedResult(project, problem);
     if (digest(inspection) !== digest(r) || r.manifestId !== gate.measurementPlan().manifestId ||
         r.worker !== w.id || r.problemId !== w.problemId || r.report.revision !== w.reviewed) unverified();
-    // A local acceptance is meaningful even if publication is unavailable.
-    // Never infer a destination later from a new remote or a renamed ref.
-    let targetId;
-    try { targetId = destination(project.cwd).targetId; } catch { /* local result only */ }
+    const targetId = w.destinationId;
+    if (targetId === undefined || (targetId && destination(project.cwd).targetId !== targetId)) {
+      throw new Error("Destination changed before acceptance.");
+    }
     return { worker: w.id, revision: w.reviewed, pin: r.pin, attempt: r.attempt, reviewId: r.id,
       ...(targetId && { targetId }),
       sourceId: r.sourceId, manifestId: r.manifestId, tree: r.tree, base: r.base,
@@ -153,6 +163,7 @@ export function releaseHook(project, gate, journal) {
     return { ...update, completion: envelope };
   }
   return { inspect, seal, publication, requireCurrent, recover, approval, close: service.close,
+    prepareDestination, bind: () => bindAccepted(project),
     apply: () => applyAccepted(project), publish: args => publishAccepted(project, service, args),
     invalidate: id => verified.delete(id) };
 }
