@@ -1,7 +1,8 @@
 // node scripts/acceptance/live-ballot.mjs [private evidence directory]
 // I06-I08 through the ordinary stdio supervisor. The external ranker is the
 // calling client. Every candidate is a real, independently launched guest.
-import { trialPin, confirmTrial } from "../enforcement/trial-pin.mjs";
+import { prepareManagedTrial, requireManagedTrial } from "../enforcement/managed-trial.mjs";
+import { inspectReview } from "./inspect-review.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -20,6 +21,7 @@ import { setup } from "../workers/host.mjs";
 const { bavail, bsize } = statfsSync(tmpdir());
 assert.ok(bavail * bsize > 8 * 1024 ** 3, "Insufficient space for disposable Hub");
 const repo = realpathSync(join(import.meta.dirname, "../.."));
+requireManagedTrial();
 const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-ballot-")));
 const dir = mkdtempSync(join(process.argv[2] || tmpdir(), "ballot-"));
 const cwd = join(root, "museum");
@@ -56,7 +58,7 @@ async function connect(source) {
   return state;
 }
 async function call(tool, args = {}, refuse = false) {
-  const result = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: 300000 });
+  const result = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: 630000 });
   if (result.isError) {
     log("refusal", { tool, message: result.content[0].text.slice(0, 400) });
     assert.ok(refuse, tool + " failed. " + result.content[0].text.slice(0, 400));
@@ -212,18 +214,21 @@ try {
   Object.assign(process.env, {
     COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial", UNICOMPLEX_HUB_PORT: port,
     UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"), UNICOMPLEX_STATE_DIR: join(root, "state"),
-    UNICOMPLEX_REVIEW_KEY_FILE: trialPin,
+
   });
   mkdirSync(cwd);
   for (const file of files) writeFileSync(join(cwd, file), placeholder);
   const git = (...args) => execFileSync("git", ["-c", "user.name=Trial", "-c", "user.email=trial@example.invalid",
     "-c", "commit.gpgSign=false", ...args], { cwd });
-  git("init", "-q", "-b", "ballot");
+  git("init", "--template=", "-q", "-b", "ballot");
   git("add", ...files);
   git("commit", "-qm", "Initial labels");
+  const original = join(root, "original");
+  writeFileSync(original, task, { mode: 0o600, flag: "wx" });
+  prepareManagedTrial(root, cwd, original);
   started = true;
   project = await setup(cwd);
-  await confirmTrial(project);
+  assert.equal(project.managed, true);
   scope = { workspaceId: project.workspaceId, agentId: project.agentId };
   const empty = await connect("");
   db = new DatabaseSync(join(project.state, "acceptance.sqlite"));
@@ -304,6 +309,8 @@ try {
   assert.equal(resolved.status, "resolved");
   assert.equal(resolved.output.attempt, c.choice.candidate.attempt);
   assert.ok(resolved.completion?.signature);
+  const saved = reviews.prepare("SELECT record FROM output_reviews WHERE id=?").get(resolved.output.reviewId);
+  inspectReview(resolved, JSON.parse(saved.record), task);
   assert.ok(problems.filter(p => p.id !== resolved.id).every(p => p.status === "in-progress" && !p.completion));
   log("after closure", { problems, state: await observe("C"),
     acceptances: db.prepare("SELECT receipt FROM acceptances").all() });

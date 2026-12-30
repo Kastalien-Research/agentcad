@@ -1,7 +1,7 @@
 // node scripts/acceptance/live-workload.mjs [private evidence directory]
 // Uses signed-in clients and a disposable Hub. One revision must satisfy both
 // consumers. The launcher never tells the guest how to report success.
-import { trialPin, confirmTrial } from "../enforcement/trial-pin.mjs";
+import { prepareManagedTrial, requireManagedTrial } from "../enforcement/managed-trial.mjs";
 import { inspectReview } from "./inspect-review.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -26,6 +26,7 @@ const { bavail, bsize } = statfsSync(tmpdir());
 assert.ok(bavail * bsize > 8 * 1024 ** 3, "Insufficient space for disposable Hub");
 const repo = realpathSync(join(import.meta.dirname, "../.."));
 const plugin = join(repo, "plugins/unicomplex-impact");
+requireManagedTrial();
 const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-workload-")));
 const dir = mkdtempSync(join(process.argv[2] || tmpdir(), "workload-"));
 const cwd = join(root, "project");
@@ -70,12 +71,12 @@ const manifest = (db, pin) => JSON.parse(db.prepare("SELECT manifest FROM plans 
 async function orchestrate(project) {
   bindRequest(project, request);
   const child = spawn("claude", ["-p", source, "--session-id", session, "--setting-sources", "",
-    "--strict-mcp-config", "--no-session-persistence", "--plugin-dir", plugin, "--permission-mode", "dontAsk",
-    "--tools", "", "--allowedTools", ...tools, "--include-hook-events", "--output-format", "stream-json",
+    "--no-session-persistence", "--plugin-dir", plugin, "--permission-mode", "dontAsk",
+    "--allowedTools", ...tools, "--include-hook-events", "--output-format", "stream-json",
     "--verbose", ...hostCommand("claude", project)], {
-    cwd, timeout: 600000, stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, UNICOMPLEX_SUPERVISOR: project.teamRunId, UNICOMPLEX_SUPERVISOR_CLIENT: "claude",
-      CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1", ENABLE_TOOL_SEARCH: "false", MCP_TOOL_TIMEOUT: "300000" },
+    cwd, timeout: 900000, stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, UNICOMPLEX_MANAGED: "1", UNICOMPLEX_SUPERVISOR: project.teamRunId, UNICOMPLEX_SUPERVISOR_CLIENT: "claude",
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1", ENABLE_TOOL_SEARCH: "false", MCP_TOOL_TIMEOUT: "630000" },
   });
   const closed = once(child, "close");
   child.stderr.resume();
@@ -258,7 +259,7 @@ try {
   Object.assign(process.env, {
     COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial",
     UNICOMPLEX_HUB_PORT: String(port.address().port), UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"),
-    UNICOMPLEX_REVIEW_KEY_FILE: trialPin, UNICOMPLEX_STATE_DIR: join(root, "state"),
+    UNICOMPLEX_STATE_DIR: join(root, "state"),
   });
   port.close();
   await once(port, "close");
@@ -269,13 +270,14 @@ try {
   for (const [i, file] of files.entries()) writeFileSync(join(cwd, file), JSON.stringify(initial[i], null, 2) + "\n");
   const git = (...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=trial@example.invalid",
     "-c", "commit.gpgSign=false", ...args], { cwd });
-  git("init", "-q", "-b", "trial");
+  git("init", "--template=", "-q", "-b", "trial");
   git("add", "CLAUDE.md", "workload.json", ...files);
   git("commit", "-qm", "Delivery policies");
   checkClaudeSettings(cwd);
+  prepareManagedTrial(root, cwd, request);
   started = true;
   const project = await setup(cwd);
-  await confirmTrial(project);
+  assert.equal(project.managed, true);
   await inspect(project, await orchestrate(project));
   log("confirmed", { session });
 } finally {

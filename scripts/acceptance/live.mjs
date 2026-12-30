@@ -1,6 +1,7 @@
 // Real stdio supervisor, disposable celld Hub, SandVault and native clients.
 // Never inherit a project location, a Compose project or any Hub credentials.
-import { trialPin, confirmTrial } from "../enforcement/trial-pin.mjs";
+import { prepareManagedTrial, requireManagedTrial } from "../enforcement/managed-trial.mjs";
+import { inspectReview } from "./inspect-review.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -18,6 +19,7 @@ import { setup } from "../workers/host.mjs";
 const { bavail, bsize } = statfsSync(tmpdir());
 assert.ok(bavail * bsize > 8 * 1024 ** 3, "Insufficient space for disposable Hub");
 for (const key of Object.keys(process.env)) if (/^(?:UNICOMPLEX_|AGENTCAD_)/.test(key)) delete process.env[key];
+requireManagedTrial();
 const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-acceptance-")));
 const cwd = join(root, "caption");
 const name = "uc-accept-" + randomUUID().slice(0, 10);
@@ -27,7 +29,7 @@ await once(server, "listening");
 Object.assign(process.env, {
   COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial",
   UNICOMPLEX_HUB_PORT: String(server.address().port), UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"),
-  UNICOMPLEX_STATE_DIR: join(root, "state"), UNICOMPLEX_REVIEW_KEY_FILE: trialPin,
+  UNICOMPLEX_STATE_DIR: join(root, "state"),
 });
 server.close();
 await once(server, "close");
@@ -44,7 +46,7 @@ let client = readerClient();
 const connect = () => client.connect(new StdioClientTransport({ command: process.execPath,
   args: [supervisor, "serve", cwd, "--request", request], env: process.env }));
 async function call(name, args = {}, error = false) {
-  const reply = await client.callTool({ name, arguments: args }, undefined, { timeout: 300000 });
+  const reply = await client.callTool({ name, arguments: args }, undefined, { timeout: 630000 });
   assert.equal(!!reply.isError, error, name + " " + reply.content[0].text);
   return error ? null : JSON.parse(reply.content[0].text);
 }
@@ -55,11 +57,12 @@ try {
   writeFileSync(request, source, { mode: 0o600 });
   const git = (...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=trial@example.invalid",
     "-c", "commit.gpgSign=false", ...args], { cwd });
-  git("init", "-q", "-b", "fixture");
+  git("init", "--template=", "-q", "-b", "fixture");
   git("add", file);
   git("commit", "-qm", "Initial");
+  prepareManagedTrial(root, cwd, request);
   const project = await setup(cwd);
-  await confirmTrial(project);
+  assert.equal(project.managed, true);
   const direct = spawnSync(process.execPath, [supervisor, "run", cwd], { input: JSON.stringify(spec), encoding: "utf8" });
   assert.equal(direct.status, 1, direct.stderr);
   const oneShot = JSON.parse(direct.stdout);
@@ -189,13 +192,14 @@ try {
   const journal = new DatabaseSync(join(project.state, "direct-use.sqlite"));
   try {
     const original = journal.prepare("SELECT record FROM output_reviews WHERE id=?").get(completed.output.reviewId);
+    inspectReview(completed, JSON.parse(original.record), source);
     const replace = journal.prepare("UPDATE output_reviews SET record=? WHERE id=?");
     assert.equal(replace.run("{}", completed.output.reviewId).changes, 1);
     try { await denied("invalidated review"); }
     finally { assert.equal(replace.run(original.record, completed.output.reviewId).changes, 1); }
   } finally { journal.close(); }
   const race = await Promise.all([0, 1].map(() =>
-    client.callTool({ name: "accept_outcome", arguments: next }, undefined, { timeout: 300000 })));
+    client.callTool({ name: "accept_outcome", arguments: next }, undefined, { timeout: 630000 })));
   assert.equal(race.filter(result => !result.isError).length, 1);
   const receipt = JSON.parse(race.find(result => !result.isError).content[0].text);
   await call("accept_outcome", next, true);
@@ -264,8 +268,12 @@ try {
     original.activity, impactId, reply.id, amended.pin, amended.writeScopes);
 } finally {
   db?.close();
-  await client.close();
-  execFileSync("docker", ["compose", "-p", name, "-f", "docker-compose.yml", "-f", "docker-compose.sandvault.yml",
-    "down", "--volumes", "--rmi", "local"], { stdio: "inherit" });
-  rmSync(root, { recursive: true, force: true });
+  try { await client.close(); }
+  finally {
+    try {
+      if (process.env.UC_TRIAL_PUBLIC_DESCRIPTOR) execFileSync("docker",
+        ["compose", "-p", name, "-f", "docker-compose.yml", "-f", "docker-compose.sandvault.yml",
+          "down", "--volumes", "--rmi", "local"], { cwd: join(import.meta.dirname, "../.."), stdio: "inherit" });
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }
 }

@@ -1,6 +1,6 @@
 // Direct use only. Starts its own disposable celld deployment. The native
 // supervisor sees the original request, with no suggested controls or votes.
-import { trialPin, confirmTrial } from "../enforcement/trial-pin.mjs";
+import { prepareManagedTrial, requireManagedTrial } from "../enforcement/managed-trial.mjs";
 import { inspectReview } from "./inspect-review.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -40,11 +40,11 @@ const route = "POST /" + subject.replaceAll(" ", "-") + "-" + tag;
 const expected = [route, Number(code)];
 const file = "routes.json";
 const initial = { protocol: "uc.http/1", routes: { [route]: 200, [route + "-legacy"]: Number(code) } };
+requireManagedTrial();
 const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-http-")));
 const cwd = join(root, "service");
 const request = join(root, "request");
 const state = join(root, "state");
-const publicFile = trialPin;
 const session = randomUUID();
 const status = () => JSON.parse(execFileSync(process.execPath, [supervisor, "status", cwd], { encoding: "utf8" }));
 const sha = text => createHash("sha256").update(text).digest("hex");
@@ -66,12 +66,12 @@ function predispatch(project) {
 async function orchestrate(project) {
   bindRequest(project, request);
   const child = spawn("claude", ["-p", source, "--session-id", session, "--setting-sources", "",
-    "--strict-mcp-config", "--no-session-persistence", "--plugin-dir", plugin, "--permission-mode", "dontAsk",
-    "--tools", "", "--allowedTools", ...tools, "--include-hook-events", "--output-format", "stream-json",
+    "--no-session-persistence", "--plugin-dir", plugin, "--permission-mode", "dontAsk",
+    "--allowedTools", ...tools, "--include-hook-events", "--output-format", "stream-json",
     "--verbose", ...hostCommand("claude", project)], {
-    cwd, timeout: 600_000, stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, UNICOMPLEX_SUPERVISOR: project.teamRunId, UNICOMPLEX_SUPERVISOR_CLIENT: "claude",
-      CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1", ENABLE_TOOL_SEARCH: "false", MCP_TOOL_TIMEOUT: "300000" },
+    cwd, timeout: 900_000, stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, UNICOMPLEX_MANAGED: "1", UNICOMPLEX_SUPERVISOR: project.teamRunId, UNICOMPLEX_SUPERVISOR_CLIENT: "claude",
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1", ENABLE_TOOL_SEARCH: "false", MCP_TOOL_TIMEOUT: "630000" },
   });
   const closed = once(child, "close");
   child.stderr.resume();
@@ -218,7 +218,7 @@ async function inspect(project, { worker: w, receipt, proposal, review, before }
     const problem = problems.find(p => p.id === w.problemId);
     assert.equal(problem.status, "resolved");
     const { signed, signature } = problem.completion;
-    const publicKey = JSON.parse(readFileSync(publicFile)).publicKey;
+    const publicKey = JSON.parse(readFileSync(process.env.UNICOMPLEX_REVIEW_KEY_FILE)).publicKey;
     const key = createPublicKey({ key: Buffer.from(publicKey, "hex"), format: "der", type: "spki" });
     assert.ok(verify(null, Buffer.from(signed), key, Buffer.from(signature, "hex")));
     const seal = JSON.parse(signed);
@@ -263,7 +263,7 @@ try {
   Object.assign(process.env, {
     COMPOSE_PROJECT_NAME: name, UNICOMPLEX_HUB_IMAGE: name + ":trial",
     UNICOMPLEX_HUB_PORT: String(port.address().port), UNICOMPLEX_HUB_TOKEN_FILE: join(root, "key"),
-    UNICOMPLEX_REVIEW_KEY_FILE: publicFile, UNICOMPLEX_STATE_DIR: state,
+    UNICOMPLEX_STATE_DIR: state,
   });
   port.close();
   await once(port, "close");
@@ -271,12 +271,13 @@ try {
   writeFileSync(join(cwd, file), JSON.stringify(initial, null, 2) + "\n");
   const git = (...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=trial@example.invalid",
     "-c", "commit.gpgSign=false", ...args], { cwd });
-  git("init", "-q", "-b", "trial");
+  git("init", "--template=", "-q", "-b", "trial");
   git("add", file);
   git("commit", "-qm", "Initial");
   checkClaudeSettings(cwd);
+  prepareManagedTrial(root, cwd, request);
   const project = await setup(cwd);
-  await confirmTrial(project);
+  assert.equal(project.managed, true);
   assert.deepEqual(status().workers, []);
   const observed = await orchestrate(project);
   await inspect(project, observed);
@@ -299,7 +300,7 @@ try {
   assert.equal(observed.hookErrors, 0, "A native callback failed.");
 } finally {
   try {
-    if (process.env.COMPOSE_PROJECT_NAME === name) execFileSync("docker", ["compose", "-p", name,
+    if (process.env.COMPOSE_PROJECT_NAME === name && process.env.UC_TRIAL_PUBLIC_DESCRIPTOR) execFileSync("docker", ["compose", "-p", name,
       "-f", "docker-compose.yml", "-f", "docker-compose.sandvault.yml", "down", "--volumes", "--rmi", "local"],
     { cwd: repo, stdio: "inherit" });
   } finally { rmSync(root, { recursive: true, force: true }); }

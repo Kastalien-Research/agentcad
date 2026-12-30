@@ -17,8 +17,12 @@ the staged route and observed HTTP 410 for `GET /timing`. The real runner
 accepted the matching control and rejected the absent route and HTTP 409
 for the expected reasons. Neither run used a model or granted approval.
 
-Before using the live drivers, follow the isolated setup for the
-[verifier](enforcement.md#isolated-installation-and-upgrade). The verifier
+The managed live drivers require two existing, authenticated
+[profiles](enforcement.md#isolated-installation-and-upgrade). Each driver
+acquires the same single-trial lock, creates a fresh project and private
+mirror, then calls the real verifier setup and supervisor. No
+`UC_TRIAL_PUBLIC_DESCRIPTOR` or interactive binding is needed. Each run
+uses a dedicated Compose project. The verifier
 needs the exact original source as `managedSource` or `managedRequest`.
 The first runner sends the proposed contrast and the identity of the
 frozen manifest. No additional entry in `policy.json` is needed for this.
