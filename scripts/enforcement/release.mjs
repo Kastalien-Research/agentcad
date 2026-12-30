@@ -4,9 +4,12 @@
 // holds the receipt. Reloading a worker JSON file cannot confer authority.
 import { execFileSync } from "node:child_process";
 import { dirname } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { digest } from "../acceptance/files.mjs";
 import { ask, candidate, commitBytes } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { managedService } from "./service.mjs";
+import { managedPolicy } from "./authority.mjs";
+import { authority } from "./key.mjs";
 
 const unverified = () => { throw new Error("UNVERIFIED. Re-run the live assignment and obtain independent review for this exact output."); };
 
@@ -14,6 +17,30 @@ export function releaseHook(project, gate, journal) {
   const service = managedService(project);
   const verified = new Map();
   journal.exec("CREATE TABLE IF NOT EXISTS output_reviews(id TEXT PRIMARY KEY, record TEXT NOT NULL)");
+  journal.exec("CREATE TABLE IF NOT EXISTS report_history(id TEXT PRIMARY KEY, observation TEXT NOT NULL)");
+  async function readHistory() {
+    if (!project.managed || !project.authorize?.()) return;
+    const pin = authority(project.cwd);
+    if (!managedPolicy(dirname(pin.socket), project).trustedMain) return;
+    const { record, envelope } = await ask(await service.ready(), { method: "publication" });
+    if (record.workspaceId === project.workspaceId && record.teamRunId === project.teamRunId &&
+        record.supervisor === project.agentId && record.revisions.length) return envelope;
+  }
+  async function publication(id) {
+    // Preserve the exact command payload for a retry across restarts.
+    // Missing evidence costs a warning, never a suppressed objection.
+    const lookup = journal.prepare("SELECT observation FROM report_history WHERE id=?");
+    const saved = lookup.get(id);
+    if (saved) return JSON.parse(saved.observation);
+    const timeout = new AbortController();
+    let result;
+    try {
+      result = await Promise.race([readHistory(), delay(12000, null, { signal: timeout.signal })]);
+    } catch { /* Keep every finished overlap visible. */ }
+    finally { timeout.abort(); }
+    journal.prepare("INSERT OR IGNORE INTO report_history VALUES (?,?)").run(id, JSON.stringify(result ?? null));
+    return JSON.parse(lookup.get(id).observation);
+  }
   const binding = w => [w.id, w.problemId, w.agentId, w.generation, w.client, w.session,
     w.pin, w.attempt, w.reviewed, w.answer, w.hookTrace, gate.evidence(w)];
   async function inspect(w, bundle) {
@@ -76,5 +103,5 @@ export function releaseHook(project, gate, journal) {
         out.answer !== (w.answer ?? "")) unverified();
     return { ...update, completion: envelope };
   }
-  return { inspect, seal, requireCurrent, close: service.close, invalidate: id => verified.delete(id) };
+  return { inspect, seal, publication, requireCurrent, close: service.close, invalidate: id => verified.delete(id) };
 }

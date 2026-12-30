@@ -36,6 +36,8 @@ import {
 export interface ReducerCommand {
   /** Set by the cell after verifying the deployment signature, never copied from payload. */
   verified?: boolean;
+  /** Trusted Git observation for notification routing only. */
+  publication?: { supervisor: string; tip: string; revisions: ReadonlySet<string> };
   verificationError?: string;
   commandId: string;
   operation: string;
@@ -733,23 +735,48 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
 
   const notices: CellEventDraft[] = [];
   const next = structuredClone(state);
-  if (finished.size) {
-    change.finishedOverlaps = [...finished.values()].map((problem, index) => {
-      const info = { problemId: problem.id, status: problem.status, assignedTo: problem.assignedTo ?? null };
-      if (severity !== 'blocking') return info;
-      const supervisor = completionSupervisor(state, problem);
-      const message: CellChannelMessage = {
-        id: `msg:finished:${index}:${command.commandId}`, agentId: command.actorId,
-        recipientAgentId: supervisor, finishedOverlapOf: changeId,
-        timestamp: command.issuedAt, delivery: { recordedAt: command.issuedAt },
-        content: 'Blocking report ' + changeId + ' overlaps ' + problem.status + ' task ' + problem.id +
-          '. No hold was placed on this finished task. Review before publication. The reporter wrote ' + JSON.stringify(summary),
-      };
-      (next.channels[problem.id] ??= []).push(message);
-      notices.push({ type: 'message_posted', data: { problemId: problem.id, message: message as unknown as JsonValue } });
-      return { ...info, supervisor, messageId: message.id };
-    });
+  const previewLimit = 10;
+  const recent = [...finished.values()].sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+  const overlaps: NonNullable<WorkChangeV1['finishedOverlaps']> = [];
+  const unpublished: typeof overlaps = [];
+  const groups = new Map<string, typeof overlaps>();
+  for (const problem of recent) {
+    const row = { problemId: problem.id, status: problem.status, assignedTo: problem.assignedTo ?? null };
+    const supervisor = completionSupervisor(state, problem);
+    const revision = problem.output?.revision;
+    if (command.publication?.supervisor === supervisor && typeof revision === 'string' &&
+        problem.completion && command.publication.revisions.has(revision)) {
+      overlaps.push({ ...row, publishedOn: command.publication.tip });
+      continue;
+    }
+    overlaps.push(row);
+    unpublished.push(row);
+    if (severity !== 'blocking') continue;
+    const group = groups.get(supervisor) ?? [];
+    group.push(row);
+    groups.set(supervisor, group);
   }
+  // Preserve every match in the journal. Put one addressed warning in
+  // each supervisor's most recent affected channel, never one per task.
+  for (const [supervisor, group] of groups) {
+    const first = group[0]!;
+    const messageId = `msg:finished:${notices.length}:${command.commandId}`;
+    const listing = group.slice(0, previewLimit).map(item => item.problemId + ' (' + item.status + ')');
+    const message: CellChannelMessage = {
+      id: messageId, agentId: command.actorId, recipientAgentId: supervisor, finishedOverlapOf: changeId,
+      timestamp: command.issuedAt, delivery: { recordedAt: command.issuedAt },
+      content: 'Blocking report ' + changeId + ' overlaps ' + group.length + ' finished task(s) you supervise. ' +
+        'No one was held for those tasks. Review before publication. Most recent matches include ' + listing.join(', ') +
+        '. Use listImpacts with finishedChangeId for the full list. The reporter wrote ' + JSON.stringify(summary),
+    };
+    first.supervisor = supervisor;
+    first.messageId = messageId;
+    (next.channels[first.problemId] ??= []).push(message);
+    notices.push({ type: 'message_posted', data: { problemId: first.problemId, message: message as unknown as JsonValue } });
+  }
+  const summaryChange = { ...change };
+  if (overlaps.length) change.finishedOverlaps = overlaps;
   next.changes[changeId] = change;
   const sortedImpacts = [...impacts].sort((a, b) => a.impactId.localeCompare(b.impactId));
   for (const impact of sortedImpacts) next.impacts[impact.impactId] = impact;
@@ -767,11 +794,14 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
     state: next,
     events,
     result: {
-      change: change as unknown as JsonValue,
+      change: summaryChange as unknown as JsonValue,
       impactIds: sortedImpacts.map(impact => impact.impactId),
       impactCount: sortedImpacts.length,
       ...(change.finishedOverlaps && {
-        finishedOverlaps: change.finishedOverlaps as unknown as JsonValue,
+        finishedOverlapCount: unpublished.length,
+        publishedCount: overlaps.length - unpublished.length,
+        finishedNoticeCount: notices.length,
+        finishedOverlaps: unpublished.slice(0, previewLimit) as unknown as JsonValue,
         notice: 'No one was held for the finished tasks.' + (notices.length
           ? ' Supervisor notices were recorded in the affected channels. Delivery is unconfirmed.' : ''),
       }),

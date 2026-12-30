@@ -75,7 +75,7 @@ export async function ask(authority, query) {
   });
   const record = verified(authority.pub, envelope);
   if (record.version !== ({ binding: "uc.binding/2", inspect: "uc.inspection/2", finish: "uc.review/2",
-    permit: "uc.permit/2" })[query.method]) invalid();
+    permit: "uc.permit/2", publication: "uc.main-history/1" })[query.method]) invalid();
   return { envelope, record };
 }
 

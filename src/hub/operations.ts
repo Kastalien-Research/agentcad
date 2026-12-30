@@ -987,7 +987,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
   {
     name: "record_work_change",
     title: "Record Work Change",
-    description: "Requires a celld-backed workspace (RFC 0001, canary). Records a change (a file edit, an interface change, a decision) and matches it against every other agent's active, unexpired work intents on this workspace, excluding the change's own author. A match on scope (exact, ancestor, or descendant at segment boundaries), contractRefs, or assumptionIds produces an impact — 'blocking' or 'advisory' per severity — delivered to the matched agent via list_impacts / read_workspace_events. Rejected with OPERATION_REQUIRES_CELLD_BACKEND on a filesystem workspace.",
+    description: "Requires a celld-backed workspace. Matches a change against other agents' live intents by scope, contract or assumption. A blocking impact holds completion pending the recipient's answer and the sender's clearance. Finished matches are listed separately, with one warning per supervisor for blocking reports. Page through the saved list with list_impacts and finishedChangeId.",
     category: "coordination",
     stage: 2,
     inputSchema: {
@@ -999,7 +999,10 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
         scopes: { type: "array", items: { type: "string" }, description: "Slash-separated paths this change touches" },
         contractRefs: { type: "array", items: { type: "string" }, description: "Contract identifiers this change affects" },
         assumptionIds: { type: "array", items: { type: "string" }, description: "Decision-ledger assumption ids this change bears on" },
-        severity: { type: "string", enum: ["blocking", "advisory"], description: "'blocking' impacts must be acknowledged before the matched agent's problem can complete (update_problem to resolved/closed)" },
+        severity: { type: "string", enum: ["blocking", "advisory"], description: "Blocking impacts hold active work until cleared or withdrawn." },
+        publication: { type: "object", description: "Optional signed history observation from the managed verifier. Unknown publication status keeps warnings visible.", properties: {
+          signed: { type: "string" }, signature: { type: "string" },
+        }, required: ["signed", "signature"] },
         command: COMMAND_METADATA_SCHEMA,
       },
       required: ["workspaceId", "kind", "summary", "severity"],
@@ -1025,6 +1028,8 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
         targetAgentId: { type: "string", description: "Filter to impacts targeting this agent" },
         channelNotices: { type: "string", enum: ["hook", "queue"], description: "Include up to eight outstanding channel notification IDs for the calling agent." },
         blockingReports: { type: "boolean", description: "Also list open blocking impacts raised by the calling agent, including recipient responses." },
+        finishedChangeId: { type: "string", description: "Read the complete finished-task overlaps of one recorded change in pages of ten, including confirmed publications." },
+        finishedOffset: { type: "integer", minimum: 0, description: "Use the previous page's nextFinishedOffset." },
         problemId: { type: "string", description: "Restrict channel notifications to a worker's assignment." },
         agentId: { type: "string", description: "Durable ID of the calling workspace member" },
         status: { type: "string", enum: ["pending", "acknowledged", "withdrawn"], description: "Filter by impact status" },

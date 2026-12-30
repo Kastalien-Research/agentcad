@@ -317,14 +317,30 @@ in one transaction. It preserves the original report and records who
 withdrew it, when, and why. No answer, clearance or approval is inferred.
 The first recorded response rules out withdrawal. A withdrawal rules
 out later responses. Expiry of a lease cannot lift an existing hold.
-Resolved and closed tasks receive no new holds. A later change overlapping
-their recorded scopes, contracts or assumptions returns `finishedOverlaps`
-even after lease expiry. Each entry identifies the task, status and
-assignee. A blocking report also records an addressed channel notice
-for each affected task. Its recipient is the supervisor in the signed
-completion, or the original workspace coordinator for older and ordinary
-results. This flags the issue for review before publication. It cannot
-reopen the task, revoke an approval or block a remote merge.
+
+Resolved and closed tasks receive no new holds. A later report matching
+their scopes, contracts or assumptions still finds them after lease expiry.
+The response includes the ten most recent matches still awaiting publication
+or of unknown status in `finishedOverlaps`, their total in `finishedOverlapCount`,
+and separate counts for `publishedCount` and `finishedNoticeCount`.
+A blocking report sends one warning per supervisor in their most recent
+matching channel. It names up to ten tasks and gives the total. The
+supervisor comes from the signed completion, with the original workspace
+coordinator as the contact for older and ordinary results. Advisory reports
+produce no warnings. A warning cannot reopen work or block a remote merge.
+
+The journal retains every match. Call `listImpacts` with `finishedChangeId`
+and use `nextFinishedOffset` as `finishedOffset` until it returns null.
+Workers can use `read_finished` with their own `changeId` and `offset`.
+The returned rows include the task, status, assignee and, when proven,
+the main revision containing the result in `publishedOn`.
+
+Only the managed verifier can supply a publication observation. If the
+operator configured `trustedMain`, it fetches main into its private mirror
+and checks up to 2,048 retained reviews in one Git history walk. The
+cell checks the signature, workspace, team run and supervisor. Observations
+expire after 60 seconds. Unchecked results, missing revisions and errors
+leave warnings in place. Publication evidence cannot release active holds.
 
 If a sender is unavailable, the project owner can inspect the response by
 entering `clear IMPACT_ID` on the running verifier’s terminal. The recovery path requires an explanation,
@@ -341,9 +357,16 @@ finish check in process using Node SQLite. It checks the saved journal,
 restarts, stale responses and both withdrawal orderings. It exercises
 zero native clients and supplies no direct-use acceptance evidence.
 Optional file arguments are archived cell event journals with a completed
-task and a file scope. The diagnostic adds a late report in memory and
-checks the supervisor notice in both notification paths. It leaves the
-archived results untouched.
+task and a file scope. The diagnostic replays each journal in a disposable
+database. It retries the same report after a restart and checks both
+notification paths and every page against the saved change. Add `--stress`
+to also repeat the first journal's matching task 200 times with expired
+leases. The original journals stay untouched.
+
+Run `node scripts/diagnose-publication.mjs` to exercise the history walk
+with a local Git merge, an unpublished branch, a tag and missing or
+misnamed review references. It does not exercise an upstream fetch,
+a managed signature or a native client.
 
 ## Trust boundary and verification
 

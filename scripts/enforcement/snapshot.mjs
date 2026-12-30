@@ -153,9 +153,8 @@ export function onMainHistory(repository, revision, tip) {
 
 // The operator selects the upstream in advance. A request can provide only
 // an object ID. Do not use the submitting checkout's remotes or FETCH_HEAD.
-export function currentMain(policy, revision) {
-  if (!policy.trustedMain) return false;
-  const name = oid.parse(revision);
+function fetchMain(policy) {
+  if (!policy.trustedMain) throw new Error("No trusted main configured.");
   const ref = "refs/unicomplex/upstream/main";
   const previous = git(policy.repository, ["for-each-ref", "--format=%(objectname)", ref]).toString().trim();
   git(policy.repository, ["-c", "protocol.allow=never", "-c", "protocol.https.allow=always",
@@ -165,7 +164,31 @@ export function currentMain(policy, revision) {
   const tip = git(policy.repository, ["rev-parse", "--verify", "refs/unicomplex/incoming/main^{commit}"]).toString().trim();
   if (previous) git(policy.repository, ["merge-base", "--is-ancestor", oid.parse(previous), oid.parse(tip)]);
   git(policy.repository, ["update-ref", ref, oid.parse(tip), previous || "0".repeat(40)]);
-  return onMainHistory(policy.repository, name, tip);
+  return tip;
+}
+
+export function currentMain(policy, revision) {
+  if (!policy.trustedMain) return false;
+  const name = oid.parse(revision);
+  return onMainHistory(policy.repository, name, fetchMain(policy));
+}
+
+// One reachability walk across retained reviews. Require the exact commit
+// under its immutable name. A local branch, tag, sibling, or missing ref
+// cannot suppress a warning. Overflow remains visible to supervisors.
+export function mergedReviews(repository, tip) {
+  const lines = git(repository, ["for-each-ref", "--merged=" + oid.parse(tip), "--sort=-committerdate",
+    "--count=2048", "--format=%(objecttype) %(objectname) %(refname)", "refs/unicomplex/reviews/"])
+    .toString().trim().split("\n");
+  return lines.flatMap(line => {
+    const [kind, name, ref] = line.split(" ");
+    return kind === "commit" && oid.safeParse(name).success && ref === "refs/unicomplex/reviews/" + name ? [name] : [];
+  });
+}
+
+export function publishedReviews(policy) {
+  const tip = fetchMain(policy);
+  return { tip, revisions: mergedReviews(policy.repository, tip) };
 }
 
 // Build a data-only export for the verifier's isolated application account.

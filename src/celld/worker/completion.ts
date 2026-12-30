@@ -10,9 +10,7 @@ function bytes(hex: string) {
   return Uint8Array.from(hex.match(/../g)!, pair => parseInt(pair, 16));
 }
 
-export async function verifyCompletion(command: HubCommandV1): Promise<boolean | string> {
-  if (command.operation !== 'update_problem' && command.operation !== 'acknowledge_impact') return false;
-  const { completion, ...update } = command.payload;
+function readEnvelope(completion: JsonValue | undefined) {
   if (!completion || typeof completion !== 'object' || Array.isArray(completion)) return false;
   const { signed, signature } = completion;
   if (typeof signed !== 'string' || typeof signature !== 'string' || signature.length !== 128 || signed.length > 131072) return false;
@@ -29,7 +27,37 @@ export async function verifyCompletion(command: HubCommandV1): Promise<boolean |
     if (!ed25519.verify(bytes(signature), new TextEncoder().encode(signed), bytes(key), { zip215: false })) {
       return 'invalid signature';
     }
-    const claim = JSON.parse(signed);
+    return { claim: JSON.parse(signed) };
+  } catch {
+    return 'invalid envelope or unsupported deployment key';
+  }
+}
+
+// This proof can only reduce historical notification noise. It cannot
+// complete a problem or waive any active worker's hold. On any mismatch
+// keep the warning, including for an older or unconfigured deployment.
+export function verifyPublication(command: HubCommandV1) {
+  if (!deployment.managed || command.operation !== 'record_work_change') return;
+  const saved = readEnvelope(command.payload.publication);
+  if (!saved || typeof saved !== 'object') return;
+  const { claim } = saved;
+  const commit = (id: unknown) => typeof id === 'string' && /^[0-9a-f]{40}$/.test(id);
+  const now = Date.now();
+  if (claim?.version !== 'uc.main-history/1' || claim.workspaceId !== command.workspaceId ||
+      !claim.teamRunId || claim.teamRunId !== command.context.teamRunId || typeof claim.supervisor !== 'string' ||
+      !Number.isSafeInteger(claim.observedAt) || claim.observedAt > now || now - claim.observedAt >= 60000 ||
+      !commit(claim.tip) || !Array.isArray(claim.revisions) || claim.revisions.length > 2048 ||
+      !claim.revisions.every(commit)) return;
+  return { supervisor: claim.supervisor as string, tip: claim.tip as string, revisions: new Set<string>(claim.revisions) };
+}
+
+export async function verifyCompletion(command: HubCommandV1): Promise<boolean | string> {
+  if (command.operation !== 'update_problem' && command.operation !== 'acknowledge_impact') return false;
+  const { completion, ...update } = command.payload;
+  const saved = readEnvelope(completion);
+  if (!saved || typeof saved !== 'object') return saved;
+  try {
+    const { claim } = saved;
     if (canonicalJson(claim.update as JsonValue) !== canonicalJson(update as JsonValue)) return 'update differs';
     if (!Number.isSafeInteger(claim.reviewedAt) || !Number.isSafeInteger(claim.expires) ||
         claim.reviewedAt > Date.now() || Date.now() >= claim.expires ||
