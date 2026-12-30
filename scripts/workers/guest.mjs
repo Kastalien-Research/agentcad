@@ -10,6 +10,7 @@ import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import { changePaths } from "../../packages/decision-wiki/src/core/targets.ts";
 import { inScope, path, serve, workerTools } from "./protocol.mjs";
+import { installWorkerHistory, protectWorkerHistory } from "./history.mjs";
 import { checkAuth, observeClaude } from "./clients.mjs";
 
 const [mode, first, second, third, fourth, fifth] = process.argv.slice(2);
@@ -38,6 +39,7 @@ async function hook(root, event) {
     const input = { event, session_id: raw.session_id, turn_id: raw.turn_id, tool_use_id: raw.tool_use_id,
       source: raw.session_start_kind ?? raw.source };
     if (event === "pre-tool-use") {
+      protectWorkerHistory(raw);
       // Self paths are filtered using the authoritative host wiki config.
       const paths = { decisionsDir: "", wikiDir: "", stateDir: "" };
       input.paths = changePaths({ root, config: { paths } }, raw);
@@ -106,6 +108,7 @@ export function checkout({ root }, project, id, base, action) {
       git(tree, "branch", "--show-current") !== branch || git(tree, "rev-parse", "--path-format=absolute", "--git-common-dir") !== bare) {
     throw new Error("Worker checkout or branch mismatch.");
   }
+  if (action === "run") installWorkerHistory(tree, bare);
   const head = git(tree, "rev-parse", "HEAD");
   git(tree, "merge-base", "--is-ancestor", base, head);
   const dirty = !!git(tree, "status", "--porcelain");
@@ -113,45 +116,72 @@ export function checkout({ root }, project, id, base, action) {
   return { cwd: tree, head, dirty };
 }
 
-// Every attempt returned by this private guest branch must be independently
-// reviewable against the original assignment. Pin each snapshot permanently
-// before replacing the tip. Never rewrite an unrelated or shared branch.
+// Only an assigned private checkout can be collected. Preserve all prior
+// commits and a partially staged index. Return one complete change relative
+// to the pinned base, even if the worker accidentally made its own commits.
 export function snapshot(cwd, id, base, { edits, writeScopes, lastSnapshot }) {
-  const git = (...args) => execFileSync("/usr/bin/git", ["--literal-pathspecs", ...args], { cwd, encoding: "utf8" });
-  if (!/^[a-f0-9-]{36}$/.test(id) || !/^[a-f0-9]{40}$/.test(base) ||
-      git("symbolic-ref", "HEAD").trim() !== "refs/heads/unicomplex/" + id) {
+  const run = (args, options) => execFileSync("/usr/bin/git", ["--no-replace-objects", "--literal-pathspecs", ...args],
+    { cwd, encoding: "utf8", timeout: 20000, stdio: ["pipe", "pipe", "pipe"], ...options });
+  const git = (...args) => run(args);
+  const branch = "refs/heads/unicomplex/" + id;
+  const assigned = () => git("symbolic-ref", "HEAD").trim() === branch;
+  if (!/^[a-f0-9-]{36}$/.test(id) || !/^[a-f0-9]{40}$/.test(base) || !assigned()) {
     throw new Error("Expected the assigned private worker branch.");
   }
   const head = git("rev-parse", "--verify", "HEAD").trim();
-  const ref = hash => "refs/unicomplex/attempts/" + id + "/" + hash;
-  const retry = head !== base;
-  if (retry) {
-    const pinned = git("for-each-ref", "--format=%(objectname)", ref(head)).trim();
-    // An older supervisor recorded the returned HEAD but did not create
-    // an attempt ref. Adopt exactly that one from its private journal.
-    if (git("show", "-s", "--format=%P", head).trim() !== base ||
-        (pinned !== head && (pinned || lastSnapshot !== head))) {
-      throw new Error("The private branch contains a commit outside the supervisor's attempts.");
-    }
-    if (!pinned) git("update-ref", ref(head), head, "");
+  const ref = (kind, hash) => "refs/unicomplex/" + kind + "/" + id + "/" + hash;
+  const range = base + ".." + head;
+  if (head !== base) {
+    git("merge-base", "--is-ancestor", base, head);
+    if (git("rev-list", "--merges", range)) throw new Error("Worker history must be linear.");
   }
-  const files = [...git("diff", "--no-renames", "--name-only", "-z", "HEAD").split("\0"),
-    ...git("ls-files", "--others", "--exclude-standard", "-z").split("\0")].filter(Boolean);
-  for (const file of files) {
+  const split = data => data.split("\0").filter(Boolean);
+  const names = ["--no-renames", "--no-ext-diff", "--no-textconv", "--name-only", "-z"];
+  const files = [...new Set([...split(git("diff", ...names, head)),
+    ...split(git("ls-files", "--others", "--exclude-standard", "-z"))])];
+  const staged = split(git("diff", "--cached", ...names, head));
+  const committed = head === base ? [] : split(git("log", "--format=", ...names, range));
+  for (const file of new Set([...files, ...staged, ...committed])) {
     if (!inScope(path.parse(file), writeScopes) || !edits.includes(file)) {
       throw new Error("Unreviewed file in guest checkout. " + file);
     }
   }
-  if (files.length) {
-    git("add", "-A", "--", ...files);
-    if (git("rev-parse", "--verify", "HEAD").trim() !== head) throw new Error("Worker branch changed during review.");
+  const pinned = hash => git("for-each-ref", "--format=%(objectname)", ref("attempts", hash)).trim() === hash;
+  const known = head !== base && pinned(head) && git("show", "-s", "--format=%P", head).trim() === base;
+  if (!files.length && !staged.length && (head === base || known)) return;
+  const original = git("write-tree").trim();
+  const dir = mkdtempSync("/tmp/uc-snapshot-");
+  let tree;
+  try {
+    // Nothing in the checkout or original index changes while we prepare.
+    const env = { ...process.env, GIT_INDEX_FILE: join(dir, "index") };
+    run(["read-tree", head], { env });
+    if (files.length) run(["add", "-A", "--", ...files], { env });
+    tree = run(["write-tree"], { env }).trim();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const oldTree = git("rev-parse", head + "^{tree}").trim();
+  const next = known && tree === oldTree ? head :
     git("-c", "user.name=Unicomplex worker", "-c", "user.email=worker@unicomplex.invalid",
-      "commit", ...(retry ? ["--amend", "--allow-empty"] : []), "-qm", "Return SandVault worker changes for review");
-    const next = git("rev-parse", "--verify", "HEAD").trim();
-    if (git("show", "-s", "--format=%P", next).trim() !== base) throw new Error("Unexpected snapshot parent.");
-    git("update-ref", ref(next), next);
-    if (git("rev-parse", "--verify", ref(next)).trim() !== next) throw new Error("Incomplete worker snapshot.");
+      "commit-tree", tree, "-p", base, "-m", "Return SandVault worker changes for review").trim();
+  const updates = [];
+  const pin = (kind, hash) => {
+    const name = ref(kind, hash);
+    const previous = git("for-each-ref", "--format=%(objectname)", name).trim();
+    if (previous && previous !== hash) throw new Error("Unexpected private worker ref.");
+    updates.push(previous ? "update " + name + " " + hash + " " + hash : "create " + name + " " + hash);
+  };
+  if (!known && head !== base && next !== head) {
+    pin(lastSnapshot === head ? "attempts" : "recovered", head);
   }
+  if (original !== tree && original !== oldTree) pin("index", original);
+  pin("attempts", next);
+  updates.push("update " + branch + " " + next + " " + head);
+  if (!assigned() || git("write-tree").trim() !== original) throw new Error("Worker index changed during review.");
+  run(["update-ref", "--stdin"], { input: updates.join("\n") + "\n" });
+  if (!assigned() || git("rev-parse", "HEAD").trim() !== next || !pinned(next) ||
+      git("show", "-s", "--format=%P", next).trim() !== base) throw new Error("Incomplete worker snapshot.");
+  if (git("write-tree").trim() !== original) throw new Error("Worker index changed after collection.");
+  if (tree !== original) git("read-tree", tree);
 }
 
 // This socket exists inside the guest for one turn. Only the supervisor's

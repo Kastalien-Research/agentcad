@@ -18,6 +18,7 @@ import { bind, createBridge, notices, pending } from "./workers/bridge.mjs";
 import { observeClaude } from "./workers/clients.mjs";
 import { checkHooks, codexArgs, codexSession } from "./workers/codex.mjs";
 import { snapshot } from "./workers/guest.mjs";
+import { installWorkerHistory, protectWorkerHistory } from "./workers/history.mjs";
 import { hostKey, protectedHub } from "./workers/host.mjs";
 import { manager, savedWorkers } from "./workers/manager.mjs";
 import { assignment, path } from "./workers/protocol.mjs";
@@ -442,7 +443,6 @@ test("corrected private worker snapshots retain every version and the original b
   git(cwd, "switch", "-qc", "unicomplex/" + id);
   update("legacy");
   git(cwd, "commit", "-qam", "Previous checkpoint");
-  assert.throws(collect, /outside the supervisor/);
   w.lastSnapshot = head();
   const revisions = new Map([[w.lastSnapshot, "legacy"]]);
   for (const value of ["one", "two", "three"]) {
@@ -460,12 +460,69 @@ test("corrected private worker snapshots retain every version and the original b
     assert.equal(git(cwd, "rev-parse", commit + "^"), base);
     assert.equal(git(cwd, "show", ref(commit) + ":" + file), value);
   }
-  update("unrelated");
-  git(cwd, "commit", "-qam", "Separate change");
+  writeFileSync(join(cwd, "outside.txt"), "unrelated");
+  git(cwd, "add", "outside.txt");
+  git(cwd, "commit", "-qm", "Separate change");
   const manual = head();
-  assert.throws(collect, /outside the supervisor/);
+  assert.throws(collect, /Unreviewed file.*outside.txt/);
   assert.equal(head(), manual);
   assert.equal(git(cwd, "rev-parse", "fixture"), base);
+});
+
+test("private worker Git hooks stop script commits and collect older work without losing staged content", t => {
+  environment(t, "GIT_CONFIG_NOSYSTEM", "1");
+  environment(t, "GIT_CONFIG_GLOBAL", "/dev/null");
+  const repo = temp(t), base = checkout(repo), id = randomUUID();
+  const store = temp(t), cwd = join(store, "tree"), bare = join(store, "repo.git");
+  git(repo, "clone", "-q", "--no-local", "--bare", repo, bare);
+  git(bare, "worktree", "add", "-q", "-b", "unicomplex/" + id, cwd, base);
+  const file = "src/api/value", w = { edits: [file], writeScopes: ["src/api"] };
+  const collect = () => snapshot(cwd, id, base, w);
+  const head = () => git(cwd, "rev-parse", "HEAD");
+  const update = value => writeFileSync(join(cwd, file), value + "\n");
+  update("previous");
+  git(cwd, "commit", "-qam", "Original worker commit");
+  const original = head();
+  installWorkerHistory(cwd, bare);
+  installWorkerHistory(cwd, bare);
+  assert.throws(() => snapshot(cwd, id, base, { ...w, edits: [] }), /Unreviewed file/);
+  assert.equal(head(), original);
+  collect();
+  assert.equal(git(cwd, "show", "refs/unicomplex/recovered/" + id + "/" + original + ":" + file), "previous");
+  const returned = head();
+  update("staged");
+  git(cwd, "add", file);
+  const index = git(cwd, "write-tree");
+  update("final");
+  const script = join(store, "attempt.sh");
+  writeFileSync(script, "git -c user.name=Test -c user.email=test@example.invalid commit --no-verify -m try\n");
+  const refused = fn => {
+    assert.throws(fn, error => /supervisor collects/.test(String(error.stderr)));
+    assert.equal(head(), returned);
+    assert.equal(git(cwd, "write-tree"), index);
+    assert.equal(readFileSync(join(cwd, file), "utf8"), "final\n");
+  };
+  refused(() => execFileSync("/bin/sh", [script], { cwd, stdio: "pipe" }));
+  refused(() => git(cwd, "commit", "-qm", "Habit"));
+  refused(() => git(cwd, "update-ref", "HEAD", base));
+  collect();
+  assert.equal(git(cwd, "show", "refs/unicomplex/index/" + id + "/" + index + ":" + file), "staged");
+  assert.equal(git(cwd, "show", "HEAD:" + file), "final");
+  assert.equal(git(cwd, "rev-parse", "HEAD^"), base);
+  assert.equal(git(cwd, "status", "--porcelain"), "");
+  assert.equal(git(repo, "rev-parse", "HEAD"), base);
+  assert.equal(git(repo, "status", "--porcelain"), "");
+});
+
+test("worker PreToolUse distinguishes Git history changes from reads, tests, and text", () => {
+  const check = command => protectWorkerHistory({ tool_name: "Bash", tool_input: { command } });
+  for (const command of ["git commit -am work", "git -C . commit --no-verify", "git rebase main", "git merge main",
+    "env FOO=1 /usr/bin/git reset --hard", "git status && git checkout example", "git branch -f foo HEAD",
+    "bash -lc 'git switch -c topic'", "git push", "git update-ref HEAD main", "git cherry-pick x", "git stash",
+    "gh pr create", "if git commit -m test; then echo done; fi"]) assert.throws(() => check(command), /supervisor collects/);
+  for (const command of ["git status", "git diff --cached", "git log -1", "git branch --show-current", "git ls-files",
+    "git worktree list", "printf 'git commit'", "git -C . show HEAD", "git -c color.ui=never status", "npm test",
+    "node scripts/test-workers.mjs"]) check(command);
 });
 
 test("a failed guest check cannot create an actor or fall back to a host client", async t => {
