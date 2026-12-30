@@ -29,12 +29,12 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(apply_patch|Bash)$",
+        "matcher": "^.*$",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/wiki.mjs\" hook pre-tool-use",
-            "timeout": 30,
+            "command": "node \"${PLUGIN_ROOT}/wiki.mjs\" hook pre-tool-use codex",
+            "timeout": 610,
             "additionalContextLimit": 0
           }
         ]
@@ -67,7 +67,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/wiki.mjs\" hook stop",
+            "command": "node \"${PLUGIN_ROOT}/wiki.mjs\" hook stop codex",
+            "timeout": 610
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/completion.mjs\" observe codex",
             "timeout": 30
           }
         ]

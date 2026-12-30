@@ -112,7 +112,7 @@ async function main() {
   const argv = process.argv.slice(2);
   if (["-h", "--help"].includes(argv[0])) usage(0);
   if (argv[0] !== "--host-only") {
-    if (argv.length > 1 || process.stdin.isTTY) usage(2);
+    if ((argv.length > 1 && !(argv.length === 3 && argv[1] === "--request")) || process.stdin.isTTY) usage(2);
     const { main: supervisor } = await import("./supervisor.mjs");
     return supervisor(["run", ...argv]);
   }

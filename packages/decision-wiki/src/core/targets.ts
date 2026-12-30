@@ -141,8 +141,11 @@ export function changePaths(repo: Repo, input: HookInput): string[] {
   if (name === 'apply_patch' || name === 'Bash') {
     if (typeof ti.command !== 'string') throw new Error('Missing tool command.');
     paths = name === 'apply_patch' ? patchPaths(ti.command).map(path => ({ path })) : shellPaths(repo, ti.command, cwd);
+  } else if (name?.endsWith('__move_file')) {
+    if (typeof ti.source !== 'string' || typeof ti.destination !== 'string') throw new Error('Missing move targets.');
+    paths = [{ path: ti.source }, { path: ti.destination }];
   } else {
-    const path = ti.file_path ?? ti.notebook_path;
+    const path = ti.file_path ?? ti.notebook_path ?? ti.path;
     if (typeof path !== 'string' || !path) return [];
     paths = [{ path }];
   }

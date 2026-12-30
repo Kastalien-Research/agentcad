@@ -4,6 +4,9 @@ Unicomplex lets Codex and Claude Code coordinate work on the same project. When
 one agent reports a change that overlaps a teammate’s active work, the Hub
 gives the writer the impact IDs and the plugin wakes the affected session.
 Both agents can discuss the change in the affected task’s channel.
+A blocking impact stays open until the sender clears the recipient's response.
+See [completion and publication hooks](docs/reference/enforcement.md) for
+upgrade instructions, required direct use and opposite-family review.
 
 **Before each agent’s first edit or deletion in a module each session, it must
 receive every governing decision for that module, the full rationale for each,

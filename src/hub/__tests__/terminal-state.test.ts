@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createHubHandler } from '../hub-handler.js';
 import { createInMemoryHubStorage, createInMemoryThoughtStore } from './test-helpers.js';
 
-describe('Hub Handler — Terminal State Errors', () => {
+describe('Filesystem diagnostics (in-memory) — terminal state errors', () => {
+  let storage: ReturnType<typeof createInMemoryHubStorage>;
   let handler: ReturnType<typeof createHubHandler>;
   let aliceId: string;
   let bobId: string;
@@ -10,7 +11,7 @@ describe('Hub Handler — Terminal State Errors', () => {
   let mainSessionId: string;
 
   beforeEach(async () => {
-    const storage = createInMemoryHubStorage();
+    storage = createInMemoryHubStorage();
     const thoughtStore = createInMemoryThoughtStore();
     handler = createHubHandler(storage, thoughtStore);
 
@@ -84,35 +85,28 @@ describe('Hub Handler — Terminal State Errors', () => {
     ).rejects.toThrow('Cannot review a merged proposal');
   });
 
-  // T-TERM-3: Claim resolved problem
-  it('claim resolved problem throws error', async () => {
-    const prob = await handler.handle(aliceId, 'create_problem', {
+  // T-TERM-3, T-TERM-4: Only store fixtures represent historical terminal rows.
+  it.each([
+    { status: 'resolved', message: 'Problem already resolved' },
+    { status: 'closed', message: 'Problem is closed' },
+  ] as const)('rejects new unsigned $status updates and protects saved $status records', async ({ status, message }) => {
+    const { problemId } = await handler.handle(aliceId, 'create_problem', {
       workspaceId, title: 'Test', description: '...',
-    }) as any;
-    await handler.handle(aliceId, 'update_problem', {
-      workspaceId, problemId: prob.problemId, status: 'resolved', resolution: 'done',
-    });
+    }) as { problemId: string };
+    const initial = structuredClone((await storage.getProblem(workspaceId, problemId))!);
+    await expect(handler.handle(aliceId, 'update_problem', {
+      workspaceId, problemId, status,
+    })).rejects.toThrow('Verified completion requires a celld workspace');
+    expect(await storage.getProblem(workspaceId, problemId)).toEqual(initial);
 
-    await expect(
-      handler.handle(bobId, 'claim_problem', {
-        workspaceId, problemId: prob.problemId, branchId: 'late-attempt',
-      }),
-    ).rejects.toThrow('Problem already resolved');
-  });
-
-  // T-TERM-4: Claim closed problem
-  it('claim closed problem throws error', async () => {
-    const prob = await handler.handle(aliceId, 'create_problem', {
-      workspaceId, title: 'Test', description: '...',
-    }) as any;
-    await handler.handle(aliceId, 'update_problem', {
-      workspaceId, problemId: prob.problemId, status: 'closed',
-    });
-
-    await expect(
-      handler.handle(bobId, 'claim_problem', {
-        workspaceId, problemId: prob.problemId, branchId: 'late-attempt',
-      }),
-    ).rejects.toThrow('Problem is closed');
+    const legacy = { ...initial, status, resolution: 'Previously saved record' };
+    await storage.saveProblem(structuredClone(legacy));
+    await expect(handler.handle(bobId, 'claim_problem', {
+      workspaceId, problemId, branchId: 'late-attempt',
+    })).rejects.toThrow(message);
+    await expect(handler.handle(aliceId, 'update_problem', {
+      workspaceId, problemId, status: 'open',
+    })).rejects.toThrow('Verified completion requires a celld workspace');
+    expect(await storage.getProblem(workspaceId, problemId)).toEqual(legacy);
   });
 });

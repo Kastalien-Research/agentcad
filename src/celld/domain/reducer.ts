@@ -28,11 +28,17 @@ import {
   type ImpactMatchingReason,
   type ImpactSeverity,
   type ImpactV1,
+  type NoticeDelivery,
   type WorkChangeV1,
   type WorkIntentV1,
 } from './state.js';
 
 export interface ReducerCommand {
+  /** Set by the cell after verifying the deployment signature, never copied from payload. */
+  verified?: boolean;
+  /** Trusted Git observation for notification routing only. */
+  publication?: { supervisor: string; tip: string; revisions: ReadonlySet<string> };
+  verificationError?: string;
   commandId: string;
   operation: string;
   workspaceId: string;
@@ -173,6 +179,8 @@ export function reduce(
       return updateProblem(state, command);
     case 'post_message':
       return postMessage(state, command);
+    case 'record_delivery':
+      return recordDelivery(state, command);
     case 'declare_work_intent':
       return declareWorkIntent(state, command);
     case 'record_work_change':
@@ -370,10 +378,24 @@ function updateProblem(state: CellWorkspaceState, command: ReducerCommand): Redu
     return { ok: false, rejection: rejection('VALIDATION_FAILED', `'output' must be an object`) };
   }
 
-  // Completion gates (RFC 0001): only when moving to a terminal status.
+  // A verified result cannot be overwritten by an ordinary status update.
+  if (TERMINAL_STATUSES.includes(problem.status)) {
+    return { ok: false, rejection: rejection('VALIDATION_FAILED', 'A completed problem is immutable. Create a follow-up.') };
+  }
+  if (status === undefined || !TERMINAL_STATUSES.includes(status)) {
+    if (resolution !== undefined || output !== undefined || command.payload.completion !== undefined) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Only a verified completion may record output or resolution.') };
+    }
+  }
   if (status !== undefined && TERMINAL_STATUSES.includes(status)) {
+    if (problem.assignedTo !== command.actorId) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Only the assigned owner may complete this problem.') };
+    }
     const intent = state.intents[intentKey(command.actorId, problemId)];
-    if (intent !== undefined) {
+    if (!intent || intent.teamRunId !== command.context.teamRunId || Date.parse(intent.leaseUntil) <= Date.parse(command.issuedAt)) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Completion requires the current owner and active work intent.') };
+    }
+    {
       const cited = command.payload.intentGeneration;
       if (typeof cited !== 'number' || cited !== intent.generation) {
         return {
@@ -408,8 +430,13 @@ function updateProblem(state: CellWorkspaceState, command: ReducerCommand): Redu
     }
   }
 
+  if (status && TERMINAL_STATUSES.includes(status) && (!command.verified || !output || !command.payload.completion)) {
+    return { ok: false, rejection: rejection('VALIDATION_FAILED',
+      'Completion held. Use the host verification hook for direct use and opposite-family adversarial review. ' + (command.verificationError ?? '')) };
+  }
   const next = structuredClone(state);
   const updated = next.problems[problemId] as CellProblem;
+  if (command.verified) updated.completion = command.payload.completion;
   if (status !== undefined) updated.status = status;
   if (resolution !== undefined) updated.resolution = resolution;
   if (output !== undefined) updated.output = output as Record<string, JsonValue>;
@@ -419,6 +446,7 @@ function updateProblem(state: CellWorkspaceState, command: ReducerCommand): Redu
   if (status !== undefined) data.status = status;
   if (resolution !== undefined) data.resolution = resolution;
   if (output !== undefined) data.output = output;
+  if (updated.completion) data.completion = updated.completion;
   return {
     ok: true,
     state: next,
@@ -435,9 +463,19 @@ function postMessage(state: CellWorkspaceState, command: ReducerCommand): Reduce
   if (state.problems[problemId] === undefined) {
     return { ok: false, rejection: rejection('NOT_FOUND', `Problem not found: ${problemId}`, { problemId }) };
   }
+  const problem = state.problems[problemId]!;
+  const target = optStr(command.payload, 'recipientAgentId');
+  if (isRejection(target)) return { ok: false, rejection: target };
+  if (target !== undefined && (!target || target === command.actorId || !Object.hasOwn(state.members, target))) {
+    return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Address another workspace member.') };
+  }
+  const recipient = target ?? (problem.status === 'in-progress' ? problem.assignedTo : undefined);
   const message: CellChannelMessage = {
     id: `msg:${command.commandId}`,
     agentId: command.actorId,
+    ...(recipient && recipient !== command.actorId && {
+      recipientAgentId: recipient, delivery: { recordedAt: command.issuedAt },
+    }),
     content,
     timestamp: command.issuedAt,
   };
@@ -452,8 +490,64 @@ function postMessage(state: CellWorkspaceState, command: ReducerCommand): Reduce
         data: { problemId, message: message as unknown as JsonValue } as Record<string, JsonValue>,
       },
     ],
-    result: { problemId, message: message as unknown as JsonValue },
+    result: { problemId, message: message as unknown as JsonValue,
+      notice: message.delivery ? 'Recorded. Delivery unconfirmed. Check readChannel for transport progress.'
+        : 'Recorded in the channel only. No other recipient was selected.' },
   };
+}
+
+// A change records its author, not a source problem. Prefer an active
+// assignment of that author, with the affected channel as the fallback.
+function senderChannel(state: CellWorkspaceState, sender: string, affected: string): string {
+  return Object.keys(state.problems).sort().find(id =>
+    state.problems[id]?.assignedTo === sender && state.problems[id]?.status === 'in-progress') ?? affected;
+}
+
+// Observations are append-only hints from the addressed session. They grant
+// no rights. In particular a queued notification is not an acknowledgment.
+function recordDelivery(state: CellWorkspaceState, command: ReducerCommand): ReducerOutcome {
+  const { stage, notices } = command.payload;
+  const invalid = () => ({ ok: false as const,
+    rejection: rejection('VALIDATION_FAILED', 'Expected notifications addressed to this actor and a transport stage.') });
+  if ((stage !== 'queueFailedAt' && stage !== 'queuedAt' && stage !== 'hookOfferedAt') ||
+      !Array.isArray(notices) || !notices.length || notices.length > 16 ||
+      (stage === 'queueFailedAt' && notices.length !== 1)) return invalid();
+  const next = structuredClone(state);
+  const events: CellEventDraft[] = [];
+  const recorded: string[] = [];
+  for (const item of notices) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return invalid();
+    const { noticeId, problemId } = item;
+    if (typeof noticeId !== 'string' || typeof problemId !== 'string' || recorded.includes(noticeId) ||
+        !Object.hasOwn(next.problems, problemId)) return invalid();
+    const impact = noticeId.startsWith('imp:') ? next.impacts[noticeId] : undefined;
+    const message = noticeId.startsWith('msg:') ? next.channels[problemId]?.find(m => m.id === noticeId) : undefined;
+    if (impact ? impact.targetProblemId !== problemId || impact.targetAgentId !== command.actorId
+      : message?.recipientAgentId !== command.actorId) return invalid();
+    const row = impact ?? message!;
+    const delivery = row.delivery ?? { recordedAt: impact?.detectedAt ?? message!.timestamp };
+    recorded.push(noticeId);
+    if (delivery[stage]) continue;
+    delivery[stage] = command.issuedAt;
+    row.delivery = delivery;
+    events.push({ type: 'notice_delivery_recorded',
+      data: { problemId, noticeId, recipientAgentId: command.actorId, stage, delivery: delivery as unknown as JsonValue } });
+    // Record a single targeted warning in the same transaction. A broken
+    // sender transport must never generate an infinite chain of warnings.
+    if (stage !== 'queueFailedAt' || message?.failureOf) continue;
+    const sender = impact ? next.changes[impact.changeId]?.agentId : message?.agentId;
+    if (!sender || sender === command.actorId) continue;
+    const channel = senderChannel(next, sender, problemId);
+    const warning: CellChannelMessage = {
+      id: `msg:${command.commandId}`, agentId: command.actorId, recipientAgentId: sender, failureOf: noticeId,
+      timestamp: command.issuedAt, delivery: { recordedAt: command.issuedAt },
+      content: 'Unicomplex delivery failed for ' + noticeId + ' in ' + problemId +
+        '. Retrying. Check transport progress and the affected channel.',
+    };
+    (next.channels[channel] ??= []).push(warning);
+    events.push({ type: 'message_posted', data: { problemId: channel, message: warning as unknown as JsonValue } });
+  }
+  return { ok: true, state: next, events, result: { stage, recorded } };
 }
 
 function declareWorkIntent(state: CellWorkspaceState, command: ReducerCommand): ReducerOutcome {
@@ -461,6 +555,9 @@ function declareWorkIntent(state: CellWorkspaceState, command: ReducerCommand): 
   if (isRejection(problemId)) return { ok: false, rejection: problemId };
   if (state.problems[problemId] === undefined) {
     return { ok: false, rejection: rejection('NOT_FOUND', `Problem not found: ${problemId}`, { problemId }) };
+  }
+  if (TERMINAL_STATUSES.includes(state.problems[problemId]!.status)) {
+    return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Completed scopes are immutable. Create a follow-up.') };
   }
   const leaseUntil = str(command.payload, 'leaseUntil');
   if (isRejection(leaseUntil)) return { ok: false, rejection: leaseUntil };
@@ -527,6 +624,21 @@ function declareWorkIntent(state: CellWorkspaceState, command: ReducerCommand): 
   };
 }
 
+// Only a verified terminal command can have stored a completion. The
+// original coordinator remains the contact for ordinary and legacy work.
+function completionSupervisor(state: CellWorkspaceState, problem: CellProblem): string {
+  const saved = problem.completion;
+  if (saved && typeof saved === 'object' && !Array.isArray(saved) && typeof saved.signed === 'string') {
+    try {
+      const claim = JSON.parse(saved.signed);
+      if (claim.version === 'uc.review/2' && claim.workspaceId === state.workspace.id &&
+          claim.update?.problemId === problem.id && typeof claim.supervisor === 'string' &&
+          Object.hasOwn(state.members, claim.supervisor)) return claim.supervisor;
+    } catch { /* No usable supervisor on an older result. */ }
+  }
+  return state.workspace.createdBy;
+}
+
 function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): ReducerOutcome {
   const kind = str(command.payload, 'kind');
   if (isRejection(kind)) return { ok: false, rejection: kind };
@@ -571,11 +683,14 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
   // gate (which filters by targetProblemId) sees every impacted problem.
   const issuedAtMs = Date.parse(command.issuedAt);
   const impacts: ImpactV1[] = [];
+  const finished = new Map<string, CellProblem>();
   const intentIds = Object.keys(state.intents).sort();
   for (const id of intentIds) {
     const intent = state.intents[id] as WorkIntentV1;
     if (intent.agentId === command.actorId) continue;
-    if (Date.parse(intent.leaseUntil) <= issuedAtMs) continue;
+    const problem = state.problems[intent.problemId]!;
+    const terminal = TERMINAL_STATUSES.includes(problem.status);
+    if (!terminal && Date.parse(intent.leaseUntil) <= issuedAtMs) continue;
 
     const reasons: ImpactMatchingReason[] = [];
     for (const ref of contractRefs) {
@@ -595,6 +710,12 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
       }
     }
     if (reasons.length === 0) continue;
+    if (terminal) {
+      // A completed result can still be awaiting publication. Keep the
+      // overlap visible even after its lease expires, once per problem.
+      finished.set(problem.id, problem);
+      continue;
+    }
 
     const impact: ImpactV1 = {
       impactId: impactIdFor(changeId, intent.agentId, intent.problemId, intent.generation),
@@ -604,6 +725,7 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
       targetIntentGeneration: intent.generation,
       severity,
       status: 'pending',
+      delivery: { recordedAt: command.issuedAt },
       matchingReasons: reasons,
       detectedAt: command.issuedAt,
     };
@@ -611,7 +733,50 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
     impacts.push(impact);
   }
 
+  const notices: CellEventDraft[] = [];
   const next = structuredClone(state);
+  const previewLimit = 10;
+  const recent = [...finished.values()].sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+  const overlaps: NonNullable<WorkChangeV1['finishedOverlaps']> = [];
+  const unpublished: typeof overlaps = [];
+  const groups = new Map<string, typeof overlaps>();
+  for (const problem of recent) {
+    const row = { problemId: problem.id, status: problem.status, assignedTo: problem.assignedTo ?? null };
+    const supervisor = completionSupervisor(state, problem);
+    const revision = problem.output?.revision;
+    if (command.publication?.supervisor === supervisor && typeof revision === 'string' &&
+        problem.completion && command.publication.revisions.has(revision)) {
+      overlaps.push({ ...row, publishedOn: command.publication.tip });
+      continue;
+    }
+    overlaps.push(row);
+    unpublished.push(row);
+    if (severity !== 'blocking') continue;
+    const group = groups.get(supervisor) ?? [];
+    group.push(row);
+    groups.set(supervisor, group);
+  }
+  // Preserve every match in the journal. Put one addressed warning in
+  // each supervisor's most recent affected channel, never one per task.
+  for (const [supervisor, group] of groups) {
+    const first = group[0]!;
+    const messageId = `msg:finished:${notices.length}:${command.commandId}`;
+    const listing = group.slice(0, previewLimit).map(item => item.problemId + ' (' + item.status + ')');
+    const message: CellChannelMessage = {
+      id: messageId, agentId: command.actorId, recipientAgentId: supervisor, finishedOverlapOf: changeId,
+      timestamp: command.issuedAt, delivery: { recordedAt: command.issuedAt },
+      content: 'Blocking report ' + changeId + ' overlaps ' + group.length + ' finished task(s) you supervise. ' +
+        'No one was held for those tasks. Review before publication. Most recent matches include ' + listing.join(', ') +
+        '. Use listImpacts with finishedChangeId for the full list. The reporter wrote ' + JSON.stringify(summary),
+    };
+    first.supervisor = supervisor;
+    first.messageId = messageId;
+    (next.channels[first.problemId] ??= []).push(message);
+    notices.push({ type: 'message_posted', data: { problemId: first.problemId, message: message as unknown as JsonValue } });
+  }
+  const summaryChange = { ...change };
+  if (overlaps.length) change.finishedOverlaps = overlaps;
   next.changes[changeId] = change;
   const sortedImpacts = [...impacts].sort((a, b) => a.impactId.localeCompare(b.impactId));
   for (const impact of sortedImpacts) next.impacts[impact.impactId] = impact;
@@ -622,15 +787,24 @@ function recordWorkChange(state: CellWorkspaceState, command: ReducerCommand): R
       type: 'impact_detected',
       data: { impact: impact as unknown as JsonValue } as Record<string, JsonValue>,
     })),
+    ...notices,
   ];
   return {
     ok: true,
     state: next,
     events,
     result: {
-      change: change as unknown as JsonValue,
+      change: summaryChange as unknown as JsonValue,
       impactIds: sortedImpacts.map(impact => impact.impactId),
       impactCount: sortedImpacts.length,
+      ...(change.finishedOverlaps && {
+        finishedOverlapCount: unpublished.length,
+        publishedCount: overlaps.length - unpublished.length,
+        finishedNoticeCount: notices.length,
+        finishedOverlaps: unpublished.slice(0, previewLimit) as unknown as JsonValue,
+        notice: 'No one was held for the finished tasks.' + (notices.length
+          ? ' Supervisor notices were recorded in the affected channels. Delivery is unconfirmed.' : ''),
+      }),
     },
   };
 }
@@ -642,6 +816,49 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
   if (impact === undefined) {
     return { ok: false, rejection: rejection('NOT_FOUND', `Impact not found: ${id}`, { impactId: id }) };
   }
+  if (command.payload.disposition === 'withdrawn') {
+    const source = state.changes[impact.changeId];
+    const operator = command.verified === true && command.payload.detectedAt === impact.detectedAt;
+    const sender = source?.agentId === command.actorId && command.payload.completion === undefined;
+    if (!source || (!sender && !operator) || impact.targetAgentId === command.actorId ||
+        impact.severity !== 'blocking' || impact.status !== 'pending' || impact.respondedAt) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED',
+        'Only the originating sender or authenticated owner can withdraw an unanswered blocking impact.') };
+    }
+    const note = str(command.payload, 'note');
+    if (isRejection(note)) return { ok: false, rejection: note };
+    if (!note.trim()) return { ok: false, rejection: rejection('VALIDATION_FAILED', 'A withdrawal reason is required.') };
+    const event: CellEventDraft = { type: 'impact_withdrawn', data: {
+      impactId: id, targetAgentId: impact.targetAgentId, withdrawnBy: command.actorId,
+      withdrawalNote: note, withdrawnAt: command.issuedAt,
+      ...(operator && { operatorWithdrawal: command.payload.completion as JsonValue }),
+    } };
+    const notice = postMessage(apply(state, event)!, { ...command, payload: {
+      problemId: impact.targetProblemId, recipientAgentId: impact.targetAgentId,
+      content: 'Blocking impact ' + id + ' was withdrawn before a response. This releases only that hold. ' +
+        'The work still requires independent review. The recorded reason was ' + JSON.stringify(note),
+    } });
+    if (!notice.ok) return notice;
+    return { ok: true, state: notice.state, events: [event, ...notice.events],
+      result: { impact: notice.state.impacts[id] as unknown as JsonValue } };
+  }
+  if (command.payload.disposition === 'cleared') {
+    const source = state.changes[impact.changeId];
+    const operator = command.verified === true && command.payload.respondedAt === impact.respondedAt;
+    if (!source || (!operator && source.agentId !== command.actorId) || impact.targetAgentId === command.actorId ||
+        impact.severity !== 'blocking' || impact.status !== 'pending' || !impact.respondedAt) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED',
+        'Only the originating sender can clear a blocking impact after the recipient responds.') };
+    }
+    const note = str(command.payload, 'note');
+    if (isRejection(note)) return { ok: false, rejection: note };
+    const data = { impactId: id, targetAgentId: impact.targetAgentId,
+      clearedBy: command.actorId, clearanceNote: note, acknowledgedAt: command.issuedAt,
+      ...(operator && { operatorClearance: command.payload.completion as JsonValue }) };
+    const event: CellEventDraft = { type: 'impact_acknowledged', data };
+    const next = apply(state, event)!;
+    return { ok: true, state: next, events: [event], result: { impact: next.impacts[id] as unknown as JsonValue } };
+  }
   if (impact.targetAgentId !== command.actorId) {
     return {
       ok: false,
@@ -652,10 +869,11 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
       ),
     };
   }
-  if (impact.status === 'acknowledged') {
+  if (impact.status !== 'pending' || impact.respondedAt) {
     return {
       ok: false,
-      rejection: rejection('VALIDATION_FAILED', `Impact ${id} is already acknowledged`, { impactId: id }),
+      rejection: rejection('VALIDATION_FAILED', impact.status === 'withdrawn'
+        ? `Impact ${id} was withdrawn` : `Impact ${id} was already answered`, { impactId: id }),
     };
   }
   const disposition = str(command.payload, 'disposition');
@@ -670,6 +888,26 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
   }
   const note = optStr(command.payload, 'note');
   if (isRejection(note)) return { ok: false, rejection: note };
+
+  if (impact.severity === 'blocking') {
+    const data: Record<string, JsonValue> = { impactId: id, disposition, respondedAt: command.issuedAt };
+    if (note !== undefined) data.note = note;
+    const event: CellEventDraft = { type: 'impact_responded', data };
+    const responded = apply(state, event)!;
+    const sender = state.changes[impact.changeId]?.agentId;
+    if (!sender) return { ok: false, rejection: rejection('NOT_FOUND', 'Missing originating change.') };
+    // Save an ordinary addressed notification atomically with the response.
+    // A sender may already be idle or have a long native turn in progress.
+    // The response body stays on the impact and in the affected channel.
+    const notice = postMessage(responded, { ...command, payload: {
+      problemId: senderChannel(state, sender, impact.targetProblemId), recipientAgentId: sender,
+      content: 'Blocking response recorded for ' + id + ' in ' + impact.targetProblemId +
+        '. Review the response and discussion before clearing. Managed senders can use read_response.',
+    } });
+    if (!notice.ok) return notice;
+    return { ok: true, state: notice.state, events: [event, ...notice.events],
+      result: { impact: notice.state.impacts[id] as unknown as JsonValue } };
+  }
 
   const next = structuredClone(state);
   const updated = next.impacts[id] as ImpactV1;
@@ -749,12 +987,20 @@ export function apply(state: CellWorkspaceState | null, event: AppliedCellEvent)
       if (event.data.status !== undefined) problem.status = event.data.status as CellProblemStatus;
       if (event.data.resolution !== undefined) problem.resolution = event.data.resolution as string;
       if (event.data.output !== undefined) problem.output = event.data.output as Record<string, JsonValue>;
+      if (event.data.completion !== undefined) problem.completion = event.data.completion;
       problem.updatedAt = event.data.updatedAt as string;
       return next;
     }
     case 'message_posted': {
       const message = event.data.message as unknown as CellChannelMessage;
       (next.channels[event.data.problemId as string] ??= []).push(structuredClone(message));
+      return next;
+    }
+    case 'notice_delivery_recorded': {
+      const id = event.data.noticeId as string;
+      const row = next.impacts[id] ?? next.channels[event.data.problemId as string]?.find(m => m.id === id);
+      if (!row) throw new Error('No such notice for delivery observation');
+      row.delivery = structuredClone(event.data.delivery) as unknown as NoticeDelivery;
       return next;
     }
     case 'work_intent_declared': {
@@ -772,12 +1018,30 @@ export function apply(state: CellWorkspaceState | null, event: AppliedCellEvent)
       next.impacts[impact.impactId] = structuredClone(impact);
       return next;
     }
+    case 'impact_withdrawn': {
+      const impact = next.impacts[event.data.impactId as string];
+      if (!impact || impact.status !== 'pending' || impact.respondedAt) throw new Error('Unexpected impact withdrawal');
+      impact.status = 'withdrawn';
+      impact.withdrawnAt = event.data.withdrawnAt as string;
+      impact.withdrawnBy = event.data.withdrawnBy as string;
+      impact.withdrawalNote = event.data.withdrawalNote as string;
+      return next;
+    }
+    case 'impact_responded':
     case 'impact_acknowledged': {
       const impact = next.impacts[event.data.impactId as string];
       if (impact === undefined) throw new Error(`impact_acknowledged for unknown impact ${String(event.data.impactId)}`);
-      impact.status = 'acknowledged';
-      impact.disposition = event.data.disposition as ImpactV1['disposition'];
-      impact.acknowledgedAt = event.data.acknowledgedAt as string;
+      if (event.type === 'impact_responded') {
+        impact.respondedAt = event.data.respondedAt as string;
+      } else {
+        impact.status = 'acknowledged';
+        impact.acknowledgedAt = event.data.acknowledgedAt as string;
+        if (event.data.clearedBy) {
+          impact.clearedBy = event.data.clearedBy as string;
+          impact.clearanceNote = event.data.clearanceNote as string;
+        }
+      }
+      if (event.data.disposition !== undefined) impact.disposition = event.data.disposition as ImpactV1['disposition'];
       if (event.data.note !== undefined) impact.note = event.data.note as string;
       return next;
     }

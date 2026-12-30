@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { requireLoadedThread } from "./codex-session.mjs";
-import { connectHub } from "./hub.mjs";
-import { notifySession, watchSession } from "./project.mjs";
+import { watchBinding, watchSession } from "./project.mjs";
 
 async function readBinding(file, deadline) {
   for (;;) {
@@ -20,6 +19,9 @@ async function readBinding(file, deadline) {
 async function start() {
   const [host, arg] = process.argv.slice(2);
   if (host !== "claude" && host !== "codex") throw new Error("Expected a Claude or Codex session.");
+  // A broken monitor pipe rejects the pending write callback as well as
+  // emitting an error. Let the delivery loop retain and report the failure.
+  if (host === "claude") process.stdout.on("error", () => {});
   const fromHook = host === "codex" && arg === "--session-hook";
   const input = fromHook ? JSON.parse(readFileSync(0, "utf8"))
     : { cwd: process.cwd(), session_id: process.env.CLAUDE_CODE_SESSION_ID };
@@ -31,18 +33,14 @@ async function start() {
     return watchSession(host, input);
   }
 
-  const { url, workspaceId, agentId, threadId, appServer } = await readBinding(file, fromHook ? Infinity : Date.now() + 900_000);
+  const binding = await readBinding(file, fromHook ? Infinity : Date.now() + 900_000);
+  const { url, workspaceId, agentId, threadId, appServer } = binding;
   if (fromHook && input.session_id !== threadId) return;
   if (![url, workspaceId, agentId].every(value => typeof value === "string" && value.trim())) {
     throw new Error("A session binding needs url, workspaceId and agentId.");
   }
   if (host === "codex") await requireLoadedThread(appServer, threadId);
-  const { initialImpactCursor, impactPages } = connectHub(url);
-  const scope = { workspaceId, agentId };
-  const startCursor = await initialImpactCursor(scope);
-  for await (const page of impactPages(scope, startCursor)) {
-    await notifySession({ host, threadId, appServer }, page.impactIds);
-  }
+  await watchBinding(file, host, binding);
 }
 
 try {

@@ -1,5 +1,7 @@
 // Bundled by the host. Runs as SandVault's user, including the native
 // clients, their hooks, the stdio MCP adapter and every Git worktree action.
+import * as fs from "node:fs";
+import { linkPackages } from "./package-link.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { createConnection, createServer } from "node:net";
 import { once } from "node:events";
@@ -10,6 +12,7 @@ import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import { changePaths } from "../../packages/decision-wiki/src/core/targets.ts";
 import { inScope, path, serve, workerTools } from "./protocol.mjs";
+import { historyReasons, installWorkerHistory, protectWorkerHistory } from "./history.mjs";
 import { checkAuth, observeClaude } from "./clients.mjs";
 
 const [mode, first, second, third, fourth, fifth] = process.argv.slice(2);
@@ -38,6 +41,14 @@ async function hook(root, event) {
     const input = { event, session_id: raw.session_id, turn_id: raw.turn_id, tool_use_id: raw.tool_use_id,
       source: raw.session_start_kind ?? raw.source };
     if (event === "pre-tool-use") {
+      try { protectWorkerHistory(raw); }
+      catch (error) {
+        // Only the category crosses accounts. A missing or compromised
+        // supervisor response can never turn a local refusal into a permit.
+        const historyHold = error.message === historyReasons.restore ? "restore" : "history";
+        try { await request("hook", { ...input, historyHold }); } catch { /* still deny locally */ }
+        return send(deny(error));
+      }
       // Self paths are filtered using the authoritative host wiki config.
       const paths = { decisionsDir: "", wikiDir: "", stateDir: "" };
       input.paths = changePaths({ root, config: { paths } }, raw);
@@ -106,6 +117,7 @@ export function checkout({ root }, project, id, base, action) {
       git(tree, "branch", "--show-current") !== branch || git(tree, "rev-parse", "--path-format=absolute", "--git-common-dir") !== bare) {
     throw new Error("Worker checkout or branch mismatch.");
   }
+  if (action === "run") installWorkerHistory(tree, bare);
   const head = git(tree, "rev-parse", "HEAD");
   git(tree, "merge-base", "--is-ancestor", base, head);
   const dirty = !!git(tree, "status", "--porcelain");
@@ -113,21 +125,72 @@ export function checkout({ root }, project, id, base, action) {
   return { cwd: tree, head, dirty };
 }
 
-function snapshot(cwd) {
-  const { edits, writeScopes } = JSON.parse(readFileSync(0, "utf8"));
-  const git = (...args) => execFileSync("/usr/bin/git", ["--literal-pathspecs", ...args], { cwd, encoding: "utf8" });
-  const files = [...git("diff", "--no-renames", "--name-only", "-z", "HEAD").split("\0"),
-    ...git("ls-files", "--others", "--exclude-standard", "-z").split("\0")].filter(Boolean);
-  for (const file of files) {
+// Only an assigned private checkout can be collected. Preserve all prior
+// commits and a partially staged index. Return one complete change relative
+// to the pinned base, even if the worker accidentally made its own commits.
+export function snapshot(cwd, id, base, { edits, writeScopes, lastSnapshot }) {
+  const run = (args, options) => execFileSync("/usr/bin/git", ["--no-replace-objects", "--literal-pathspecs", ...args],
+    { cwd, encoding: "utf8", timeout: 20000, stdio: ["pipe", "pipe", "pipe"], ...options });
+  const git = (...args) => run(args);
+  const branch = "refs/heads/unicomplex/" + id;
+  const assigned = () => git("symbolic-ref", "HEAD").trim() === branch;
+  if (!/^[a-f0-9-]{36}$/.test(id) || !/^[a-f0-9]{40}$/.test(base) || !assigned()) {
+    throw new Error("Expected the assigned private worker branch.");
+  }
+  const head = git("rev-parse", "--verify", "HEAD").trim();
+  const ref = (kind, hash) => "refs/unicomplex/" + kind + "/" + id + "/" + hash;
+  const range = base + ".." + head;
+  if (head !== base) {
+    git("merge-base", "--is-ancestor", base, head);
+    if (git("rev-list", "--merges", range)) throw new Error("Worker history must be linear.");
+  }
+  const split = data => data.split("\0").filter(Boolean);
+  const names = ["--no-renames", "--no-ext-diff", "--no-textconv", "--name-only", "-z"];
+  const files = [...new Set([...split(git("diff", ...names, head)),
+    ...split(git("ls-files", "--others", "--exclude-standard", "-z"))])];
+  const staged = split(git("diff", "--cached", ...names, head));
+  const committed = head === base ? [] : split(git("log", "--format=", ...names, range));
+  for (const file of new Set([...files, ...staged, ...committed])) {
     if (!inScope(path.parse(file), writeScopes) || !edits.includes(file)) {
       throw new Error("Unreviewed file in guest checkout. " + file);
     }
   }
-  if (files.length) {
-    git("add", "-A", "--", ...files);
+  const pinned = hash => git("for-each-ref", "--format=%(objectname)", ref("attempts", hash)).trim() === hash;
+  const known = head !== base && pinned(head) && git("show", "-s", "--format=%P", head).trim() === base;
+  if (!files.length && !staged.length && (head === base || known)) return;
+  const original = git("write-tree").trim();
+  const dir = mkdtempSync("/tmp/uc-snapshot-");
+  let tree;
+  try {
+    // Nothing in the checkout or original index changes while we prepare.
+    const env = { ...process.env, GIT_INDEX_FILE: join(dir, "index") };
+    run(["read-tree", head], { env });
+    if (files.length) run(["add", "-A", "--", ...files], { env });
+    tree = run(["write-tree"], { env }).trim();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const oldTree = git("rev-parse", head + "^{tree}").trim();
+  const next = known && tree === oldTree ? head :
     git("-c", "user.name=Unicomplex worker", "-c", "user.email=worker@unicomplex.invalid",
-      "commit", "-qm", "Return SandVault worker changes for review");
+      "commit-tree", tree, "-p", base, "-m", "Return SandVault worker changes for review").trim();
+  const updates = [];
+  const pin = (kind, hash) => {
+    const name = ref(kind, hash);
+    const previous = git("for-each-ref", "--format=%(objectname)", name).trim();
+    if (previous && previous !== hash) throw new Error("Unexpected private worker ref.");
+    updates.push(previous ? "update " + name + " " + hash + " " + hash : "create " + name + " " + hash);
+  };
+  if (!known && head !== base && next !== head) {
+    pin(lastSnapshot === head ? "attempts" : "recovered", head);
   }
+  if (original !== tree && original !== oldTree) pin("index", original);
+  pin("attempts", next);
+  updates.push("update " + branch + " " + next + " " + head);
+  if (!assigned() || git("write-tree").trim() !== original) throw new Error("Worker index changed during review.");
+  run(["update-ref", "--stdin"], { input: updates.join("\n") + "\n" });
+  if (!assigned() || git("rev-parse", "HEAD").trim() !== next || !pinned(next) ||
+      git("show", "-s", "--format=%P", next).trim() !== base) throw new Error("Incomplete worker snapshot.");
+  if (git("write-tree").trim() !== original) throw new Error("Worker index changed after collection.");
+  if (tree !== original) git("read-tree", tree);
 }
 
 // This socket exists inside the guest for one turn. Only the supervisor's
@@ -137,7 +200,7 @@ async function run(cwd, clientCommand, codexSession) {
   const dir = mkdtempSync("/tmp/uc-worker-");
   const socket = join(dir, "rpc");
   const waiting = new Map();
-  let child, ended = false;
+  let child, packages, ended = false;
   const cancel = () => {
     ended = true;
     if (child?.pid && child.exitCode === null) {
@@ -176,8 +239,9 @@ async function run(cwd, clientCommand, codexSession) {
       waiting.get(reply.id)?.end(line + "\n");
       waiting.delete(reply.id);
     });
-    const { client, session, resume, prompt } = config;
-    const { bin, args, config: codex } = await clientCommand({ client, session, resume, cwd, script: process.argv[1], socket });
+    const { client, session, resume, prompt, readOnly } = config;
+    packages = linkPackages(fs, cwd, config.modules, true);
+    const { bin, args, config: codex } = await clientCommand({ client, session, resume, readOnly, cwd, script: process.argv[1], socket });
     if (ended) throw new Error("Worker stopped.");
     child = spawn(bin, args, { cwd, detached: true, env: { ...process.env, PWD: cwd, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } });
     const closed = once(child, "close");
@@ -205,17 +269,19 @@ async function run(cwd, clientCommand, codexSession) {
     lines.close();
     process.stdin.destroy();
     rmSync(dir, { recursive: true, force: true });
+    packages?.(true);
   }
 }
 
 export async function guestMain(clientCommand, codexSession) {
+  if (mode === "deny-write") return send(deny(new Error("Read-only investigation. Use read_source.")));
   if (mode === "hook") return hook(second, third);
   if (mode === "mcp") return serve("unicomplex_worker", workerTools, request);
   const who = identity(first);
   if (mode === "probe") return send({ ...who, client: second, version: checkAuth(second) });
   const work = checkout(who, second, third, fourth, mode);
   if (mode === "snapshot") {
-    snapshot(work.cwd);
+    snapshot(work.cwd, third, fourth, JSON.parse(readFileSync(0, "utf8")));
     return send({ ...who, ...checkout(who, second, third, fourth, false) });
   }
   if (mode === "run") return run(work.cwd, clientCommand, codexSession);

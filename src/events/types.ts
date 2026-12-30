@@ -25,7 +25,7 @@ export type HubEventType =
   | 'work_intent_declared'
   | 'work_change_recorded'
   | 'impact_detected'
-  | 'impact_acknowledged';
+  | 'impact_responded' | 'impact_withdrawn' | 'impact_acknowledged' | 'notice_delivery_recorded';
 
 /**
  * Events bridged from the in-process ThoughtEmitter. One type covers all three
