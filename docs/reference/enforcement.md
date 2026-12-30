@@ -45,10 +45,11 @@ does not isolate either file. This is why the reviewer needs separation
 even though the worker cannot read a host key. The host can launch a
 new shell in a profile it owns. Trust in the host operator is explicit.
 
-The verifier accepts only a challenge, an inspection request, a specific
-Git permit request or the finalization of an existing inspection. It
-accepts no command strings, public keys, measurements, reviewer endpoints
-or verdicts from the applicant. The guest checks the native application
+The verifier accepts a binding challenge, a saved plan ID for coverage
+review, an inspection, renewal, publication check, a specific Git permit
+request or finalization of an existing inspection. It accepts no shell
+commands, public keys, measurements, reviewer endpoints or verdicts
+from the applicant. The guest checks the native application
 signatures. Both reviewers must approve, one after the other, if the
 operator has no independently authenticated family binding. An approval
 covers the exact staged tree. The service reads the final commit bytes,
@@ -251,6 +252,11 @@ or an agent statement cannot supply an approval.
 ## Managed sessions
 
 The supervisor takes `--request /private/path` after the project directory.
+Startup requires a valid managed verifier pin. A missing or invalid pin
+stops the managed supervisor. With a valid deployment, a missing approved
+application holds ordinary writes and leaves read-only investigation
+available. Worker status names the missing setup. Restart the supervisor
+after repairing the private policy.
 For ordinary language, configure trusted `applications` in the private
 policy, for example `"applications": [["node", "checkout.cjs", "declined"]]`.
 The worker cannot choose an executable. The verifier exports the reviewed
@@ -272,6 +278,64 @@ measurements against the reconstructed tree before requesting review.
 Both reviewer criteria must be strong and cite the packet. The cell checks
 the signed update independently. A worker resolution is separate from a
 product acceptance.
+
+### Observing a command
+
+For “Running node greet.mjs prints hello”, the private policy must already
+allow `["node", "greet.mjs"]` in `applications`. Copy the exact arguments
+from `managed_outcome`. Supply the current `pin` and the following `checks`
+array to `propose_checks` before the first write assignment.
+
+```json
+[
+  {
+    "id": "line-1",
+    "method": "program",
+    "argv": ["node", "greet.mjs"],
+    "scope": ["greet.mjs"],
+    "weak": "nonempty-stdout",
+    "expected": "hello\n",
+    "nearMissOutput": "jello\n",
+    "positive": [{"path": "greet.mjs", "text": "console.log(\"hello\");\n"}],
+    "nearMiss": [{"path": "greet.mjs", "text": "console.log(\"jello\");\n"}]
+  }
+]
+```
+
+Each example starts from the same committed base. Use a full UTF-8 text
+replacement, `null` to remove a file, or an empty array for the unchanged
+base. Only the example trees receive those edits. An optional
+`"absent": ["config.json"]` removes that input from **every** observation,
+including candidates. To check both missing and present config files,
+submit consecutive entries with the same source line ID and different
+input conditions. Use `{"id":"line-2","method":"builtin"}` to retain an
+existing mandatory observation on another line. Cover every nonblank
+source line in order. Limit the plan to eight program observations and
+128 KiB of proposals.
+
+The host exports committed files to the default vault. It keeps the
+comparison, plan, labels and expected values private. The approved program
+receives its arguments and its own files. The host checks the entire UTF-8
+stdout including final newlines. Each example must exit zero and produce
+its own declared stdout. Both must satisfy `exit-zero` or, for a stronger
+contrast, `nonempty-stdout`. A crash, timeout, unexpected failure, identical
+input or incorrect output keeps the plan held. A candidate must produce
+the exact expected output on a clean exit.
+
+Before dispatch the verifier reads the saved pin, reconstructs the
+source and controls from the private mirror, and requires independent
+review of coverage and contrast. The host retains this signed judgment
+in `plan_reviews` separately from trials. If the proposing family is
+unbound, both native providers must agree. A refusal or missing review
+keeps implementation held. Inspect `gaps` and `coverage.findings`, then
+resubmit repaired examples with the current pin. Each proposal and
+restart creates a fresh pin with fresh trials and a new review. The
+verifier repeats every measurement independently before reviewing an
+output. The plan review cannot grant a completion or a Git permit.
+
+This observation measures stdout. It cannot prove a screen became easier
+to read, a remote recipient received a message or an external side
+effect occurred. Report the exact unmeasured clause and leave it held.
 
 ### Recovering a finished worker
 

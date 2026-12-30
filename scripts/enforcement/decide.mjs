@@ -11,6 +11,7 @@ import { managedEvaluator } from "../acceptance/runner.mjs";
 import { candidate, commitBytes, verified } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { commitId, currentMain, delta, oid, ownerBase, publishedReviews, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
 import { exercise, measureManaged } from "./observer.mjs";
+import { reviewPlan } from "./coverage.mjs";
 import { acceptedResult, settingsId, retainedProof } from "./review-proof.mjs";
 
 const id = z.string().min(1).max(768);
@@ -41,6 +42,7 @@ const inspect = z.strictObject({
 });
 const action = z.discriminatedUnion("method", [
   inspect,
+  z.strictObject({ method: z.literal("coverage"), pin: z.string().uuid() }),
   z.strictObject({ method: z.literal("renew"), reviewId: z.string().uuid() }),
   z.strictObject({ method: z.literal("publication") }),
   z.strictObject({ method: z.literal("binding"), challenge: z.string().uuid() }),
@@ -163,7 +165,9 @@ export function decisions(authority) {
     if (!await trustedBase(hub, q)) hold();
     const packet = snapshot({ ...policy, base: q.base }, q, fact.scopes, state => {
       if (managed && commitId(state.dir, c.commit, q.tree, q.base) !== c.revision) hold();
-      const observations = managed ? measureManaged(policy, state, c.plan) : exercise(policy, state);
+      const observations = managed ? measureManaged(policy, state, c.plan, {
+        authority, pin: c.pin, prior: renewal?.original,
+      }) : exercise(policy, state);
       if (!observations.length || (c.kind === "report" && observations.length !== 1)) hold();
       const revision = managed ? c.revision : c.kind === "report" ? q.base : q.tree;
       const evidence = { base: q.base, tree: q.tree, revision, observations, ...(managed && { manifestId: c.plan.manifestId }) };
@@ -210,6 +214,14 @@ export function decisions(authority) {
       workspaceId: policy.workspaceId, teamRunId: policy.teamRunId, hub: policy.hub, base: policy.base,
       ...(policy.managedSource && { supervisor: policy.supervisor, sourceId: digest(policy.managedSource) }) });
     const hub = connectHub(policy.hub, authority.token());
+    if (q.method === "coverage") {
+      if (!policy.supervisor || !policy.managedSource) hold();
+      const who = { agentId: policy.supervisor, workspaceId: policy.workspaceId };
+      return reviewPlan(authority, q.pin, async base => {
+        if (!oid.safeParse(base).success || !await trustedBase(hub, { ...who, base }) ||
+            (await hub.attention(who)).some(i => i.severity === "blocking")) hold();
+      });
+    }
     if (q.method === "inspect") return review(hub, q);
     const row = db.prepare("SELECT body, seal FROM inspections WHERE id=?").get(q.reviewId);
     if (!row) hold();

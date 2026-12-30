@@ -97,8 +97,14 @@ export async function connectProject(cwd) {
   if (realpathSync(cwd) !== project.worktree || !project.id) throw new Error("Select an enrolled project root.");
   const actor = await supervisorSession(cwd);
   const enrollment = managedEnrollment(project);
-  if (enrollment && (enrollment.supervisor !== actor.agentId || enrollment.workspaceId !== actor.workspaceId ||
-      !authority(cwd).managed)) throw new Error("Managed supervisor or verifier binding changed.");
+  if (enrollment) {
+    if (enrollment.supervisor !== actor.agentId || enrollment.workspaceId !== actor.workspaceId) {
+      throw new Error("Managed supervisor binding changed.");
+    }
+    let deployment;
+    try { deployment = authority(cwd); } catch { /* Report the missing or invalid pin below. */ }
+    if (!deployment?.managed) throw new Error("No valid managed verifier for this project. Check managed setup and the verifier pin.");
+  }
   if (actor.url !== url || actor.teamRunId !== project.id) throw new Error("Project binding changed.");
   // Use the same authenticated Hub handler via its data-only transport.
   // Code Mode clips large results, including otherwise valid event pages.

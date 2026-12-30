@@ -5,7 +5,9 @@ import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const previousCommit = "99239f68d27d423d3d784598cae8bef01994d0f3";
+// This is the last collector before program observations, with a verifier
+// that can actually parse managed inspections.
+export const previousCommit = "c880c58970178886bdad5552549956f083b1de89";
 
 export async function previousInstallation(root) {
   const cwd = join(import.meta.dirname, "../..");

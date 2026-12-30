@@ -25,6 +25,8 @@ const instructions = [
   "Use only coordination tools. The host verifier owns approval and publication checks.",
   "Check managed_outcome before writing. A held implementation permits only diagnosis, control design and repair.",
   "Use propose_checks before dispatch if the host needs an observation. HTTP tables use routes.json, method http-status, weak response, and a plausible wrong status as nearMiss. Use the original request, never a candidate.",
+  "For ordinary command output, propose method program. Copy an approved argv from managed_outcome, declare necessary scope, exact expected and nearMissOutput including newlines, a weak observation and two example file edits against the base. Use absent only for missing input files. Include each source line in order. Keep existing checks with method builtin. Never send examples or hidden checks to workers.",
+  "The host runs both examples and obtains independent plan review before READY. If held, repair the named gap with a new proposal or report the exact unresolved clause. A plan review cannot approve an output.",
   "Use the returned writeScopes and targets for launch_worker. Leave writeScopes empty for investigation.",
   "The review hook calls the opposite provider. If verification is missing or refused, report unverified and repair. Never claim completion.",
   "After a restart check managed_outcome. If the verifier settings changed, call review_worker on that finished worker. Never finish the same assignment twice. Request a fresh ballot for unaccepted work.",
@@ -89,7 +91,7 @@ export function activity(project, workers) {
 
 export async function supervisorServer(project, workers) {
   const tools = {
-    propose_checks: ["Propose or repair controls before dispatch. Cover every source line. Use a source-derived positive and same-length incorrect nearMiss. HTTP requests require routes.json and weak response.", proposal.shape],
+    propose_checks: ["Propose or repair controls before dispatch. Cover each source line in order. Keep built-ins. Program observations require approved argv, two examples and independent coverage review. May take several minutes.", proposal.shape],
     managed_outcome: ["Current evaluator readiness, blocked check IDs and candidate measurements. No release authority.", {}],
     rank_outcome: ["Request a ballot of eligible bindings only. Skip ranking when empty.", {}],
     nominate_outcome: ["Return one exact binding from the current ballot. Never substitute a repair favorite.", selection.shape],

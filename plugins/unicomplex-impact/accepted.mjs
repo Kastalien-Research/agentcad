@@ -75,7 +75,7 @@ export function acceptedParent(state, pub, project, problem, revision, targetId)
         claim.agentId !== problem.assignedTo || claim.update.problemId !== problem.id ||
         claim.supervisor !== project.agentId || claim.update.status !== "resolved" ||
         out.revision !== revision || !equal(problem.output, out) || claim.reviewId !== out.reviewId) return false;
-    const receipt = validate(state, claim, problem.completion.signature, undefined, true);
+    const receipt = validate(state, claim, problem.completion.signature, undefined, true, { pub });
     return receipt.approval.targetId === targetId;
   } catch { return false; }
 }
@@ -95,6 +95,52 @@ export function requireEvaluator(origin, current, currentReview, claim, out, a) 
       r.evaluator === current.evaluator && r.collector === current.collector,
     "Evaluator or collector changed. Use review_worker on the finished worker for a new review.");
   }
+}
+
+// Program examples already include a clean, specifically wrong output.
+// Built-in checks also require a separate same-cardinality substitution.
+export const rolesFor = check => check.method === "program" ? ["good", "bad"] : ["good", "bad", "substitution"];
+
+export function calibratedControls(checks, controls) {
+  if (!checks.length || controls.length !== checks.reduce((n, c) => n + rolesFor(c).length, 0) ||
+      new Set(controls.map(row => row.observation.trial)).size !== controls.length) return false;
+  return checks.every(c => {
+    const rows = controls.filter(row => row.check === c.id);
+    if (c.method === "program" && rows[0]?.wire?.inputId === rows[1]?.wire?.inputId) return false;
+    return rolesFor(c).every(role => {
+      const test = rows.find(row => row.role === role);
+      if (!test?.weakPassed || !equal(test.expected, c.expected)) return false;
+      const o = test.observation;
+      if (o.by !== "runner" || o.basis !== "external") return false;
+      if (c.method === "program" && (test.wire?.exit !== 0 || !test.wire.inputId ||
+          test.wire.entry !== c.path || !equal(test.wire.argv, c.argv))) return false;
+      if (role === "good") return o.value === "PASS" && o.reason === null && equal(test.actual, c.expected);
+      if (o.value !== "FAIL") return false;
+      return role === "bad" ? o.reason === (c.negativeCode ?? "missing") &&
+        equal(test.actual, c.method === "program" ? c.negative : c.expected.slice(0, c.omit)) :
+        o.reason === "mismatch" && test.actual.length === c.expected.length && !equal(test.actual, c.expected);
+    });
+  });
+}
+
+// This is a judgment about scope and contrasts only. It cannot serve as
+// direct-use evidence, a completion, a nomination or a publication grant.
+export function coverageReview(db, pub, plan, subject) {
+  const row = db.prepare("SELECT envelope FROM plan_reviews WHERE pin=?").get(plan.pin);
+  if (!row) return;
+  const record = verified(pub, JSON.parse(row.envelope));
+  const manifest = JSON.parse(plan.manifest);
+  requireFact(record.version === "uc.coverage/1" && record.pin === plan.pin &&
+    record.sourceId === hash(manifest.source) && record.sourceId === plan.source &&
+    record.manifestId === hash(manifest) && record.base === manifest.base && record.controlsId === plan.controls &&
+    Object.entries(subject).every(([key, value]) => value === record[key]) &&
+    record.reviews.length > 0 && record.reviews.every(r => r.revision === record.manifestId &&
+      r.provider !== r.implementer && r.session && r.runId) &&
+    (record.approved === false || (record.approved === true && record.reviews.every(r => r.approved === true) &&
+      (record.familyPinned ? record.reviews.length === 1 :
+        ["claude", "codex"].every(provider => record.reviews.some(r => r.provider === provider))))),
+  "Invalid plan coverage review.");
+  return record;
 }
 
 function validate(state, claim, signature, inspection, historical, currentReview) {
@@ -133,19 +179,17 @@ function validate(state, claim, signature, inspection, historical, currentReview
     const facts = (id, pin = selected.pin) => trials.all(pin, id).map(v => JSON.parse(v.evidence));
     const calibrated = p => {
       const controls = facts(null, p.pin);
-      return p.controls === hash(controls) && controls.length === saved.checks.length * 3 &&
-        saved.checks.every(c => ["good", "bad", "substitution"].every(role => {
-          const test = controls.find(row => row.check === c.id && row.role === role);
-          if (!test?.weakPassed || !equal(test.expected, c.expected)) return false;
-          const o = test.observation;
-          if (o.by !== "runner" || o.basis !== "external") return false;
-          if (role === "good") return o.value === "PASS" && o.reason === null && equal(test.actual, c.expected);
-          if (o.value !== "FAIL") return false;
-          return role === "bad" ? o.reason === (c.negativeCode ?? "missing") &&
-            equal(test.actual, c.expected.slice(0, c.omit)) :
-            o.reason === "mismatch" && test.actual.length === c.expected.length && !equal(test.actual, c.expected);
-        }));
+      return p.controls === hash(controls) && calibratedControls(saved.checks, controls);
     };
+    if (saved.checks.some(c => c.method === "program")) {
+      const context = { supervisor: actor, workspaceId: claim.workspaceId, teamRunId: claim.teamRunId };
+      for (const pin of new Set([plan.pin, a.pin])) {
+        const original = db.prepare("SELECT * FROM plans WHERE pin=?").get(pin);
+        requireFact(original && original.manifest === plan.manifest && calibrated(original) &&
+          coverageReview(db, currentReview?.pub, original, context)?.approved === true,
+        "The signed plan review is missing or changed.");
+      }
+    }
     requireFact(plan.inventory && calibrated(plan), "Acceptance controls changed.");
     requireFact(active.inventory === plan.inventory && calibrated(active),
       "Current controls failed or were withdrawn.");

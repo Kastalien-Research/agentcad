@@ -5,11 +5,13 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual as equal } from "node:util";
 import { inScope, path } from "../workers/protocol.mjs";
-import { collectDeletion, collectFile, digest, fileRequest, original, readTree, revision } from "./files.mjs";
-import { collectStatus, proposal, resolveProposal } from "./proposals.mjs";
-import { bindWorkload, collectWorkload } from "./workload.mjs";
+import { collectDeletion, collectFile, digest, original, readTree, revision } from "./files.mjs";
+import { collectStatus, proposal, requestAt, resolveProposal } from "./proposals.mjs";
+import { collectWorkload } from "./workload.mjs";
+import { collectProgram, programWeak } from "./program.mjs";
 import { decide, selection } from "./policy.mjs";
-import { availableDestination } from "../../plugins/unicomplex-impact/accepted.mjs";
+import { availableDestination, calibratedControls, rolesFor } from "../../plugins/unicomplex-impact/accepted.mjs";
+import { observationSetup, planJudgment } from "../enforcement/coverage.mjs";
 
 const json = JSON.stringify;
 const unknown = { value: "UNKNOWN", reason: null };
@@ -25,6 +27,7 @@ function compare({ expected, actual }) {
 const managedAdapters = Object.freeze({
   collect(check, context) {
     switch (check.method) {
+      case "program": return collectProgram(check, context);
       case "http-status": return collectStatus(check, context);
       case "archive": case "trace": return collectWorkload(check, context);
       case "git-utf8": return collectFile(check, context);
@@ -80,6 +83,7 @@ function substitute(check) {
 // extra substitution catches an evaluator checking only result cardinality.
 function weak(check, actual, wire) {
   if (!Array.isArray(actual)) return false;
+  if (check.method === "program") return programWeak(check, actual, wire);
   if (check.method === "http-status") return actual[0] === check.destination && !!wire?.httpVersion &&
     Number.isSafeInteger(wire.status) && wire.method + " " + wire.path === check.destination;
   return equal(actual.slice(0, check.omit), check.expected.slice(0, check.omit));
@@ -91,10 +95,11 @@ function trial(collect, evaluate, check, context, seq, role) {
   const { expected, id } = check;
   let actual = null, result = unknown, supported = false, wire;
   try {
-    const stimulus = role === "bad" ? expected.slice(0, check.omit) :
+    const stimulus = role === "bad" ? (check.negative ?? expected.slice(0, check.omit)) :
       role === "substitution" ? substitute(check) : role === "good" ? expected : undefined;
-    const readback = collect(structuredClone(check), { ...context, stimulus: structuredClone(stimulus) });
-    if (["http-status", "archive", "trace"].includes(check.method)) ({ actual, wire } = readback);
+    const readback = collect(structuredClone(check), check.method === "program" ?
+      { ...context, role } : { ...context, stimulus: structuredClone(stimulus) });
+    if (["program", "http-status", "archive", "trace"].includes(check.method)) ({ actual, wire } = readback);
     else actual = readback ?? null;
     supported = Array.isArray(actual) && (!role || (equal(actual, stimulus) && weak(check, actual, wire)));
     if (supported) result = evaluate(structuredClone({ expected, actual }));
@@ -117,10 +122,11 @@ function transaction(db, fn) {
   } catch (error) { db.exec("ROLLBACK"); throw error; }
 }
 
-export function runner(project, workers) {
+export function runner(project, workers, replay) {
   const db = new DatabaseSync(join(project.state, "acceptance.sqlite"));
   db.exec(`
     CREATE TABLE IF NOT EXISTS plans(pin TEXT PRIMARY KEY, manifest TEXT, source TEXT, inventory TEXT, controls TEXT);
+    CREATE TABLE IF NOT EXISTS plan_reviews(pin TEXT PRIMARY KEY, envelope TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS trials(pin TEXT, attempt TEXT, evidence TEXT);
     CREATE INDEX IF NOT EXISTS lookup ON trials(pin, attempt);
     CREATE TABLE IF NOT EXISTS attempts(pin TEXT, worker TEXT, binding TEXT, seal TEXT);
@@ -135,12 +141,7 @@ export function runner(project, workers) {
     if (!args) return structuredClone(project.request?.() ?? null);
     const source = original(args[1], project.cwd);
     if (digest(source) !== args[2]) return null;
-    const base = revision(project.cwd);
-    const request = fileRequest(source);
-    const absent = request.checks.filter(c => c.method === "git-delete" &&
-      readTree(project.cwd, base, c.path) === null).map(c => c.path);
-    if (absent.length) request.absentDeletes = absent;
-    return bindWorkload(project.cwd, { ...request, base });
+    return requestAt(project.cwd, source, revision(project.cwd));
   };
   const resolve = () => {
     try { return configured(); } catch { return null; }
@@ -163,7 +164,7 @@ export function runner(project, workers) {
         } catch { /* An unsupported proposal must be repaired before use. */ }
       }
     }
-    current = generation(project, workers, db, manifest, adapters, () => equal(resolve(), initial));
+    current = generation(project, workers, db, manifest, adapters, () => equal(resolve(), initial), replay);
   }
   catch (error) { db.close(); throw error; }
   function propose(raw) {
@@ -171,7 +172,7 @@ export function runner(project, workers) {
     if (!args || !initial || pin !== current.pin || current.locked() || !equal(resolve(), initial)) stale();
     const updated = resolveProposal(project.cwd, initial, checks);
     if (updated.base !== initial.base) stale();
-    current = generation(project, workers, db, updated, adapters, () => equal(resolve(), initial));
+    current = generation(project, workers, db, updated, adapters, () => equal(resolve(), initial), replay);
     return current.outcome();
   }
   return {
@@ -186,7 +187,7 @@ export function runner(project, workers) {
   };
 }
 
-function generation(project, workers, db, manifest, adapters, unchanged) {
+function generation(project, workers, db, manifest, adapters, unchanged, replay) {
   const pin = randomUUID();
   const { source, checks = [], scope } = manifest ?? {};
   const { collect, evaluate = compare } = adapters;
@@ -210,16 +211,23 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
     if (requireAdmission && admitted.get(w) !== assignment(w)) return "No current admission for this assignment.";
   }
   const bound = w => !mismatch(w);
-  const inventory = json(checks.map(c => [c.id, c.span, c.path, c.destination, c.window, c.population, c.expected]));
+  const program = checks.some(c => c.method === "program");
+  const setup = program ? observationSetup(project, manifest, replay) : undefined;
+  const inventory = json(checks.map(c => c.method === "program" ? c :
+    [c.id, c.span, c.path, c.destination, c.window, c.population, c.expected]));
   const previous = db.prepare("SELECT inventory FROM plans WHERE source=? AND inventory IS NOT NULL LIMIT 1").get(identity);
   // After a deletion reaches HEAD, repeat the known plan's controls for
   // publication. An absent target can never admit another implementation.
   const absent = !!manifest?.absentDeletes?.length;
-  const calibrate = !!manifest && valid(manifest) && (previous ? previous.inventory === inventory : !absent);
+  // The original source cannot change. A program proposal can be repaired
+  // before use. Every repair seals a new inventory and needs fresh review.
+  const calibrate = !!manifest && valid(manifest) && !setup?.reason &&
+    (previous?.inventory === inventory || (!absent && (program || !previous)));
   const complete = calibrate && !absent;
   const provenance = json({ workspace: project.workspaceId, team: project.teamRunId, checkout: project.cwd,
     ...fingerprints(evaluate, collect),
-    cut: calibrate ? 3 * checks.length + 1 : 1 });
+    ...(program && { settings: setup.settings }),
+    cut: calibrate ? checks.reduce((n, c) => n + rolesFor(c).length, 1) : 1 });
   db.exec("CREATE TABLE IF NOT EXISTS generations(pin TEXT PRIMARY KEY, provenance TEXT)");
   const insert = db.prepare("INSERT INTO trials VALUES (?,?,?)");
   const rows = attempt => db.prepare("SELECT evidence FROM trials WHERE pin=? AND attempt IS ? ORDER BY rowid")
@@ -231,8 +239,11 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
     db.prepare("INSERT INTO generations VALUES (?,?)").run(pin, provenance);
     const controls = [];
     if (calibrate) for (const check of checks) {
-      for (const role of adapters.reverse ? ["bad", "good", "substitution"] : ["good", "bad", "substitution"]) {
-        const evidence = trial(collect, evaluate, check, {}, ++seq, role);
+      const roles = rolesFor(check);
+      if (adapters.reverse) [roles[0], roles[1]] = [roles[1], roles[0]];
+      for (const role of roles) {
+        const context = check.method === "program" ? { policy: setup.policy, dir: project.cwd, revision: manifest.base } : {};
+        const evidence = trial(collect, evaluate, check, context, ++seq, role);
         insert.run(pin, null, json(evidence));
         controls.push(evidence);
       }
@@ -249,6 +260,7 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
     return complete && saved?.pin === pin && saved.source === identity && saved.inventory === inventory &&
       db.prepare("SELECT provenance FROM generations WHERE pin=?").get(pin)?.provenance === provenance &&
       saved.manifest === json(manifest) && saved.controls === seal &&
+      (!program || observationSetup(project, manifest, replay).settings === setup.settings) &&
       adapters.collect === collect && (adapters.evaluate ?? compare) === evaluate && unchanged();
   }
 
@@ -256,13 +268,27 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
     const candidates = [], controls = [], results = [];
     const evidence = rows(null);
     if (packet) packet.controls = evidence;
-    if (current() && digest(evidence) === seal) {
-      for (const { id } of checks) {
+    let ready = current() && digest(evidence) === seal;
+    if (program) {
+      const coverage = { state: "held" };
+      if (packet) packet.coverage = coverage;
+      if (ready && calibratedControls(checks, evidence)) {
+        try {
+          const review = planJudgment(db, pin, manifest, setup, replay);
+          coverage.state = !review ? "pending" : review.approved ? "approved" : "refused";
+          if (review) {
+            coverage.providers = review.reviews.map(r => r.provider);
+            coverage.findings = review.reviews.flatMap(r => r.findings).map(s => s.slice(0, 1200));
+          }
+        } catch { coverage.state = "invalid"; }
+      }
+      ready = coverage.state === "approved";
+    }
+    if (ready) {
+      for (const check of checks) {
+        const { id } = check;
         const pair = evidence.filter(r => r.check === id);
-        const sameSize = pair.find(r => r.role === "substitution");
-        if (!sameSize?.weakPassed || sameSize.actual.length !== sameSize.expected.length ||
-            sameSize.observation.basis !== "external" || sameSize.observation.value !== "FAIL" ||
-            sameSize.observation.reason !== "mismatch") continue;
+        if (!calibratedControls([check], pair)) continue;
         controls.push({ pin, check: id, good: pair.find(r => r.role === "good").observation,
           bad: pair.find(r => r.role === "bad").observation });
       }
@@ -285,10 +311,35 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
   }
 
   function outcome() {
-    const result = decide(snapshot());
-    const gaps = checks.filter(c => !c.expected).map(c => ({ id: c.id, span: c.span }));
+    const packet = {};
+    const result = decide(snapshot(packet));
+    const unresolved = checks.some(c => !c.expected);
+    const configuration = setup ?? (unresolved && project.sourceArgs && observationSetup(project, manifest, replay));
+    const { coverage } = packet;
+    const gaps = [];
+    for (const c of checks) {
+      let reason;
+      if (!c.expected) {
+        reason = "No independent observation for this clause. Propose a supported check or report this gap.";
+        if (configuration?.reason) reason += " " + configuration.reason;
+      } else if (c.method === "program" && result.preflight !== "READY") {
+        const pair = packet.controls.filter(row => row.check === c.id);
+        const error = pair.find(row => ["ERROR", "TIMEOUT"].includes(row.observation.value));
+        if (setup.reason) reason = setup.reason;
+        else if (error) reason = error.role + " example " +
+          (error.observation.value === "TIMEOUT" ? "timed out." : "did not complete successfully.");
+        else if (pair.length !== 2) reason = "Both example executions are required.";
+        else if (pair.some(row => !row.weakPassed)) reason = "Both examples must satisfy the weaker observation.";
+        else if (!calibratedControls([c], pair)) reason = "Examples did not produce the distinct, declared clean outputs.";
+        else if (coverage.state === "pending") reason = "Waiting for independent review of source coverage.";
+        else if (coverage.state === "refused") reason = "Coverage review refused. Repair the proposal using the findings.";
+        else reason = "Source, controls, settings or signed plan review unavailable or changed.";
+      }
+      if (reason) gaps.push({ id: c.id, span: [...c.span], text: source.slice(...c.span), reason });
+    }
     const ready = result.preflight === "READY";
-    return { pin, ...result, gaps,
+    return { pin, ...result, gaps, ...(coverage && { coverage }),
+      ...(configuration?.applications && { applications: structuredClone(configuration.applications) }),
       writeScopes: ready ? [...scope] : [],
       targets: ready ? checks.map(({ id, path, destination }) => ({ id, path, destination })) : [] };
   }
@@ -303,11 +354,14 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
   function measure(w, review) {
     if (!bound(w) || !w.writeScopes.length || w.reviewed !== review.head || outcome().preflight !== "READY") return;
     const candidate = { id: w.id, revision: review.head, attempt: randomUUID(), start: ++seq };
-    const read = file => readTree(review.repository ?? (review.bundle ? dirname(review.bundle) : project.cwd), review.head, file);
+    const dir = review.repository ?? (review.bundle ? dirname(review.bundle) : project.cwd);
+    const read = file => readTree(dir, review.head, file);
     const proofs = transaction(db, () => {
       const records = [];
       for (const check of checks) {
-        const evidence = trial(collect, evaluate, check, { revision: review.head, read }, ++seq, null);
+        const context = check.method === "program" ? { dir, revision: review.head, policy: setup.policy } :
+          { revision: review.head, read };
+        const evidence = trial(collect, evaluate, check, context, ++seq, null);
         insert.run(pin, candidate.attempt, json(evidence));
         records.push(evidence);
       }

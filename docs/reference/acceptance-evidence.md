@@ -73,7 +73,7 @@ for its old format and rejected a changed copy for its signature. The
 export contains no current signed inspection. The test makes no new
 approval and cannot establish current product acceptance.
 
-With commit `99239f6` available locally, run
+With commit `c880c58` available locally, run
 `node scripts/acceptance/verify-update.mjs`. It loads the earlier runner
 from that exact Git archive and compares its persisted collector and
 evaluator with this installation. The same runner matched on restart.
@@ -125,10 +125,27 @@ database and requires an identical manifest. If an operator supplies
 a runner verdict. The loopback run also refused a changed status in the
 proposal, a different manifest and a missing proposal.
 
-An approved application can provide additional direct observations. It
-cannot qualify a missing check. A free-form requirement without a supported
-independent observation remains held, even if an application prints output
-and a reviewer would approve it.
+### Ordinary requests and controls
+
+An ordinary request starts on hold. `managed_outcome` reports the source
+line, its exact text and why the runner cannot measure it. For a command
+whose required effect is observable on stdout, the orchestrator can use
+[`propose_checks`](enforcement.md#observing-a-command) to supply examples
+before dispatch. The host observes the same invocation on both examples
+and on each candidate. A separate signed review compares the proposed
+coverage with the original request. An empty result, a successful process
+alone or an approval without the required observations cannot qualify work.
+
+On `5b9ff03` the built-in runner held the missing-config request and the
+proposal schema refused a program observation. The verifier also rejected
+managed inspections during schema validation, including inspections with
+no proposed checks. The wire diagnostic exercises strict input parsing
+across the two schema versions. The program diagnostic uses a disposable
+Git repository, a reconstructed tree and fixed local Node examples. It
+checks the crashing baseline, the two clean outputs, plan identity,
+retained mandatory clauses and an unavailable verifier. Run
+`node --test --test-concurrency=1 scripts/acceptance/{program,measurement-plan}.test.mjs`.
+These diagnostics do not exercise signed reviews or live vaults.
 
 ## Subsequent observations
 

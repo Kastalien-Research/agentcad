@@ -84,22 +84,43 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     if (!w) throw new Error("Unknown worker in this checkout.");
     return w;
   };
-  let closing = false, publishing;
+  let closing = false, publishing, reviewingPlan, unavailablePin;
+  function ensurePlanReview(result = gate.outcome()) {
+    if (closing || result.coverage?.state !== "pending" || unavailablePin === result.pin) return;
+    if (reviewingPlan) return reviewingPlan;
+    const pin = result.pin;
+    return reviewingPlan = release.reviewPlan(pin).catch(() => {
+      // Avoid retry loops on status polls and automatic wakes. A new
+      // proposal, even with the same controls, requests a fresh review.
+      unavailablePin = pin;
+    }).finally(() => { reviewingPlan = undefined; });
+  }
+  function propose(input) {
+    if (closing || publishing || reviewingPlan || recovery) throw new Error("Wait for the current supervisor operation.");
+    const result = gate.propose(input);
+    const review = ensurePlanReview(result);
+    return review ? review.then(outcome) : result;
+  }
   function held(w) {
     if (!w.writeScopes.length || gate.ready(w)) return false;
     w.status = "held";
-    const { blocked, gaps } = gate.outcome();
-    w.error = "Implementation held. Check the host source, scope and evaluator controls.";
+    const { blocked, gaps } = outcome();
+    w.error = "Implementation held. " + (gaps[0]?.reason ?? "Check the host source, scope and evaluator controls.");
     w.blocked = gaps.length ? gaps.map(g => g.id) : blocked;
     return true;
   }
   async function turn(w, message, signal) {
     const store = () => save(w);
     await project.verify();
+    if (w.writeScopes.length) {
+      await ensurePlanReview();
+      signal.throwIfAborted();
+      if (gate.outcome().preflight !== "READY" && held(w)) return;
+    }
     await release.prepareDestination(w);
     signal.throwIfAborted();
-    const who = sv.probe(w.client);
     if (held(w)) return;
+    const who = sv.probe(w.client);
     w.guest = { user: who.user, profile: who.profile, sandboxed: who.sandboxed, version: who.version };
     wikiFor(w);
     signal.throwIfAborted();
@@ -403,8 +424,13 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       }
     }
   }
-  const restore = () => recovery ??= recoverFinished().finally(() => { recovery = undefined; });
+  const restore = () => recovery ??= Promise.resolve(ensurePlanReview()).then(recoverFinished)
+    .finally(() => { recovery = undefined; });
   function withRecovery(result) {
+    if (unavailablePin === result.pin && result.coverage?.state === "pending") {
+      result.coverage.state = "unavailable";
+      for (const gap of result.gaps) gap.reason = "Plan review unavailable. Check the verifier and resubmit the controls.";
+    }
     if (recoveryIssues.size) result.recovery = [...recoveryIssues].map(([id, reason]) => ({ id, reason }));
     if (applicationDifferences.size) result.applicationDifferences = [...applicationDifferences]
       .map(([id, differences]) => ({ id, differences }));
@@ -443,7 +469,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     });
   }
   function publish(action) {
-    if (!project.managed || !project.sourceArgs || closing || publishing || active.size || recovery ||
+    if (!project.managed || !project.sourceArgs || closing || publishing || active.size || recovery || reviewingPlan ||
         [...workers.values()].some(w => ["reviewing", "finishing"].includes(w.status))) {
       throw new Error("Use an idle managed supervisor with its original request.");
     }
@@ -452,7 +478,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
   return {
     bindAccepted: () => publish(release.bind), applyAccepted: () => publish(release.apply),
     publishAccepted: args => publish(() => release.publish(args)),
-    outcome, restore, propose: gate.propose, rank: async () => { await restore(); return withRecovery(await gate.rank()); },
+    outcome, restore, propose, rank: async () => { await restore(); return withRecovery(await gate.rank()); },
     nominate: gate.nominate, accept, readImpact,
     launch, wait, stop, inspect, finish, reconcile, list, check,
     resume: (id, message) => start(get(id), message),
@@ -461,7 +487,7 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       closing = true;
       clearInterval(interval);
       for (const { controller } of active.values()) controller.abort(new Error("Supervisor disconnected."));
-      await Promise.allSettled([polling, recovery, publishing, ...[...active.values()].map(run => run.done)]);
+      await Promise.allSettled([polling, recovery, publishing, reviewingPlan, ...[...active.values()].map(run => run.done)]);
       await release.close();
       gate.close();
       journal.close();

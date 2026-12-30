@@ -21,6 +21,14 @@ const unverified = () => { throw new Error("UNVERIFIED. Re-run the live assignme
 
 export function releaseHook(project, gate, journal) {
   const service = managedService(project);
+  async function reviewPlan(pin) {
+    await project.verify();
+    const { record } = await ask(await service.ready(), { method: "coverage", pin });
+    if (record.pin !== pin || record.workspaceId !== project.workspaceId || record.teamRunId !== project.teamRunId ||
+        record.supervisor !== project.agentId || record.sourceId !== gate.sourceId) unverified();
+    // The runner reads the signed judgment back from its own journal.
+    // The transport response cannot release implementation.
+  }
   const verified = new Map();
   journal.exec("CREATE TABLE IF NOT EXISTS output_reviews(id TEXT PRIMARY KEY, record TEXT NOT NULL)");
   journal.exec("CREATE TABLE IF NOT EXISTS report_history(id TEXT PRIMARY KEY, observation TEXT NOT NULL)");
@@ -204,7 +212,7 @@ export function releaseHook(project, gate, journal) {
         out.answer !== (w.answer ?? "")) unverified();
     return { ...update, completion: envelope };
   }
-  return { inspect, seal, publication, requireCurrent, renew, recover, approval, close: service.close,
+  return { inspect, seal, publication, requireCurrent, renew, recover, approval, reviewPlan, close: service.close,
     prepareDestination, bind: () => bindAccepted(project),
     apply: () => applyAccepted(project), publish: args => publishAccepted(project, service, args),
     invalidate: id => verified.delete(id) };

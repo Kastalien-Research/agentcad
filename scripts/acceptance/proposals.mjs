@@ -1,5 +1,5 @@
-// Only the host resolves mandatory facts. A proposed contrast can improve
-// measurement but cannot add facts, erase a clause or choose an executable.
+// Only the host resolves mandatory facts. A program contrast needs an
+// approved invocation and independent review against the complete source.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -7,7 +7,9 @@ import { createServer, request } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { z } from "zod";
 import { path } from "../workers/protocol.mjs";
-import { readTree, revision } from "./files.mjs";
+import { fileRequest, readTree, revision } from "./files.mjs";
+import { program, resolveProgram } from "./program.mjs";
+import { bindWorkload } from "./workload.mjs";
 
 const contrast = z.object({
   id: z.string().regex(/^line-[1-9][0-9]*$/),
@@ -19,7 +21,9 @@ const contrast = z.object({
 }).strict();
 export const proposal = z.object({
   pin: z.string().uuid(),
-  checks: contrast.array().min(1).max(100),
+  checks: z.union([contrast, program, z.object({
+    id: z.string().regex(/^line-[1-9][0-9]*$/), method: z.literal("builtin"),
+  }).strict()]).array().min(1).max(100),
 }).strict();
 
 const statusCode = /^[2-5][0-9]{2}$/;
@@ -54,12 +58,39 @@ function resolveStatus(cwd, base, source, span, item) {
     substitution: [route, Number(item.nearMiss)], negativeCode: "missing" };
 }
 
+export function requestAt(cwd, source, base) {
+  const request = fileRequest(source);
+  const absent = request.checks.filter(c => c.method === "git-delete" &&
+    readTree(cwd, base, c.path) === null).map(c => c.path);
+  if (absent.length) request.absentDeletes = absent;
+  return bindWorkload(cwd, { ...request, base });
+}
+
 export function resolveProposal(cwd, original, submitted) {
-  if (!original?.source || submitted.length !== original.checks.length) unavailable();
-  const base = revision(cwd);
-  const checks = original.checks.map((c, i) => {
-    const item = submitted[i];
-    if (item.id !== c.id || item.positive === item.nearMiss) unavailable();
+  if (!original?.source || !original.checks.length) unavailable();
+  const base = original.base ?? revision(cwd);
+  const programs = submitted.filter(item => item.method === "program");
+  if (programs.length > 8 || programs.length && Buffer.byteLength(JSON.stringify(submitted)) > 128 * 1024) {
+    throw new Error("Use at most eight program observations and 128 KiB of proposals per plan.");
+  }
+  let cursor = 0;
+  const checks = original.checks.flatMap(c => {
+    const item = submitted[cursor++];
+    if (item?.id !== c.id) unavailable();
+    if (item.method === "builtin") {
+      if (!c.expected) unavailable();
+      return c;
+    }
+    if (item.method === "program") {
+      if (c.expected) throw new Error("Keep mandatory built-in observations using method builtin.");
+      const group = [resolveProgram(c, item, c.id)];
+      // A single sentence may require more than one independent invocation.
+      while (submitted[cursor]?.id === c.id && submitted[cursor].method === "program") {
+        group.push(resolveProgram(c, submitted[cursor++], c.id + "." + (group.length + 1)));
+      }
+      return group;
+    }
+    if (item.positive === item.nearMiss) unavailable();
     if (!c.expected) return resolveStatus(cwd, base, original.source, c.span, item);
     if (c.method !== "git-utf8" || item.method !== c.method || item.path !== c.path || item.weak !== "prefix" ||
         c.expected.slice(1).join("") !== item.positive ||
@@ -68,7 +99,9 @@ export function resolveProposal(cwd, original, submitted) {
         !item.nearMiss.startsWith(c.expected.slice(1, c.omit).join(""))) unavailable();
     return { ...c, substitution: [c.path, ...item.nearMiss] };
   });
-  const scope = [...new Set(checks.map(c => c.path))];
+  if (cursor !== submitted.length) unavailable();
+  const scope = [...new Set(checks.flatMap(c => c.scope ?? [c.path]))];
+  if (scope.length > 100) unavailable();
   if (new Set(checks.map(c => c.destination)).size !== checks.length) unavailable();
   return { ...original, base, scope, checks, proposal: submitted };
 }

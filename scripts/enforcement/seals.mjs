@@ -3,7 +3,7 @@
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, webcrypto } from "node:crypto";
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { adversarialReview } from "./reviewer.mjs";
+import { adversarialReview, reviewCoverage } from "./reviewer.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 function requireMatch(condition) {
@@ -103,6 +103,26 @@ export async function hostSigner({ clientUid, guestUid, verifierUid, families, m
 
   async function respond(q) {
     if (q.method === "inspect") return inspect(q);
+    if (q.method === "coverage") {
+      const { subject, packet } = q;
+      requireMatch(managedState && subject.supervisor && subject.signerUid === clientUid &&
+        subject.verifierUid === verifierUid && subject.pin && packet.revision === subject.manifestId &&
+        hash(packet.task) === subject.sourceId && packet.evidence.base === subject.base &&
+        hash(packet.evidence.controls) === subject.controlsId);
+      const named = Object.hasOwn(families, subject.supervisor) ? families[subject.supervisor] : null;
+      const reviews = [];
+      for (const implementer of named ? [named] : ["codex", "claude"]) {
+        const report = await reviewCoverage({ ...packet, implementer }, review);
+        requireMatch(report.provider !== implementer && report.session &&
+          !reviews.some(r => r.session === report.session));
+        reviews.push(report);
+        if (!report.approved) break;
+      }
+      // Deliberately absent from approved. This result has no path to a
+      // completion or a Git permit, even for a unanimously supported plan.
+      return seal({ ...subject, version: "uc.coverage/1", at: Date.now(), familyPinned: !!named, reviews,
+        approved: reviews.length === (named ? 1 : 2) && reviews.every(r => r.approved) });
+    }
     if (q.method === "publication") {
       requireMatch(managedState && q.workspaceId && q.teamRunId && q.supervisor && q.observedAt &&
         /^[0-9a-f]{40}$/.test(q.tip) && Array.isArray(q.revisions) && q.revisions.length <= 2048 &&
