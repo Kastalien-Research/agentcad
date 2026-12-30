@@ -24,6 +24,9 @@ function allowed(args) {
   }
   const verb = args[i++], rest = args.slice(i);
   if (!verb || inspect.has(verb)) return true;
+  if (verb === "restore" || (verb === "checkout" && rest.includes("--"))) {
+    throw new Error("Git would replace files outside the edit hooks. Undo your own changes with Edit or apply_patch so the supervisor can check each path.");
+  }
   if (["branch", "tag"].includes(verb)) {
     return !rest.length || rest.every(v => /^(?:--(?:show-current|list|all|remotes|verbose|no-color|contains|merged)|-[alrv]+)$/.test(v));
   }
