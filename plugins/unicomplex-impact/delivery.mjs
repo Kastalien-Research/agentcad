@@ -1,0 +1,128 @@
+import { createHash, randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+
+// Adapted from Unicomplex PR 49 (969dd5e) for main's impact_detected
+// feed. A new enrollment and a resumed legacy cursor use the same binding.
+export async function subscription(db, client, scope, binding, oldCursor) {
+  const name = "impact_detected";
+  const key = JSON.stringify([binding, scope.workspaceId, scope.agentId, name]);
+  db.exec(`CREATE TABLE IF NOT EXISTS handoff_watch (
+    binding TEXT PRIMARY KEY, cursor TEXT NOT NULL, pending TEXT NOT NULL,
+    generation INTEGER NOT NULL DEFAULT 0, owner TEXT, deadline INTEGER NOT NULL DEFAULT 0
+  )`);
+  const find = db.prepare("SELECT * FROM handoff_watch WHERE binding = ?");
+  const current = () => find.get(key);
+  if (!current()) {
+    const cursor = oldCursor || await client.initialImpactCursor(scope);
+    // Bootstrap first. An occurrence during the read may be seen twice, but
+    // cannot fall between recovery and the start of the live stream.
+    const pending = oldCursor ? [] : (await client.attention(scope)).map(({ impactId }) => ({ impactId }));
+    db.prepare("INSERT OR IGNORE INTO handoff_watch(binding,cursor,pending) VALUES (?,?,?)")
+      .run(key, cursor, JSON.stringify(pending));
+  }
+
+  const claim = db.prepare(`UPDATE handoff_watch SET owner = ?, deadline = ?
+    WHERE binding = ? AND generation = ? AND deadline <= ?`);
+  const finish = db.prepare(`UPDATE handoff_watch SET cursor = ?, pending = ?, generation = generation + 1,
+    owner = NULL, deadline = 0 WHERE binding = ? AND owner = ?`);
+  const release = db.prepare("UPDATE handoff_watch SET owner=NULL, deadline=0 WHERE binding=? AND owner=?");
+
+  // No database lock spans the RPC or the host's queue call. Competing
+  // watchers reload the durable position even after a lost compare-and-swap.
+  // If a process dies after queueing, the event can be delivered again.
+  async function step(emit, now = Date.now) {
+    const row = current();
+    if (row.deadline > now()) return 500;
+    let pending = JSON.parse(row.pending);
+    let cursor = row.cursor;
+    let wait = 0;
+    if (!pending.length) {
+      const page = await client.poll(scope, cursor);
+      if (cursor === page.cursor && !page.truncated) return page.wait;
+      cursor = page.cursor;
+      pending = page.truncated ? (await client.attention(scope)).map(({ impactId }) => ({ impactId })) : page.notices;
+      wait = page.wait;
+    }
+    const owner = randomUUID();
+    const at = now();
+    // The host queue has a 30 second timeout. A dead watcher cannot own a
+    // session indefinitely, and a late response cannot commit a newer lease.
+    if (!claim.run(owner, at + 45_000, key, row.generation, at).changes) return 250;
+    try {
+      if (pending.length) await emit(pending.shift());
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const committed = finish.run(cursor, JSON.stringify(pending), key, owner).changes;
+        // Keep the existing enrollment cursor usable across plugin upgrades.
+        if (committed && Array.isArray(binding) && oldCursor && !pending.length) {
+          db.prepare("UPDATE sessions SET cursor=? WHERE host=? AND session_id=? AND agent_id=?")
+            .run(cursor, ...binding, scope.agentId);
+        }
+        db.exec("COMMIT");
+        if (!committed) return 250;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+      return pending.length ? 0 : wait;
+    } catch (error) {
+      release.run(key, owner);
+      throw error;
+    }
+  }
+  return { name, step };
+}
+
+// The original change carries a source agent but no source problem ID.
+// Notify that actor's active channels. If unassigned, leave the failure
+// in the affected channel, alongside the required impact discussion.
+async function reportFailure(client, scope, teamRunId, row) {
+  let sender;
+  let after = 0;
+  while (!sender) {
+    const { events } = await client.data("readWorkspaceEvents", { ...scope, after, limit: 100 });
+    if (!events?.length || events.at(-1).sequence <= after) throw new Error("Missing change.");
+    sender = events.find(e => e.type === "work_change_recorded" && e.data.change?.changeId === row.changeId)?.data.change.agentId;
+    after = events.at(-1).sequence;
+  }
+  const { problems } = await client.data("listProblems", { ...scope, status: "in-progress" });
+  const channels = problems.filter(p => p.assignedTo === sender).map(p => p.id);
+  if (!channels.length) channels.push(row.targetProblemId);
+  for (const problemId of channels) {
+    const id = "delivery-" + createHash("sha256").update(JSON.stringify([scope.workspaceId, row.impactId, problemId])).digest("hex");
+    const content = "Unicomplex delivery failed for impact " + row.impactId + " from change " + row.changeId +
+      " to " + scope.agentId + ". Retrying. Check pending status and discuss in " + row.targetProblemId + ".";
+    const result = await client.data("postMessage", { ...scope, problemId, command: { id, teamRunId }, content });
+    if (result.message?.id !== "msg:" + id) throw new Error("Missing delivery failure receipt.");
+  }
+}
+
+export async function watch(db, client, scope, binding, cursor, teamRunId, emit) {
+  let queue, reported;
+  for (;;) {
+    try {
+      queue ??= await subscription(db, client, scope, binding, cursor);
+      const wait = await queue.step(async ({ impactId }) => {
+        // A synchronous hook may have already forced discussion and
+        // acknowledgment while a queue failure was being retried.
+        const row = (await client.attention(scope)).find(r => r.impactId === impactId);
+        if (!row) return;
+        try { await emit(impactId); }
+        catch (error) {
+          if (reported !== impactId) {
+            console.error("Unicomplex delivery failed for", impactId, "Retaining cursor and retrying.");
+            await reportFailure(client, scope, teamRunId, row);
+            reported = impactId;
+          }
+          throw error;
+        }
+      });
+      if (wait) await delay(wait);
+    } catch (error) {
+      // Includes stale binaries, queue rejection, transient enrollment /
+      // transport failures and malformed pages. Never log a command or token.
+      console.error("Unicomplex watcher retrying after", error.code ?? error.name);
+      await delay(2000);
+    }
+  }
+}

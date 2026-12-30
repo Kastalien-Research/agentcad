@@ -22,12 +22,12 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash)$",
+        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|.*__create_pull_request|.*__merge_pull_request)$",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook pre-tool-use",
-            "timeout": 30
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook pre-tool-use claude",
+            "timeout": 60
           }
         ]
       }
@@ -48,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook stop",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook stop claude",
             "timeout": 30
           }
         ]

@@ -8,6 +8,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { connectHub } from "./hub.mjs";
+import { notificationCodex } from "./host-codex.mjs";
+import { watch } from "./delivery.mjs";
 
 const exec = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -288,6 +290,51 @@ function explicitBinding(host) {
   return host === "codex" ? process.env.UNICOMPLEX_CODEX_BINDING : process.env.UNICOMPLEX_CLAUDE_BINDING;
 }
 
+// A synchronous hook must use its own enrolled identity, and may not
+// create an actor on the fly if SessionStart failed or was disabled.
+export function hookActor(host, cwd, sessionId) {
+  const project = projectLocation(cwd);
+  const binding = explicitBinding(host);
+  let url, agentId, workspaceId, teamRunId;
+  if (binding) {
+    const record = JSON.parse(readFileSync(binding, "utf8"));
+    if (record.threadId && record.threadId !== sessionId) return;
+    ({ url, workspaceId, agentId, teamRunId } = record);
+  } else {
+    if (!project.file) return;
+    const db = openProject(cwd);
+    if (!db || !sessionId) {
+      db?.close();
+      throw new Error("Missing enrollment or session. Check Unicomplex setup.");
+    }
+    try {
+      const row = session(db, ...sessionKey(db, host, sessionId));
+      if (!row?.cursor) throw new Error("Unicomplex session not joined. Check SessionStart hooks and reopen this project.");
+      agentId = row.agent_id;
+      ({ url, workspace_id: workspaceId, run_id: teamRunId } = db.prepare("SELECT * FROM project WHERE id=1").get());
+    } finally { db.close(); }
+  }
+  if (!url || !agentId || !workspaceId) throw new Error("Incomplete Unicomplex session binding.");
+  const client = connectHub(url);
+  return {
+    workspaceId, agentId, teamRunId, url, hub: client.data,
+    pending: () => client.attention({ workspaceId, agentId }),
+    recordHold(action, rows) {
+      if (binding) return;
+      const db = openProject(cwd);
+      try {
+        db.exec(`CREATE TABLE IF NOT EXISTS notification_holds (
+          host TEXT, session_id TEXT, action TEXT, impact_id TEXT, held_at TEXT
+        )`);
+        const save = db.prepare("INSERT INTO notification_holds VALUES (?,?,?,?,?)");
+        for (const row of rows) if (row.severity === "blocking") {
+          save.run(host, sessionId, action, row.impactId, new Date().toISOString());
+        }
+      } finally { db.close(); }
+    },
+  };
+}
+
 export async function notifySession(target, impactIds) {
   for (const impactId of impactIds) {
     const notice = JSON.stringify({ impactId });
@@ -295,7 +342,9 @@ export async function notifySession(target, impactIds) {
       await new Promise((resolve, reject) => process.stdout.write(notice + "\n", error => error ? reject(error) : resolve()));
     } else {
       const remote = target.appServer ? ["--remote", target.appServer] : [];
-      await exec(process.env.CODEX_BIN || target.codexBin || "codex",
+      const bin = notificationCodex(target.codexBin);
+      if (!bin) throw new Error("No executable Codex installation.");
+      await exec(bin,
         ["queue", ...remote, "--thread", target.threadId, "--message", notice], { timeout: 30_000 });
     }
   }
@@ -308,8 +357,6 @@ export async function watchSession(host, input) {
   try {
     const id = input.session_id;
     if (!id) throw new Error("The host did not provide its session ID to the impact watcher.");
-    const project = db.prepare("SELECT url, codex_bin FROM project WHERE id = 1").get();
-    const { impactPages } = connectHub(project.url);
     const deadline = Date.now() + 120_000;
     let actor;
     const key = sessionKey(db, host, id);
@@ -317,17 +364,23 @@ export async function watchSession(host, input) {
       if (Date.now() >= deadline) throw new Error("Session enrollment did not finish. Check that the Hub and celld are running.");
       await delay(250);
     }
-    const { workspace_id: workspaceId } = db.prepare("SELECT workspace_id FROM project WHERE id = 1").get();
+    const { url, run_id, workspace_id: workspaceId } = db.prepare("SELECT * FROM project WHERE id = 1").get();
     const scope = { workspaceId, agentId: actor.agent_id };
-    const target = { host, threadId: id, codexBin: project.codex_bin };
-    for await (const page of impactPages(scope, actor.cursor)) {
-      await transaction(db, async () => {
-        // A resumed host can briefly have two watchers. Only one consumes this page.
-        if (session(db, ...key).cursor !== page.previousCursor) return;
-        await notifySession(target, page.impactIds);
-        db.prepare("UPDATE sessions SET cursor = ? WHERE host = ? AND session_id = ?").run(page.cursor, ...key);
-      });
-    }
+    const bins = db.prepare("SELECT codex_bin FROM project WHERE id = 1");
+    await watch(db, connectHub(url), scope, key, actor.cursor, run_id, impactId =>
+      notifySession({ host, threadId: id, codexBin: bins.get().codex_bin }, [impactId]));
+  } finally { db.close(); }
+}
+
+export async function watchBinding(file, host, binding) {
+  const { threadId, appServer, url, workspaceId, agentId, teamRunId } = binding;
+  const { state } = checkout(process.cwd());
+  mkdirSync(state, { recursive: true, mode: 0o700 });
+  const db = openDatabase(join(state, "subscriptions.sqlite"));
+  const key = JSON.stringify([host, realpathSync(file), threadId, url]);
+  try {
+    await watch(db, connectHub(url), { workspaceId, agentId }, key, undefined, teamRunId, impactId =>
+      notifySession({ host, threadId, appServer }, [impactId]));
   } finally { db.close(); }
 }
 
