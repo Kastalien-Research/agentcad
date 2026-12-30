@@ -2,7 +2,7 @@
 // GitHub write, accepted assignment or substitute service is created.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -123,4 +123,50 @@ test("applying a child preserves ignored and untracked paths and leaves unrelate
   assert.equal(cleanBranch(cwd).head, head);
   assert.equal(readFileSync(unrelated, "utf8"), "keep me\n");
   assert.equal(readFileSync(join(cwd, ".env"), "utf8"), "accepted\n");
+});
+
+test("unfetched main merge excludes published history and keeps each extra local commit visible", t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "uc-unfetched-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const cwd = join(root, "project"), remote = join(root, "origin.git");
+  mkdirSync(cwd);
+  const git = (...args) => execFileSync("/usr/bin/git", args, {
+    cwd, encoding: "utf8", timeout: 10000, stdio: ["ignore", "pipe", "pipe"],
+    env: { PATH: "/usr/bin:/bin", HOME: root, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
+      GIT_AUTHOR_NAME: "Trial", GIT_AUTHOR_EMAIL: "trial@example.invalid",
+      GIT_COMMITTER_NAME: "Trial", GIT_COMMITTER_EMAIL: "trial@example.invalid" },
+  }).trim();
+  const commit = message => {
+    writeFileSync(join(cwd, "text"), message);
+    git("add", "text");
+    git("commit", "-qm", message);
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "-q", "-b", "main", "--template=");
+  commit("one");
+  commit("two");
+  const base = commit("three");
+  git("clone", "--bare", "--no-local", "--template=", "-q", cwd, remote);
+  git("remote", "add", "origin", remote);
+  git("switch", "-qc", "feature");
+  const earlier = commit("local only"), head = commit("tip");
+  const remoteGit = (...args) => git("-C", remote, ...args);
+  const tree = remoteGit("rev-parse", "main^{tree}");
+  const another = remoteGit("commit-tree", tree, "-p", base, "-m", "teammate");
+  const merged = remoteGit("commit-tree", tree, "-p", base, "-p", another, "-m", "merge");
+  remoteGit("update-ref", "refs/heads/main", merged, base);
+  const unrelated = remoteGit("commit-tree", tree, "-p", base, "-m", "unrelated");
+  remoteGit("update-ref", "refs/heads/other", unrelated);
+  remoteGit("tag", "teammate", another);
+  assert.throws(() => git("cat-file", "-e", merged));
+  const refs = git("show-ref"), target = cleanBranch(cwd);
+  const fetchHead = join(cwd, ".git", "FETCH_HEAD");
+  assert.ok(!existsSync(fetchHead));
+  assert.deepEqual(outgoing(cwd, target), [head, earlier]);
+  assert.equal(git("cat-file", "-t", merged), "commit");
+  assert.throws(() => git("cat-file", "-e", unrelated));
+  assert.equal(git("show-ref"), refs);
+  assert.ok(!existsSync(fetchHead));
+  assert.deepEqual(cleanBranch(cwd), target);
+  assert.equal(remoteGit("rev-parse", "main"), merged);
 });

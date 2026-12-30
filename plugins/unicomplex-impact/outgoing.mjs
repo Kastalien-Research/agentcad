@@ -1,6 +1,6 @@
 // Compare the exact local graph to fresh origin branch tips. A local
 // remote-tracking branch, tag or an unverified assertion cannot exclude a
-// commit from this check. No fetch, branch update or local ref creation.
+// commit from this check. Refresh missing commit objects without updating refs.
 import { execFileSync } from "node:child_process";
 import { acceptedParent, destination } from "./accepted.mjs";
 
@@ -27,12 +27,23 @@ export function outgoing(cwd, target, previous) {
   const entries = remote.map(line => line.split("\t")).filter(([id, name]) => oid.test(id) && name?.startsWith("refs/heads/"));
   const advertised = entries.find(([, name]) => name === target.ref)?.[0] ?? zero;
   if (previous !== undefined && advertised !== previous) hold("Remote branch changed during publication.");
-  // Only objects actually present locally can prove reachability. If this
-  // checkout lacks a tip, additional commits may need explicit proof.
+  // A remote merge can advance the default branch while this checkout
+  // is busy. Fetch missing default/feature objects only. Do not hydrate
+  // every teammate's branch, update tracking refs, tags or FETCH_HEAD.
   const refs = [...new Set(entries.map(([id]) => id))];
   if (!refs.length) hold("Missing origin history.");
-  const objects = git(cwd, ["cat-file", "--batch-check=%(objectname) %(objecttype)"], refs.join("\n") + "\n");
-  const roots = objects.split("\n").filter(line => line.endsWith(" commit")).map(line => line.split(" ")[0]);
+  const local = () => git(cwd, ["cat-file", "--batch-check=%(objectname) %(objecttype)"], refs.join("\n") + "\n")
+    .split("\n").filter(line => line.endsWith(" commit")).map(line => line.split(" ")[0]);
+  let roots = local();
+  const base = entries.find(([, name]) => name === branch.slice(5, -5))?.[0];
+  if (!base) hold("Missing default branch tip.");
+  const needed = [...new Set([base, advertised])].filter(id => id !== zero && !roots.includes(id));
+  if (needed.length) {
+    git(cwd, ["fetch", "--quiet", "--no-tags", "--no-prune", "--no-prune-tags", "--no-write-fetch-head",
+      "--no-auto-maintenance", "--no-write-commit-graph", "--no-recurse-submodules", "--refmap=", "origin", ...needed]);
+    roots = local();
+    if (needed.some(id => !roots.includes(id))) hold("Fetch did not supply the advertised origin history.");
+  }
   if (roots.some(id => !oid.test(id))) hold("Invalid remote revision.");
   if (advertised !== zero && (!roots.includes(advertised) ||
       git(cwd, ["merge-base", advertised, target.head]) !== advertised)) hold("The remote branch advanced or diverged.");

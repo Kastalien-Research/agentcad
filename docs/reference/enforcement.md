@@ -305,9 +305,10 @@ The supervisor and installed Git hook compare the outgoing commits with
 the current branch tips advertised by origin. Local tags and cached
 remote-tracking branches cannot establish that a commit was published.
 Each additional commit needs its own signed Hub resolution and acceptance
-for the same destination. A refusal lists the unverified revisions. If an
-origin tip is missing locally, refresh the checkout's view of origin so Git
-can establish which commits are already reachable.
+for the same destination. A refusal lists the unverified revisions. If
+the default or feature tip is missing locally, the supervisor fetches its
+objects without changing any ref, tag, `FETCH_HEAD` or checkout file.
+A failed fetch holds publication and names the failed operation.
 
 ## Blocking handoffs
 
