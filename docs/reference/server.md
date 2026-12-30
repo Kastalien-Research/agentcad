@@ -40,6 +40,8 @@ Only setup or explicit attachment writes this ID. A fresh clone and a new
 project at a reused path start unenrolled. The private database maps the
 UUID to the Hub workspace and each agent's session. Set `UNICOMPLEX_STATE_DIR`
 in both clients and setup to override the account's state directory.
+The same private database stores [native event history](project-history.md).
+Only the local reader exposes these records.
 
 The plugin polls `/mcp/modern` for impacts targeting that agent. Claude receives
 them through its monitor and Codex through its local thread queue. Both clients
@@ -71,9 +73,9 @@ deployments use the Compose project name `unicomplex` across folder renames.
 Run [setup](../../README.md#quick-start) to install
 `unicomplex-impact@unicomplex`. Disable the previous plugin in each client
 when switching over so that only one set of hooks runs. Update explicit
-MCP bindings to `unicomplex`, `unicomplex-wiki` and, if used,
+MCP bindings to `unicomplex`, `unicomplex-wiki`, `unicomplex-history` and, if used,
 `unicomplex-channel`. If the plugin source checkout itself moves, rebuild
-and reinstall so Codex has the current absolute path to the wiki server.
+and reinstall so Codex has the current absolute paths to both local servers.
 
 ## Session bindings
 

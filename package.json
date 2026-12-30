@@ -20,6 +20,8 @@
     "test:wiki:live": "pnpm build:wiki && node scripts/live-wiki.mjs",
     "test:wiki": "pnpm build:wiki && node --test scripts/test-wiki.mjs && node --import tsx --test scripts/test-review-wiki.mjs",
     "test:wiki:standalone": "node --test packages/decision-wiki/test/*.test.ts",
+    "history": "node plugins/unicomplex-impact/history.mjs",
+    "test:history": "pnpm build:wiki && node --test scripts/test-history.mjs",
     "memory": "node --import tsx src/memory/cli.ts",
     "demo:memory": "node scripts/project-memory-demo.mjs",
     "build:local": "pnpm clean && tsc && shx chmod +x dist/*.js",

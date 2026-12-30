@@ -1,9 +1,13 @@
 # Project memory and change reviews
 
-This is an opt-in, **single-device pilot** of the [project memory specification](../research/project-memory/README.md).
-It uses a local SQLite authority and short-lived credentials. The ordinary Hub,
-project setup and wiki have no archive or feedback enabled by default.
-No model proxy or remote memory server is involved.
+For native Claude Code and Codex logs, start with the
+[automatic project event log](project-history.md). It is available in
+enrolled projects through the local `unicomplex-history` server.
+
+This page covers a separate opt-in [project memory pilot](../research/project-memory/README.md)
+for credentialed publication, withdrawal and change reviews. Its SQLite
+authority and short-lived grants control only the pilot's projections.
+Withdrawal there does not remove an original native event.
 
 ## Start with a fresh reader
 
@@ -193,30 +197,28 @@ spans. Text snippets report their exact, aligned byte range. A digest covers
 the complete admitted representation, which may itself be an approved excerpt.
 Metadata-only records have no byte body. Do not dereference arbitrary URLs.
 
-Use `select` with literal terms to freeze up to 2,000 matches. Pass its
-`selection` handle to `search` under the same reader and audience. The search
-filters the full selection before paging, even when the new terms match more
-than 2,000 events elsewhere. An oversized initial selection returns `LIMIT`.
+Use `select` with literal terms to freeze the matching references. Pass its
+`selection` handle to `search` under the same reader and audience.
+The search filters the full selection before paging.
 Cursors and selections expire after 60 seconds. Paging does not renew the
 selection. Any change to the requested archive invalidates its cut. Reissue
 the original query on `STALE_VIEW`.
 Missing, expired, withdrawn and inaccessible event handles return `UNAVAILABLE`.
 
-Use bound `?` values in `query`. The [SELECT compiler](../../src/memory/query.ts)
+Use bound `?` values in `query`. The [SELECT compiler](../../src/memory/select.ts)
 accepts named columns, bounded joins, comparisons, grouping, ordering and
 a small function list. It generates fresh SQL for a disposable in-memory
 SQLite process with a 500 ms timeout. No archive path or connection is passed
 to the worker. The worker also sets a SQLite authorizer where supported.
 The Node 22 implementation depends on the compiler, projected tables and
 worker isolation. Queries return at most 50 rows and 16 KiB. SQL and
-derived views require a complete authorized projection of at most 2,000
-events and 4 MiB.
+derived views use the complete authorized projection. The disposable
+worker can still exhaust its time or memory on expensive projections.
 
 A query that reaches the deadline returns `BUSY`. An unavailable worker
 returns `UNAVAILABLE`. The broker makes one attempt and withholds all rows
 on failure. Back off before another attempt or narrow the query.
-Malformed or disallowed SQL returns `QUERY_REJECTED`. Oversized input
-projections and results return `LIMIT`. Basic stream paging, FTS and exact
+Malformed or disallowed SQL returns `QUERY_REJECTED`. Oversized results return `LIMIT`. Basic stream paging, FTS and exact
 reads remain separate.
 
 `mcp FILE TREE` starts a stdio server for an approved model destination.

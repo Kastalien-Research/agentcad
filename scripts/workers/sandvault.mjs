@@ -8,6 +8,7 @@ import { createInterface } from "node:readline";
 import { pipeline } from "node:stream/promises";
 import { buildSync } from "esbuild";
 import { z } from "zod";
+import { workerHistory } from "./worker-history.mjs";
 
 const host = userInfo().username;
 const root = "/Users/Shared/sv-" + host;
@@ -119,6 +120,7 @@ export function guestProgram(entry) {
 
   async function run(w, prompt, bridge, signal) {
     signal.throwIfAborted();
+    const history = entry === join(import.meta.dirname, "managed-guest.mjs") ? workerHistory(w) : undefined;
     const proc = spawn(sv, command("run", w), options);
     const closed = once(proc, "close");
     const lines = createInterface({ input: proc.stdout });
@@ -135,23 +137,32 @@ export function guestProgram(entry) {
     try {
       write({ prompt, client: w.client, resume: !!w.session, session: w.session ?? w.id });
       for await (const line of lines) {
-        if (signal.aborted) continue;
         if (line.length > 2_100_000) throw new Error("Oversized worker message.");
         const message = JSON.parse(line);
+        if (history && ["event_bytes", "event_end"].includes(message.type)) {
+          history.accept(message);
+          continue;
+        }
+        if (signal.aborted) continue;
         if (message.type === "request" && typeof message.id === "string") {
           const { id, name, input } = message;
-          try { write({ id, value: await bridge(name, input) }); }
-          catch (e) { write({ id, error: e.message.slice(0, 1000) }); }
+          try {
+            const value = await bridge(name, input);
+            if (name === "hook" && input?.event === "session-start") history?.bind();
+            write({ id, value });
+          } catch (e) { write({ id, error: e.message.slice(0, 1000) }); }
         } else result = reply.parse(message);
       }
       const [code] = await closed;
       signal.throwIfAborted();
       if (code !== 0 || !result) throw new Error("Worker failed. " + error);
+      history?.requireComplete();
       return result;
     } finally {
       signal.removeEventListener("abort", cancel);
       if (proc.exitCode === null && !proc.killed) cancel();
       lines.close();
+      history?.close();
     }
   }
   function invoke(mode, w, data) {

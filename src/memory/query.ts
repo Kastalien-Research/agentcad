@@ -1,112 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { z } from "zod";
+import { compile, functions, specification } from "./select.js";
 import { check } from "./core.js";
 import { schema, type Tables } from "./projection.js";
-
-const functions = ["count", "min", "max", "coalesce", "length"];
-const specification = z.object({
-  sql: z.string().min(1).max(4096),
-  values: z.array(z.union([z.string().max(1024), z.number().safe().int(), z.null()])).max(32).default([]),
-}).strict();
-
-// Parse the small SELECT dialect into newly generated SQL. No raw SQL text,
-// path, database connection, user function, or extension goes to the worker.
-function compile(input: string, valueCount: number) {
-  const tokens: string[] = [];
-  const tokenizer = /\s+|[a-z_]\w*|\d+|[.,()?*=]|<>|<=|>=|[<>]/iy;
-  let at = 0;
-  while (at < input.length) {
-    const part = tokenizer.exec(input);
-    check(part, "QUERY_REJECTED");
-    if (part[0].trim()) tokens.push(part[0].toLowerCase());
-    at = tokenizer.lastIndex;
-  }
-  let pos = 0;
-  let bindings = 0;
-  let joins = 0;
-  const tables = new Set<string>();
-  const output: string[] = [];
-  const columns = new Set(Object.values(schema).join(" ").split(" "));
-  const accept = (word: string) => {
-    if (tokens[pos] !== word) return false;
-    pos++;
-    output.push(word);
-    return true;
-  };
-  const expect = (word: string) => check(accept(word), "QUERY_REJECTED");
-  function name(kind: "column" | "table" | "alias") {
-    const token = tokens[pos++];
-    check(token && /^[a-z][a-z0-9_]{0,31}$/.test(token), "QUERY_REJECTED");
-    if (kind === "column") check(columns.has(token), "QUERY_REJECTED");
-    if (kind === "table") {
-      check(Object.hasOwn(schema, token), "QUERY_REJECTED");
-      tables.add(token);
-    }
-    output.push('"' + token + '"');
-  }
-  function column() {
-    if (tokens[pos + 1] === ".") { name("alias"); expect("."); }
-    name("column");
-  }
-  function expression(depth = 0) {
-    check(depth < 8, "QUERY_REJECTED");
-    if (accept("?")) { bindings++; return; }
-    const fn = tokens[pos];
-    if (functions.includes(fn) && tokens[pos + 1] === "(") {
-      expect(fn);
-      expect("(");
-      if (!(fn === "count" && accept("*"))) {
-        expression(depth + 1);
-        if (fn === "coalesce") while (accept(",")) expression(depth + 1);
-      }
-      expect(")");
-    } else column();
-  }
-  function table() {
-    name("table");
-    if (accept("as")) name("alias");
-  }
-  expect("select");
-  if (!accept("*")) {
-    do {
-      expression();
-      if (accept("as")) name("alias");
-    } while (accept(","));
-  }
-  expect("from");
-  table();
-  while (accept("join")) {
-    check(++joins <= 4, "QUERY_REJECTED");
-    table();
-    expect("on");
-    column();
-    expect("=");
-    column();
-  }
-  if (accept("where")) {
-    do {
-      column();
-      check(["=", "<>", ">", ">=", "<", "<="].some(op => accept(op)), "QUERY_REJECTED");
-      expect("?");
-      bindings++;
-    } while (accept("and"));
-  }
-  if (accept("group")) {
-    expect("by");
-    do { column(); } while (accept(","));
-  }
-  if (accept("order")) {
-    expect("by");
-    do { column(); if (!accept("desc")) accept("asc"); } while (accept(","));
-  }
-  let limit = 50;
-  if (accept("limit")) {
-    limit = Number(tokens[pos++]);
-    check(Number.isInteger(limit) && limit > 0 && limit <= 50, "QUERY_REJECTED");
-  } else output.push("limit");
-  check(pos === tokens.length && bindings === valueCount, "QUERY_REJECTED");
-  return { tables: [...tables], sql: output.join(" ") + " " + limit };
-}
 
 // The worker sends complete rows on success. Recognized refusals use
 // dedicated exit codes so the broker never has to interpret SQLite stderr.
@@ -152,10 +47,9 @@ export function query(tables: Tables, params: unknown): unknown[] {
   const parsed = specification.safeParse(params);
   check(parsed.success, "QUERY_REJECTED");
   const { sql, values } = parsed.data;
-  const plan = compile(sql, values.length);
+  const plan = compile(sql, values.length, schema);
   const window = Object.fromEntries(plan.tables.map(name => [name, tables[name as keyof Tables]]));
   const input = JSON.stringify({ tables: window, values, schema, sql: plan.sql, functions });
-  check(Buffer.byteLength(input) <= 4 * 1024 * 1024, "LIMIT");
   const result = spawnSync(process.execPath,
     ["--permission", "--max-old-space-size=64", "--no-warnings", "--input-type=commonjs", "-e", worker],
     { input, encoding: "utf8", env: {}, cwd: "/", timeout: 500, maxBuffer: 16384, killSignal: "SIGKILL" });

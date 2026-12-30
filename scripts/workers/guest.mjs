@@ -132,12 +132,17 @@ function snapshot(cwd) {
 
 // This socket exists inside the guest for one turn. Only the supervisor's
 // stdin/stdout pipe crosses accounts. EOF tears down the whole client group.
-async function run(cwd, clientCommand, codexSession) {
+async function run(cwd, clientCommand, codexSession, archive) {
   const lines = createInterface({ input: process.stdin });
   const dir = mkdtempSync("/tmp/uc-worker-");
   const socket = join(dir, "rpc");
   const waiting = new Map();
-  let child, ended = false;
+  let child, history, workerClient, ended = false;
+  async function finishHistory() {
+    const finish = history;
+    history = undefined;
+    await finish?.();
+  }
   const cancel = () => {
     ended = true;
     if (child?.pid && child.exitCode === null) {
@@ -159,6 +164,9 @@ async function run(cwd, clientCommand, codexSession) {
         const { name, input } = JSON.parse(line);
         waiting.set(id, client);
         send({ type: "request", id, name, input });
+        if (archive && !history && name === "hook" && input?.event === "session-start") {
+          history = archive(workerClient, cwd, input.session_id, send);
+        }
       } catch { client.destroy(); }
     });
   });
@@ -177,6 +185,7 @@ async function run(cwd, clientCommand, codexSession) {
       waiting.delete(reply.id);
     });
     const { client, session, resume, prompt } = config;
+    workerClient = client;
     const { bin, args, config: codex } = await clientCommand({ client, session, resume, cwd, script: process.argv[1], socket });
     if (ended) throw new Error("Worker stopped.");
     child = spawn(bin, args, { cwd, detached: true, env: { ...process.env, PWD: cwd, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } });
@@ -193,6 +202,7 @@ async function run(cwd, clientCommand, codexSession) {
       for await (const line of createInterface({ input: child.stdout })) observeClaude(JSON.parse(line), result);
     }
     const [code] = await closed;
+    await finishHistory();
     if (code !== 0 || !result.complete || ended) {
       throw new Error(ended ? "Worker stopped." : client + " did not finish. " + (result.failure || diagnostics || result.answer || code));
     }
@@ -200,6 +210,8 @@ async function run(cwd, clientCommand, codexSession) {
       tools: result.tools, modelTurns: result.modelTurns });
   } finally {
     cancel();
+    // Preserve the prefix on a failed or interrupted native turn as well.
+    try { await finishHistory(); } catch { /* The host marks an absent receipt as interrupted. */ }
     for (const client of waiting.values()) client.destroy();
     server.close();
     lines.close();
@@ -208,7 +220,7 @@ async function run(cwd, clientCommand, codexSession) {
   }
 }
 
-export async function guestMain(clientCommand, codexSession) {
+export async function guestMain(clientCommand, codexSession, archive) {
   if (mode === "hook") return hook(second, third);
   if (mode === "mcp") return serve("unicomplex_worker", workerTools, request);
   const who = identity(first);
@@ -218,7 +230,7 @@ export async function guestMain(clientCommand, codexSession) {
     snapshot(work.cwd);
     return send({ ...who, ...checkout(who, second, third, fourth, false) });
   }
-  if (mode === "run") return run(work.cwd, clientCommand, codexSession);
+  if (mode === "run") return run(work.cwd, clientCommand, codexSession, archive);
   if (mode === "export") {
     if (work.dirty || work.head === fourth || work.head !== fifth) throw new Error("Expected committed, unchanged worker HEAD.");
     execFileSync("/usr/bin/git", ["bundle", "create", "-", fourth + "..HEAD"], { cwd: work.cwd, stdio: ["ignore", 1, "pipe"] });

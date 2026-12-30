@@ -170,6 +170,8 @@ async function main() {
     mcpServers: {
       "unicomplex": { type: "http", url: `${args.hub}/mcp` },
       "unicomplex-channel": { type: "stdio", command: "node", args: [channelBin], env },
+      "unicomplex-history": { type: "stdio", command: process.execPath,
+        args: [resolve(HERE, "../plugins/unicomplex-impact/history.mjs"), "serve"] },
     },
   };
   writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);

@@ -26,15 +26,21 @@ const message = z.string().trim().min(1).max(24000);
 export function hostCommand(client, project) {
   const args = [fileURLToPath(import.meta.url), "serve", project.cwd];
   const url = new URL("/mcp", project.url).href;
+  const history = { command: process.execPath, args: [fileURLToPath(new URL("../plugins/unicomplex-impact/history.mjs", import.meta.url)), "serve"] };
   if (client === "claude") {
     const mcpServers = {
       unicomplex_supervisor: { command: process.execPath, args },
+      "unicomplex-history": history,
       unicomplex: { type: "http", url, headers: { Authorization: "Bearer " + "$" + "{UNICOMPLEX_HUB_TOKEN}" } },
     };
     return ["--append-system-prompt", instructions, "--disallowedTools", "Agent", "--mcp-config", JSON.stringify({ mcpServers })];
   }
   const config = {
     "agents.enabled": false, "features.multi_agent_v2": false,
+    "mcp_servers.unicomplex-history.command": history.command,
+    "mcp_servers.unicomplex-history.args": history.args,
+    "mcp_servers.unicomplex-history.required": true,
+    "mcp_servers.unicomplex-history.env_vars": ["UNICOMPLEX_STATE_DIR", "XDG_STATE_HOME", "AGENTCAD_STATE_DIR", "CODEX_HOME", "CLAUDE_CONFIG_DIR"],
     "mcp_servers.unicomplex_supervisor.command": process.execPath,
     "mcp_servers.unicomplex_supervisor.args": args, "mcp_servers.unicomplex_supervisor.required": true,
     "mcp_servers.unicomplex_supervisor.env_vars": ["UNICOMPLEX_STATE_DIR", "XDG_STATE_HOME", "AGENTCAD_STATE_DIR", "UNICOMPLEX_HUB_TOKEN_FILE"],

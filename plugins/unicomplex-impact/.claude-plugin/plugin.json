@@ -1,6 +1,6 @@
 {
   "name": "unicomplex-impact",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "author": { "name": "Kastalien Research" },
-  "description": "Deliver governing decisions before module changes, maintain the project wiki, and wake Claude Code for teammate impacts."
+  "description": "Save the full local project event history, deliver governing decisions before module changes, maintain the project wiki, and wake Claude Code for teammate impacts."
 }

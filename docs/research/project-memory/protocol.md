@@ -239,7 +239,7 @@ LIMIT 25
 
 | Surface | Initial ceiling per request |
 |---|---|
-| Selection / query input | 2,000 admitted events and 4 MiB scratch input. Require narrowing or partition before a larger operation. |
+| Selection / query input | Cover the complete authorized history. Bound response pages and execution resources independently of record count and archive size. |
 | SQL | 4 KiB statement, 32 bindings, expression depth 20, at most 4 joins, 50 rows, 16 KiB result. Fail a limited aggregate as a whole. |
 | Worker | 64 MiB, 100 ms CPU and 500 ms wall, fixed instruction budget, two active per reader, eight per broker. Cancel and recycle on excess. |
 | Search and links | Default 8, maximum 50 hits, snippets up to 256 approved bytes each. Two hops or 64 nodes by default. |

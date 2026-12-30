@@ -4,6 +4,10 @@
       "type": "http",
       "url": "http://127.0.0.1:1731/mcp"
     },
+    "unicomplex-history": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/history.mjs", "serve"]
+    },
     "unicomplex-wiki": {
       "command": "node",
       "args": ["${CLAUDE_PLUGIN_ROOT}/wiki.mjs", "serve"]
