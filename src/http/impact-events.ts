@@ -38,6 +38,14 @@ export interface EventBackend {
 }
 
 function occurrence(row: HubEventV1, agentId: string) {
+  // A blocking recipient may end its turn after responding. Wake only
+  // that recipient when the sender releases the hold. Preserve the existing
+  // ID-only transport and the same durable journal position.
+  if (row.type === "impact_acknowledged" && row.data.clearedBy && row.data.targetAgentId === agentId) {
+    const impactId = row.data.impactId;
+    if (typeof impactId !== "string" || !impactId) throw unreadable("Invalid cleared impact");
+    return { eventId: row.eventId, name: eventName, timestamp: row.occurredAt, data: { impactId } };
+  }
   if (row.type !== eventName) return;
   const impact = row.data.impact;
   if (!impact || typeof impact !== "object" || Array.isArray(impact)

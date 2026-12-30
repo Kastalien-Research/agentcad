@@ -4,8 +4,8 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { hookActor, projectLocation, supervisorActivity } from "./project.mjs";
-import { actionFor, hold, pendingHold, requiresCompletion } from "./guard.mjs";
+import { callbackHost, explicitBinding, hookActor, projectLocation, supervisorActivity } from "./project.mjs";
+import { actionFor, awaitingSender, hold, pendingHold, privateAccess, protectsHooks, readTool, requiresCompletion } from "./guard.mjs";
 
 const require = createRequire(import.meta.url);
 const config = ".claude/decision-wiki.json";
@@ -40,13 +40,25 @@ export async function hostHook(host, event, input) {
   try {
     const cwd = realpathSync(input.cwd || process.cwd());
     const project = projectLocation(cwd);
-    const binding = host === "codex" ? process.env.UNICOMPLEX_CODEX_BINDING : process.env.UNICOMPLEX_CLAUDE_BINDING;
-    if (!project.file && !binding) return;
-    if (!["claude", "codex"].includes(host)) throw new Error("Missing hook host. Reinstall the current Unicomplex plugin.");
+    if (!project.file && !explicitBinding("codex") && !explicitBinding("claude")) return;
+    if (event === "pre-tool-use" && privateAccess(input, project)) {
+      return hold(event, "Unicomplex protects the private verification key, direct-use evidence and enrollment. Use the Hub and review tools.");
+    }
+    // Do not send a read through the wiki's edit or delivery state machine.
+    if (event === "pre-tool-use" && readTool(input)) return;
+    if (event === "pre-tool-use" && protectsHooks(input)) {
+      return hold(event, "Unicomplex protects Claude Code and Codex hooks, settings and plugin files. This agent cannot modify or disable them.");
+    }
     const action = actionFor(event, input);
-    const actor = action && hookActor(host, cwd, input.session_id);
+    if (!action) return hook(event, input);
+    host ??= callbackHost(cwd, input);
+    if (!["claude", "codex"].includes(host)) throw new Error("Unrecognized session. Check Unicomplex enrollment.");
+    const actor = hookActor(host, cwd, input.session_id);
     if (actor) {
       const rows = await actor.pending();
+      // A recipient can pause after responding. Stop must not attest
+      // completion while sender clearance is still outstanding.
+      if (event === "stop" && awaitingSender(rows)) return hook(event, input);
       const reason = pendingHold(rows);
       if (reason) {
         // Never let accounting hide the IDs or suppress the block.

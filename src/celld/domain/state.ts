@@ -29,6 +29,7 @@ export interface CellProblem {
   resolution?: string;
   /** Structured completion payload (e.g. the canary's { paymentMethodIdType, sourceImpactId }). */
   output?: Record<string, JsonValue>;
+  completion?: JsonValue;
   createdAt: string;
   updatedAt: string;
 }
@@ -87,6 +88,9 @@ export interface ImpactV1 {
   disposition?: 'accepted' | 'not_applicable';
   note?: string;
   detectedAt: string;
+  respondedAt?: string;
+  clearedBy?: string;
+  clearanceNote?: string;
   acknowledgedAt?: string;
 }
 
@@ -162,6 +166,7 @@ export const CELL_EVENT_TYPES = [
   'work_intent_declared',
   'work_change_recorded',
   'impact_detected',
+  'impact_responded',
   'impact_acknowledged',
 ] as const;
 

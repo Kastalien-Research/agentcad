@@ -22,12 +22,12 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|.*__create_pull_request|.*__merge_pull_request)$",
+        "matcher": "^(Edit|Write|MultiEdit|NotebookEdit|Bash|Read|Grep|Glob|.*__create_pull_request|.*__merge_pull_request|.*__(push_files|create_or_update_file|delete_file|create_commit|write_file|edit_file|move_file|apply_patch|replace_file_content|create_file))$",
         "hooks": [
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook pre-tool-use claude",
-            "timeout": 60
+            "timeout": 240
           }
         ]
       }
@@ -49,6 +49,18 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/wiki.mjs\" hook stop claude",
+            "timeout": 240
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/completion.mjs\" observe claude",
             "timeout": 30
           }
         ]

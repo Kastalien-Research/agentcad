@@ -180,8 +180,9 @@ writeFileSync(".guest-test.json", JSON.stringify({ user, data }));
     assert.ok(review.diff.includes(expected.site));
     assert.equal(git("rev-parse", "HEAD"), base);
     assert.deepEqual(read(join(cwd, file(w.client))), before);
-    await workers.finish(w.id, review.head, "Verified disposable fixture, channel and review diff.");
-    console.log(w.client, "verified restart, impact, reply, acknowledgment, guest commit and closure", resumed.activity);
+    await assert.rejects(workers.finish(w.id, review.head), /UNVERIFIED/);
+    console.log(w.client, "verified restart, impact, reply, acknowledgment, guest commit and denied unsigned closure", resumed.activity);
+
   }
 } finally {
   await workers?.close();

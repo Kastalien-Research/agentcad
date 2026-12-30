@@ -280,13 +280,46 @@ export async function sessionStart(host, input) {
     if (!input.session_id) throw new Error("The host did not provide its session ID.");
     const key = sessionKey(db, host, input.session_id);
     const actor = await joinSession(db, ...key);
-    const context = `Unicomplex has joined this project for you. Your workspaceId is ${actor.workspaceId} and your agentId is ${actor.agentId}. Use the Unicomplex Hub MCP tools for this workspace. For each assigned task, create or claim its problem and declare your read/write scopes, contract references or assumptions with a future leaseUntil. Supply command.teamRunId ${actor.teamRunId} and a fresh command.id for each logical mutation. Reuse that ID for a retry. Report relevant changes with recordWorkChange. When you receive an impactId, find it with listImpacts, read its change via readWorkspaceEvents, discuss it in the target problem's channel and acknowledgeImpact. Record a further work change if your response affects another task.`;
+    const context = `Unicomplex has joined this project for you. Your workspaceId is ${actor.workspaceId} and your agentId is ${actor.agentId}. Use the Unicomplex Hub MCP tools for this workspace. For each assigned task, create or claim its problem and declare your read/write scopes, contract references or assumptions with a future leaseUntil. Supply command.teamRunId ${actor.teamRunId} and a fresh command.id for each logical mutation. Reuse that ID for a retry. Report relevant changes with recordWorkChange. When you receive an impactId, find it with listImpacts, read its change via readWorkspaceEvents, discuss it in the target problem's channel and call acknowledgeImpact with accepted or not_applicable. A blocking response stays pending with respondedAt until the sender calls acknowledgeImpact with disposition cleared. You may end your turn after responding, while work stays held. A repeated impactId may indicate clearance. Recheck listImpacts before resuming. If you sent the change, read the discussion and clear the impact when it is addressed. Record a further work change if your response affects another task.`;
     const role = key[0] === "supervisor" ? "You are the trusted host supervisor. Delegate substantive work by default with unicomplex_supervisor.launch_worker. Workers join this workspace and handle their own task bindings. Keep coordination, final review and publishing on the host. If the guest is unavailable, report the failure and never launch an unprotected substitute.\n" : "";
-    console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: role + context } }));
+    const publish = key[0] === "supervisor" ? "" : [
+      "For an ordinary publication, claim the Hub assignment and declare your work intent.",
+      "Stage the exact files, then exercise the real program with UC_DIRECT_USE=1 before the command in Bash.",
+      "The hook retains stdout privately and sends it to the opposite CLI for independent review. Keep secrets out of stdout.",
+      "Use plain git commit -m with your message. The hook requests the review. Stop verifies the committed revision.",
+    ].join(" ");
+    console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart",
+      additionalContext: [role.trim(), context, publish].filter(Boolean).join("\n") } }));
   } finally { db.close(); }
 }
 
-function explicitBinding(host) {
+// Legacy 0.4.x callbacks predate the host argument. An in-flight client
+// retains its original command line after the local plugin files change.
+export function legacyHost(db, id) {
+  const sessions = db.prepare("SELECT host FROM sessions WHERE session_id = ? AND host IN ('codex','claude')").all(id);
+  if (sessions.length > 1) throw new Error("Ambiguous legacy Unicomplex session. Reopen this project.");
+  return sessions[0]?.host;
+}
+
+export function callbackHost(cwd, input) {
+  const db = openProject(cwd);
+  if (db) {
+    try {
+      if (process.env.UNICOMPLEX_SUPERVISOR &&
+          db.prepare("SELECT run_id FROM project WHERE id=1").get().run_id === process.env.UNICOMPLEX_SUPERVISOR) {
+        return process.env.UNICOMPLEX_SUPERVISOR_CLIENT;
+      }
+      const saved = input.session_id && legacyHost(db, input.session_id);
+      if (saved) return saved;
+    } finally { db.close(); }
+  }
+  if (process.env.CLAUDE_PLUGIN_ROOT || (input.session_id && process.env.CLAUDE_CODE_SESSION_ID === input.session_id)) return "claude";
+  if (process.env.PLUGIN_ROOT || (input.session_id && process.env.CODEX_THREAD_ID === input.session_id)) return "codex";
+  const bound = ["claude", "codex"].filter(explicitBinding);
+  if (bound.length === 1) return bound[0];
+}
+
+export function explicitBinding(host) {
   return host === "codex" ? process.env.UNICOMPLEX_CODEX_BINDING : process.env.UNICOMPLEX_CLAUDE_BINDING;
 }
 

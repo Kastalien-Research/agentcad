@@ -44,13 +44,10 @@ else
     echo "A protected Hub is running. Use --sandvault to preserve its access controls." >&2
     exit 1
   fi
-  running=$(docker compose ps --services --status running team-hub minio celld-a celld-b | sort -u | wc -l)
-  if (( running < 4 )) || ! curl -fsS --max-time 3 "$health" >/dev/null 2>&1; then
-    CELLD_IMAGE=$(./scripts/celld-image.sh) docker compose up -d --build
-  else
-    # Pick up Hub fixes from this checkout without rerunning the cell deployment.
-    docker compose up -d --build --no-deps team-hub
-  fi
+  # Rebuild the Hub and cell deployment together with the public verifier.
+  UNICOMPLEX_REVIEW_KEY_FILE=$(node scripts/enforcement/key.mjs "$project")
+  export UNICOMPLEX_REVIEW_KEY_FILE
+  CELLD_IMAGE=$(./scripts/celld-image.sh) docker compose up -d --build
   curl -fsS --max-time 3 --retry 20 --retry-all-errors --retry-delay 1 "$health" >/dev/null
 fi
 
@@ -59,15 +56,26 @@ if [[ -n $codex_bin ]]; then
   "$codex_bin" plugin add unicomplex-impact@unicomplex
 fi
 if [[ -n $claude_bin ]]; then
-  "$claude_bin" plugin install unicomplex-impact --marketplace "$repo"
+  # Update in place to retain the original scope and enabled/disabled state.
+  installed=$("$claude_bin" plugin list --json | node -e '
+    const plugins = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+    console.log(plugins.some(p => p.id === "unicomplex-impact@unicomplex") ? "yes" : "no")')
+  if [[ $installed == yes ]]; then
+    "$claude_bin" plugin update unicomplex-impact@unicomplex
+  else
+    "$claude_bin" plugin install unicomplex-impact --marketplace "$repo"
+  fi
 fi
-if [[ $mode == sandvault ]]; then
-  echo "Unicomplex is installed. Start a trusted supervisor from $repo with pnpm supervisor codex '$project' or pnpm supervisor claude '$project'."
-else
+if [[ $mode != sandvault ]]; then
   node "$repo/plugins/unicomplex-impact/project.mjs" enable "$project" "${codex_bin:-codex}"
-  echo "Unicomplex is installed for $project. Open a new session there in each client you use."
 fi
+node "$repo/scripts/enforcement/install-git.mjs" "$project"
 clients=()
 if [[ -n $claude_bin ]]; then clients+=("$claude_bin"); fi
 if [[ -n $codex_bin ]]; then clients+=("$codex_bin"); fi
 node "$repo/scripts/check-wiki.mjs" "$project" "${clients[@]}"
+if [[ $mode == sandvault ]]; then
+  echo "Unicomplex is installed. Start a trusted supervisor from $repo with pnpm supervisor codex '$project' or pnpm supervisor claude '$project'."
+else
+  echo "Unicomplex is installed for $project. Open a new session there in each client you use."
+fi

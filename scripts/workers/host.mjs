@@ -3,6 +3,8 @@ import { randomBytes } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { DatabaseSync } from "node:sqlite";
+import { authority } from "../enforcement/key.mjs";
 import { enableProject, projectEndpoint, projectLocation, supervisorSession } from "../../plugins/unicomplex-impact/project.mjs";
 
 const repo = resolve(import.meta.dirname, "../..");
@@ -61,7 +63,9 @@ export async function setup(cwd) {
   const enrolled = projectEndpoint(cwd);
   if (enrolled && enrolled !== url) throw new Error("Refusing to replace the existing Hub enrollment.");
   const image = execFileSync(join(repo, "scripts/celld-image.sh"), { encoding: "utf8" }).trim();
-  const env = { ...process.env, UNICOMPLEX_HUB_TOKEN_FILE: file, CELLD_IMAGE: image };
+  const { publicFile } = authority(cwd, true);
+  const env = { ...process.env, UNICOMPLEX_HUB_TOKEN_FILE: file, CELLD_IMAGE: image,
+    UNICOMPLEX_REVIEW_KEY_FILE: publicFile };
   execFileSync("docker", ["compose", "-f", "docker-compose.yml", "-f", "docker-compose.sandvault.yml",
     "up", "-d", "--build"], { env, cwd: repo, stdio: "inherit" });
   for (let attempt = 0; ; attempt++) {
@@ -96,6 +100,18 @@ export async function connectProject(cwd) {
   };
   const status = await hub("workspaceStatus", { workspaceId: actor.workspaceId, agentId: actor.agentId });
   if (status.coordination?.backend !== "celld") throw new Error("An active celld workspace is required.");
-  return { ...actor, cwd: project.worktree, hub, state: join(project.state, project.id, "workers"),
+  // Authority for a local supervisor observation only. The supervisor
+  // credential and enrollment are both subject to revocation at use.
+  function authorize() {
+    if (process.env.UNICOMPLEX_REVIEW_CREDENTIAL || hostKey(cwd).token !== token ||
+        projectLocation(cwd).file !== project.file || projectEndpoint(cwd) !== url) return false;
+    const db = new DatabaseSync(project.file, { readOnly: true });
+    try {
+      return db.prepare(`SELECT agent_id FROM sessions JOIN project ON session_id=run_id
+        WHERE host='supervisor' AND run_id=? AND workspace_id=? AND url=?`)
+        .get(actor.teamRunId, actor.workspaceId, url)?.agent_id === actor.agentId;
+    } finally { db.close(); }
+  }
+  return { ...actor, cwd: project.worktree, hub, authorize, state: join(project.state, project.id, "workers"),
     verify: () => protectedHub(url, token) };
 }

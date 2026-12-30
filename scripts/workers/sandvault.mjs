@@ -133,7 +133,7 @@ export function guestProgram(entry) {
     };
     signal.addEventListener("abort", cancel, { once: true });
     try {
-      write({ prompt, client: w.client, resume: !!w.session, session: w.session ?? w.id });
+      write({ prompt, client: w.client, readOnly: w.writeScopes?.length === 0, resume: !!w.session, session: w.session ?? w.id });
       for await (const line of lines) {
         if (signal.aborted) continue;
         if (line.length > 2_100_000) throw new Error("Oversized worker message.");

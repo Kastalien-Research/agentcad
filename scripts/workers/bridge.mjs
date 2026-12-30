@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { openWiki } from "../../plugins/unicomplex-impact/wiki.mjs";
 import { hookInput, inScope, workerTools } from "./protocol.mjs";
+import { readTree } from "../acceptance/files.mjs";
 
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32);
 const scope = w => ({ workspaceId: w.workspaceId, agentId: w.agentId });
@@ -115,6 +116,20 @@ export function createBridge(hub, w, save) {
     if (Date.parse(w.leaseUntil) <= Date.now()) throw new Error("Worker lease expired.");
     if (name === "hook") {
       if (!w.started && input.event !== "session-start") throw new Error("Worker startup hook has not completed.");
+      const event = hookInput.parse(input).event;
+      w.hookTrace ??= {};
+      w.hookTrace[event] = (w.hookTrace[event] ?? 0) + 1;
+      if (event === "pre-tool-use" || event === "stop") {
+        const inbox = await pending(hub, w);
+        const blocks = inbox.filter(i => i.severity === "blocking" && !(event === "stop" && i.respondedAt));
+        if (blocks.length) {
+          w.pending = blocks.map(i => i.impactId);
+          save();
+          const reason = "Blocking impact. Use read_impact, reply and acknowledge before continuing. " + w.pending.join(" ");
+          return event === "stop" ? { decision: "block", reason } : { hookSpecificOutput: {
+            hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
+        }
+      }
       const result = decisionHook(w, input);
       if (input.event === "session-start") {
         w.session = input.session_id;
@@ -131,6 +146,10 @@ export function createBridge(hub, w, save) {
     }
     if (!Object.hasOwn(workerTools, name)) throw new Error("Unknown worker operation.");
     const args = z.object(workerTools[name][1]).strict().parse(input);
+    if (name === "read_source") {
+      if (!inScope(args.file, w.readScopes)) throw new Error("Outside assigned read scopes.");
+      return readTree(w.cwd, w.base, args.file)?.slice(0, 60000) ?? null;
+    }
     if (name === "read_module") return wikiFor(w)?.read(args.module);
     if (name === "report_change") {
       if (!args.scopes.every(p => inScope(p, w.writeScopes)) || (!args.scopes.length && !w.contractRefs.length)) {
@@ -179,7 +198,9 @@ export function createBridge(hub, w, save) {
         throw new Error("Discuss the impact in its channel first.");
       }
       const result = await mutate(hub, w, "acknowledgeImpact", args);
-      if ((await pending(hub, w)).some(i => i.impactId === impactId)) throw new Error("Acknowledgment is still pending.");
+      const held = (await pending(hub, w)).find(i => i.impactId === impactId);
+      if (held && !held.respondedAt) throw new Error("Response could not be verified.");
+      if (held) return { ...result, awaitingSenderClearance: true };
       return result;
     }
     throw new Error("Unsupported operation.");

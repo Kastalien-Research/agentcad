@@ -43,8 +43,8 @@ async function codexHooks(codex, cwd) {
 }
 
 function checkInstall(location, files) {
-  const required = ["project.mjs", "hub.mjs", "wiki.mjs", "completion.mjs", "guard.mjs", "delivery.mjs",
-    "ide-watch.mjs", "codex-session.mjs", "host-codex.mjs", "dist/wiki-engine.cjs", "dist/wiki-server.cjs"];
+  const required = ["project.mjs", "hub.mjs", "wiki.mjs", "completion.mjs", "exercise.mjs", "guard.mjs", "delivery.mjs",
+    "ide-watch.mjs", "codex-session.mjs", "host-codex.mjs", "dist/reviewer.mjs", "dist/wiki-engine.cjs", "dist/wiki-server.cjs"];
   for (const name of [...required, ...files]) {
     if (!existsSync(join(location, name)) ||
         !readFileSync(join(location, name)).equals(readFileSync(join(plugin, name)))) {

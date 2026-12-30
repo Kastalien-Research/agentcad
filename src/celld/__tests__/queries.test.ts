@@ -177,6 +177,8 @@ describe('query — list_impacts', () => {
     cell.accept(
       buildCommand({ operation: 'acknowledge_impact', actorId: 'bob', payload: { impactId: bobImpactId, disposition: 'accepted' } }),
     );
+    cell.accept(buildCommand({ operation: 'acknowledge_impact', actorId: 'alice',
+      payload: { impactId: bobImpactId, disposition: 'cleared', note: 'Confirmed' } }));
 
     const pending = query(cell.state(), 'list_impacts', 'alice', { status: 'pending' });
     expect(pending.ok).toBe(true);

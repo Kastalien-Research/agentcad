@@ -176,8 +176,8 @@ async function run(cwd, clientCommand, codexSession) {
       waiting.get(reply.id)?.end(line + "\n");
       waiting.delete(reply.id);
     });
-    const { client, session, resume, prompt } = config;
-    const { bin, args, config: codex } = await clientCommand({ client, session, resume, cwd, script: process.argv[1], socket });
+    const { client, session, resume, prompt, readOnly } = config;
+    const { bin, args, config: codex } = await clientCommand({ client, session, resume, readOnly, cwd, script: process.argv[1], socket });
     if (ended) throw new Error("Worker stopped.");
     child = spawn(bin, args, { cwd, detached: true, env: { ...process.env, PWD: cwd, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } });
     const closed = once(child, "close");
@@ -209,6 +209,7 @@ async function run(cwd, clientCommand, codexSession) {
 }
 
 export async function guestMain(clientCommand, codexSession) {
+  if (mode === "deny-write") return send(deny(new Error("Read-only investigation. Use read_source.")));
   if (mode === "hook") return hook(second, third);
   if (mode === "mcp") return serve("unicomplex_worker", workerTools, request);
   const who = identity(first);

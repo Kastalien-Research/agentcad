@@ -23,6 +23,7 @@ export const assignment = z.object({
 export const inScope = (file, scopes) => scopes.some(root => file === root || file.startsWith(root + "/"));
 
 export const workerTools = {
+  read_source: ["Read a committed text file within the assigned read scopes.", { file: path }],
   inbox: ["List pending impacts and open questions for this assignment.", {}],
   read_impact: ["Read an impact, its originating change, open questions and this task's channel.", { impactId: id }],
   reply: ["Discuss a change in this task's channel. If there are several open questions, supply the message ID in replyTo.",
@@ -50,7 +51,7 @@ export async function serve(name, tools, call, instructions) {
   for (const [tool, [description, inputSchema]] of Object.entries(tools)) {
     const readOnlyHint = ["inbox", "read_impact", "read_module", "worker_status", "worker_activity"].includes(tool);
     const annotations = readOnlyHint ? { readOnlyHint, destructiveHint: false, openWorldHint: false } : undefined;
-    server.registerTool(tool, { description, inputSchema, annotations }, async args => {
+    server.registerTool(tool, { description, inputSchema: z.object(inputSchema).strict(), annotations }, async args => {
       try {
         const result = await call(tool, args);
         return { content: [{ type: "text", text: JSON.stringify(result ?? null) }] };

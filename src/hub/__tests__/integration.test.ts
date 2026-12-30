@@ -4,7 +4,7 @@ import { createInMemoryHubStorage, createInMemoryThoughtStore } from './test-hel
 import { tagThought } from '../attribution.js';
 import type { HubStorage } from '../hub-types.js';
 
-describe('Integration — Full Multi-Agent Workflow', () => {
+describe('Filesystem diagnostics (in-memory) — Hub handler', () => {
   let handler: ReturnType<typeof createHubHandler>;
   let storage: HubStorage;
   let thoughtStore: ReturnType<typeof createInMemoryThoughtStore>;
@@ -16,7 +16,7 @@ describe('Integration — Full Multi-Agent Workflow', () => {
   });
 
   // T-INT-1: Full multi-agent collaboration workflow
-  it('full multi-agent collaboration workflow', async () => {
+  it('proposal review and consensus leave the assignment in progress', async () => {
     // Step 1 — Register agents
     const alice = await handler.handle(null, 'register', { name: 'alice' }) as any;
     const bob = await handler.handle(null, 'register', { name: 'bob' }) as any;
@@ -120,8 +120,9 @@ describe('Integration — Full Multi-Agent Workflow', () => {
     expect((mergeThought as any).agentId).toBe(alice.agentId);
 
     // Step 10 — Verify state
-    const resolvedProblem = await storage.getProblem(ws.workspaceId, problem.problemId);
-    expect(resolvedProblem!.status).toBe('resolved');
+    const assignment = await storage.getProblem(ws.workspaceId, problem.problemId);
+    expect(assignment).toMatchObject({ status: 'in-progress', assignedTo: bob.agentId });
+    expect(assignment!.resolution).toBeUndefined();
     const mergedProposal = await storage.getProposal(ws.workspaceId, proposal.proposalId);
     expect(mergedProposal!.status).toBe('merged');
     const branch = await thoughtStore.getBranch(ws.mainSessionId, 'redis-analysis');
@@ -141,5 +142,9 @@ describe('Integration — Full Multi-Agent Workflow', () => {
     const endorsedMarker = await storage.getConsensusMarker(ws.workspaceId, marker.consensusId);
     expect(endorsedMarker!.agreedBy).toContain(alice.agentId);
     expect(endorsedMarker!.agreedBy).toContain(bob.agentId);
+    await expect(handler.handle(alice.agentId, 'update_problem', {
+      workspaceId: ws.workspaceId, problemId: problem.problemId, status: 'resolved', resolution: 'Approved and endorsed',
+    })).rejects.toThrow('Verified completion requires a celld workspace');
+    expect((await storage.getProblem(ws.workspaceId, problem.problemId))!.status).toBe('in-progress');
   });
 });

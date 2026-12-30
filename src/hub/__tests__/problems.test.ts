@@ -5,7 +5,7 @@ import { createIdentityManager } from '../identity.js';
 import { createInMemoryHubStorage, createInMemoryThoughtStore } from './test-helpers.js';
 import type { HubStorage } from '../hub-types.js';
 
-describe('Problems', () => {
+describe('Filesystem diagnostics (in-memory) — problems', () => {
   let storage: HubStorage;
   let thoughtStore: ReturnType<typeof createInMemoryThoughtStore>;
   let identity: ReturnType<typeof createIdentityManager>;
@@ -117,23 +117,16 @@ describe('Problems', () => {
     ).rejects.toThrow(/already claimed/i);
   });
 
-  // T-PR-5: Update problem status
-  it('update problem status and resolution', async () => {
+  // T-PR-5: A resolution alone must never confer completion.
+  it('rejects a resolution even without a status, leaving the problem untouched', async () => {
     const { problemId } = await problems.createProblem(aliceId, {
-      workspaceId,
-      title: 'Test',
-      description: '...',
+      workspaceId, title: 'Test', description: '...',
     });
-
-    const result = await problems.updateProblem(aliceId, {
-      workspaceId,
-      problemId,
-      status: 'resolved',
-      resolution: 'Found the issue',
-    });
-
-    expect(result.problem.status).toBe('resolved');
-    expect(result.problem.resolution).toBe('Found the issue');
+    const before = structuredClone(await storage.getProblem(workspaceId, problemId));
+    await expect(problems.updateProblem(aliceId, {
+      workspaceId, problemId, resolution: 'Found the issue', comment: 'Closing',
+    })).rejects.toThrow('Verified completion requires a celld workspace');
+    expect(await storage.getProblem(workspaceId, problemId)).toEqual(before);
   });
 
   // T-PR-6: Add comment to problem
@@ -155,38 +148,21 @@ describe('Problems', () => {
     expect(result.problem.comments[0].agentId).toBe(bobId);
   });
 
-  // currentWork is set by claimProblem and has to come back off when the
-  // problem reaches a terminal state — otherwise the roster keeps pointing at
-  // work nobody is doing.
-  it('update_problem to resolved clears the assignee currentWork', async () => {
+  it.each(['resolved', 'closed'] as const)('rejects unsigned %s without clearing currentWork', async status => {
     const { problemId } = await problems.createProblem(aliceId, {
       workspaceId, title: 'Analyze caching', description: '...',
     });
     await problems.claimProblem(bobId, { workspaceId, problemId, branchId: 'b1' });
-    expect(
-      (await storage.getWorkspace(workspaceId))!.agents.find(a => a.agentId === bobId)!.currentWork,
-    ).toBe(problemId);
-
-    await problems.updateProblem(bobId, {
-      workspaceId, problemId, status: 'resolved', resolution: 'done',
-    });
-
-    expect(
-      (await storage.getWorkspace(workspaceId))!.agents.find(a => a.agentId === bobId)!.currentWork,
-    ).toBeUndefined();
-  });
-
-  it('update_problem to closed clears the assignee currentWork', async () => {
-    const { problemId } = await problems.createProblem(aliceId, {
-      workspaceId, title: 'Analyze caching', description: '...',
-    });
-    await problems.claimProblem(bobId, { workspaceId, problemId, branchId: 'b1' });
-
-    await problems.updateProblem(aliceId, { workspaceId, problemId, status: 'closed' });
-
-    expect(
-      (await storage.getWorkspace(workspaceId))!.agents.find(a => a.agentId === bobId)!.currentWork,
-    ).toBeUndefined();
+    const before = structuredClone(await storage.getProblem(workspaceId, problemId));
+    for (const actor of [bobId, aliceId]) {
+      await expect(problems.updateProblem(actor, {
+        workspaceId, problemId, status,
+      })).rejects.toThrow('Verified completion requires a celld workspace');
+      expect(await storage.getProblem(workspaceId, problemId)).toEqual(before);
+      expect(
+        (await storage.getWorkspace(workspaceId))!.agents.find(a => a.agentId === bobId)!.currentWork,
+      ).toBe(problemId);
+    }
   });
 
   it('a non-terminal update_problem leaves currentWork in place', async () => {
@@ -204,18 +180,18 @@ describe('Problems', () => {
     ).toBe(problemId);
   });
 
-  it('resolving one problem does not disturb an agent working on another', async () => {
+  it('a rejected resolution leaves both assignments in place', async () => {
     const first = await problems.createProblem(aliceId, { workspaceId, title: 'P1', description: '...' });
     const second = await problems.createProblem(aliceId, { workspaceId, title: 'P2', description: '...' });
     await problems.claimProblem(bobId, { workspaceId, problemId: first.problemId, branchId: 'b1' });
     await problems.claimProblem(aliceId, { workspaceId, problemId: second.problemId, branchId: 'b2' });
 
-    await problems.updateProblem(bobId, {
-      workspaceId, problemId: first.problemId, status: 'resolved',
-    });
+    await expect(problems.updateProblem(bobId, {
+      workspaceId, problemId: first.problemId, status: 'resolved', resolution: 'done',
+    })).rejects.toThrow('Verified completion requires a celld workspace');
 
     const ws = (await storage.getWorkspace(workspaceId))!;
-    expect(ws.agents.find(a => a.agentId === bobId)!.currentWork).toBeUndefined();
+    expect(ws.agents.find(a => a.agentId === bobId)!.currentWork).toBe(first.problemId);
     expect(ws.agents.find(a => a.agentId === aliceId)!.currentWork).toBe(second.problemId);
   });
 

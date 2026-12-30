@@ -18,7 +18,7 @@
     "test:workers:live": "pnpm build:wiki && node scripts/live-workers.mjs",
     "test:harbor": "pnpm build:wiki && node --test evals/harbor/tests/*.test.mjs && python3 -m unittest discover -s evals/harbor/tests",
     "test:wiki:live": "pnpm build:wiki && node scripts/live-wiki.mjs",
-    "test:wiki": "pnpm build:wiki && node --test scripts/test-wiki.mjs && node --import tsx --test scripts/test-review-wiki.mjs",
+    "test:wiki": "pnpm build:wiki && node --test scripts/test-wiki.mjs plugins/unicomplex-impact/guard.test.mjs && node --import tsx --test scripts/test-review-wiki.mjs",
     "test:wiki:standalone": "node --test packages/decision-wiki/test/*.test.ts",
     "memory": "node --import tsx src/memory/cli.ts",
     "demo:memory": "node scripts/project-memory-demo.mjs",
@@ -36,6 +36,7 @@
     "@modelcontextprotocol/node": "2.1.1",
     "@modelcontextprotocol/sdk": "1.29.0",
     "@modelcontextprotocol/server": "2.3.1",
+    "@noble/curves": "2.0.1",
     "express": "5.1.0",
     "zod": "3.25.76"
   },

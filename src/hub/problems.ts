@@ -142,6 +142,12 @@ export function createProblemsManager(
       const problem = await storage.getProblem(workspaceId, problemId);
       if (!problem) throw new Error(`Problem not found: ${problemId}`);
 
+      // The filesystem backend has no atomic intent/impact journal or
+      // deployment verifier. It cannot safely attest a completion.
+      if (resolution !== undefined || (status !== undefined && status !== 'open' && status !== 'in-progress') ||
+          (status !== undefined && isTerminalProblemStatus(problem.status))) {
+        throw new Error('Verified completion requires a celld workspace and the host review hook.');
+      }
       if (status) problem.status = status as ProblemStatus;
       if (resolution) problem.resolution = resolution;
       if (comment) {

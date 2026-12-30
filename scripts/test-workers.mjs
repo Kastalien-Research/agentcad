@@ -139,52 +139,13 @@ test("only the supervisor chooses runtime, identity and endpoint", () => {
   assert.ok(claude.at(-1).includes("UNICOMPLEX_HUB_TOKEN"));
 });
 
-test("host Codex falls back to the ChatGPT bundle only when PATH has no executable", t => {
-  const dir = temp(t);
-  const env = { PATH: dir };
-  const bundle = join(dir, "ChatGPT.app", "codex");
-  mkdirSync(join(dir, "ChatGPT.app"));
-  writeFileSync(bundle, "#!/bin/sh\n", { mode: 0o755 });
-  const local = join(dir, "codex");
-  writeFileSync(local, "#!/bin/sh\n", { mode: 0o644 });
-  assert.equal(findHostCodex(env, bundle), bundle);
-  chmodSync(local, 0o755);
-  assert.equal(findHostCodex(env, bundle), local);
-  assert.equal(findHostCodex({ ...env, CODEX_BIN: join(dir, "missing") }, bundle), undefined);
-  chmodSync(bundle, 0o644);
-  chmodSync(local, 0o644);
-  assert.equal(findHostCodex(env, bundle), undefined);
-});
-
-test("setup, the supervisor process and Codex notifications use the same host executable", async t => {
-  const bins = temp(t);
-  const project = { cwd: temp(t), teamRunId: randomUUID(), url: "http://127.0.0.1:1731/mcp/modern" };
-  const override = join(bins, "custom codex");
-  const codex = join(bins, "codex");
-  const claude = join(bins, "claude");
-  for (const bin of [override, codex, claude]) {
-    writeFileSync(bin, '#!/bin/sh\nprintf "%s\\n" "$0" "$CODEX_BIN" "$UNICOMPLEX_SUPERVISOR_CLIENT" "$UNICOMPLEX_SUPERVISOR" "$PWD" > launched\n',
-      { mode: 0o755 });
-  }
-  environment(t, "PATH", bins);
-  environment(t, "CODEX_BIN", "");
-  const setup = () => execFileSync(process.execPath, [join(import.meta.dirname, "host-codex.mjs")],
-    { encoding: "utf8", stdio: "pipe" }).trim();
-  const check = async (client, executable, codexBin) => {
-    const [code] = await once(launchHost(client, project), "close");
-    assert.equal(code, 0);
-    assert.deepEqual(readFileSync(join(project.cwd, "launched"), "utf8").trim().split("\n"),
-      [executable, codexBin, client, project.teamRunId, project.cwd]);
-  };
-  assert.equal(setup(), codex);
-  await check("codex", codex, codex);
-  process.env.CODEX_BIN = override;
-  assert.equal(setup(), override);
-  await check("codex", override, override);
-  await check("claude", claude, override);
-  process.env.CODEX_BIN = join(bins, "missing");
-  assert.throws(setup, /CODEX_BIN/);
-  assert.throws(() => launchHost("codex", project), /CODEX_BIN/);
+test("invalid explicit host path stops setup and launch before spawning", t => {
+  const cwd = temp(t);
+  environment(t, "CODEX_BIN", join(cwd, "missing"));
+  assert.equal(findHostCodex(), undefined);
+  assert.throws(() => execFileSync(process.execPath, [join(import.meta.dirname, "host-codex.mjs")],
+    { encoding: "utf8", stdio: "pipe" }), /CODEX_BIN/);
+  assert.throws(() => launchHost("codex", { cwd }), /CODEX_BIN/);
 });
 
 test("Codex accepts only the exact verified hooks and launches a stdio server with no saved trust", () => {
@@ -404,7 +365,7 @@ test("both clients hold every parallel first write and require their own model b
     rationale: "why " + module, reversal: "unless " + module });
   for (const client of ["codex", "claude"]) {
     const w = { ...create(), cwd, client, wiki: true };
-    const call = createBridge(null, w, () => {});
+    const call = createBridge(async method => { assert.equal(method, "listImpacts"); return { impacts: [] }; }, w, () => {});
     const session_id = randomUUID();
     const invoke = (event, rest) => call("hook", { session_id, event, ...rest });
     const turn = client === "codex" ? { turn_id: "turn" } : {};
@@ -484,21 +445,19 @@ test("a failed guest check cannot create an actor or fall back to a host client"
   await second.close();
 });
 
-test("a concurrent status read stays passive, a cancelled worker resumes and a reviewed resolution excludes new work", async t => {
+test("a concurrent status read stays passive, a cancelled worker resumes and an unsigned simulation cannot close work", async t => {
   const cwd = temp(t);
   const base = checkout(cwd);
   let registrations = 0;
   const started = Promise.withResolvers();
-  const finishing = Promise.withResolvers();
-  const release = Promise.withResolvers();
+  let writes = 0;
   const project = { cwd, state: temp(t), teamRunId: randomUUID(), workspaceId: randomUUID(),
     verify() {}, async hub(method, args) {
       if (method === "register") { registrations++; return { agentId: "worker" }; }
       if (method === "createProblem") return { problem: { id: "task" } };
       if (method === "declareWorkIntent") return { intent: { ...args, generation: 1 } };
       if (method === "listImpacts") return { impacts: [] };
-      if (method === "updateProblem") { finishing.resolve(); await release.promise; }
-      if (method === "listProblems") return { problems: [{ id: "task", status: "resolved" }] };
+      if (method === "updateProblem") writes++;
       return {};
     } };
   const session = randomUUID();
@@ -519,7 +478,7 @@ test("a concurrent status read stays passive, a cancelled worker resumes and a r
   };
   const workers = manager(project, sv, { watch: false });
   t.after(() => workers.close());
-  const { id } = workers.launch(spec);
+  const { id } = workers.launch({ ...spec, writeScopes: [] });
   await started.promise;
   assert.equal(savedWorkers(project)[0].status, "running");
   assert.equal((await workers.check(id, 0)).status, "running");
@@ -539,9 +498,7 @@ test("a concurrent status read stays passive, a cancelled worker resumes and a r
   assert.equal(registrations, 1);
   await assert.rejects(workers.finish(id, base, "done"), /Review/);
   await workers.inspect(id);
-  const resolving = workers.finish(id, base, "done");
-  await finishing.promise;
-  assert.throws(() => workers.resume(id, "racing"), /busy/);
-  release.resolve();
-  assert.equal((await resolving).status, "finished");
+  await assert.rejects(workers.finish(id, base, "done"), /UNVERIFIED/);
+  assert.equal(writes, 0);
+  assert.equal((await workers.check(id)).status, "idle");
 });

@@ -5,7 +5,7 @@ import { createIdentityManager } from '../identity.js';
 import { createInMemoryHubStorage, createInMemoryThoughtStore } from './test-helpers.js';
 import type { HubStorage } from '../hub-types.js';
 
-describe('Dependencies', () => {
+describe('Filesystem diagnostics (in-memory) — dependencies', () => {
   let storage: HubStorage;
   let thoughtStore: ReturnType<typeof createInMemoryThoughtStore>;
   let problems: ReturnType<typeof createProblemsManager>;
@@ -54,6 +54,12 @@ describe('Dependencies', () => {
     const c = await problems.createProblem(aliceId, { workspaceId, title: 'Problem C', description: '...' });
     problemCId = c.problemId;
   });
+
+  // Seed historical storage directly. New filesystem completions are rejected.
+  async function savedResolution(problemId: string) {
+    const row = await storage.getProblem(workspaceId, problemId);
+    await storage.saveProblem({ ...row!, status: 'resolved', resolution: 'Legacy record' });
+  }
 
   // T-DEP-1: Add dependency
   it('add dependency links A to depend on B', async () => {
@@ -158,15 +164,14 @@ describe('Dependencies', () => {
   });
 
   // T-DEP-8: Ready problems (resolved dep)
-  it('problem with resolved dep is ready', async () => {
+  it('problem with a previously resolved dependency is ready', async () => {
     await problems.addDependency(aliceId, {
       workspaceId,
       problemId: problemAId,
       dependsOnProblemId: problemBId,
     });
 
-    // Resolve B
-    await problems.updateProblem(aliceId, { workspaceId, problemId: problemBId, status: 'resolved' });
+    await savedResolution(problemBId);
 
     const result = await problems.readyProblems({ workspaceId });
     const readyIds = result.problems.map((p: any) => p.id);
@@ -209,8 +214,7 @@ describe('Dependencies', () => {
   it('in-progress and resolved problems not in ready queue', async () => {
     // Claim B (makes it in-progress)
     await problems.claimProblem(bobId, { workspaceId, problemId: problemBId, branchId: 'branch-b' });
-    // Resolve C
-    await problems.updateProblem(aliceId, { workspaceId, problemId: problemCId, status: 'resolved' });
+    await savedResolution(problemCId);
 
     const result = await problems.readyProblems({ workspaceId });
     const readyIds = result.problems.map((p: any) => p.id);

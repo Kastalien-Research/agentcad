@@ -7,6 +7,8 @@ import { openWiki } from "../../plugins/unicomplex-impact/wiki.mjs";
 import { bind, createBridge, mutate, notices, pending, wikiFor } from "./bridge.mjs";
 import { assignment } from "./protocol.mjs";
 import { review } from "./review.mjs";
+import { directFiles } from "../enforcement/direct-files.mjs";
+import { releaseHook } from "../enforcement/release.mjs";
 
 const instructions = [
   "You are a SandVault worker. Use only this guest checkout and the unicomplex_worker MCP tools.",
@@ -29,7 +31,7 @@ function records({ state, cwd, workspaceId, teamRunId }) {
 
 function status(w) {
   const { task, edits, cwd, ...details } = w;
-  return details;
+  return structuredClone(details);
 }
 
 export const savedWorkers = project => records(project).map(status);
@@ -48,9 +50,16 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     writeFileSync(file + ".tmp", JSON.stringify(w) + "\n", { mode: 0o600 });
     renameSync(file + ".tmp", file);
   };
-  let saved;
-  try { saved = records(project); }
-  catch (error) { lock.close(); throw error; }
+  // The supervisor lock stays open for the process lifetime. Keep evidence
+  // on a separate, committed journal so a crash cannot roll it back.
+  const journal = new DatabaseSync(join(state, "direct-use.sqlite"));
+  let saved, gate, release;
+  try {
+    gate = directFiles(project);
+    release = releaseHook(project, gate, journal);
+    saved = records(project);
+  }
+  catch (error) { journal.close(); lock.close(); throw error; }
   for (const w of saved) {
     if (["starting", "running", "reviewing", "finishing"].includes(w.status)) {
       w.status = "interrupted";
@@ -64,10 +73,18 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     return w;
   };
   let closing = false;
+  function held(w) {
+    if (!project.sourceArgs || !w.writeScopes.length || gate.ready(w)) return false;
+    w.status = "held";
+    w.error = "Implementation held. Check the host source, scope and evaluator controls.";
+    w.blocked = w.writeScopes;
+    return true;
+  }
   async function turn(w, message, signal) {
     const store = () => save(w);
     await project.verify();
     const who = sv.probe(w.client);
+    if (held(w)) return;
     w.guest = { user: who.user, profile: who.profile, sandboxed: who.sandboxed, version: who.version };
     wikiFor(w);
     signal.throwIfAborted();
@@ -79,12 +96,16 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
     const ids = impacts.map(i => i.impactId);
     const prompt = [instructions, "Problem " + w.problemId + ". Assigned write scopes " + JSON.stringify(w.writeScopes),
       ids.length ? "Pending impacts requiring discussion " + JSON.stringify(ids) : "",
+      !w.writeScopes.length ? "Read-only investigation. Use read_source to inspect committed files. Shell and edits are disabled." : "",
       message || w.task].filter(Boolean).join("\n\n");
     const call = createBridge(hub, w, store);
     w.status = "running";
     w.started = false;
+    w.hookTrace = {};
     w.current = { modelTurns: 0 };
     store();
+    signal.throwIfAborted();
+    if (held(w)) return;
     const result = await sv.run(w, prompt, async (name, input) => {
       signal.throwIfAborted();
       if (name === "hook" && input?.event === "pre-model-request") w.current.modelTurns++;
@@ -107,7 +128,13 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       throw new Error("Worker is busy or already finished.");
     }
     delete w.reviewed;
+    release.invalidate(w.id);
+    delete w.verification;
     delete w.reviewedFiles;
+    delete w.attempt;
+    delete w.blocked;
+    w.pin = gate.pin;
+    w.sourceId ??= gate.sourceId;
     delete w.error;
     w.status = "starting";
     save(w);
@@ -211,11 +238,14 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       result.uncovered = wikiFor(w)?.review("sv-" + w.id + "-" + w.session, result.files) ?? [];
       w.reviewedFiles = result.files;
       w.reviewed = result.head;
+      delete w.attempt;
+      if (!result.uncovered.length) gate.measure(w, result);
+      w.verification = result.verification = await release.inspect(w, result);
       return result;
     } finally { w.status = previous; save(w); }
   }
 
-  async function finish(id, head, resolution) {
+  async function finish(id, head) {
     const w = get(id);
     if (active.has(id) || !w.reviewed || w.reviewed !== head || ["reviewing", "finishing", "finished"].includes(w.status)) {
       throw new Error("Review this worker and supply the reviewed HEAD first.");
@@ -230,10 +260,13 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       if (current.dirty || current.head !== head || (await pending(hub, w)).length) {
         throw new Error("Changed checkout or unacknowledged impacts. Reconcile before finishing.");
       }
-      await mutate(hub, w, "updateProblem", { problemId: w.problemId, status: "resolved", resolution,
-        intentGeneration: w.generation });
+      const update = release.seal(w);
+      await mutate(hub, w, "updateProblem", update);
       const { problems } = await hub("listProblems", { workspaceId, agentId: w.agentId });
-      if (!problems.some(p => p.id === w.problemId && p.status === "resolved")) throw new Error("Resolution could not be verified.");
+      if (!problems.some(p => p.id === w.problemId && p.status === "resolved" &&
+          p.output?.attempt === w.attempt && p.completion?.signature === update.completion.signature)) {
+        throw new Error("Resolution could not be verified.");
+      }
       w.status = "finished";
       delete w.decisionRequest;
       return status(w);
@@ -242,14 +275,43 @@ export function manager(project, sv, { observe = () => {}, watch = true } = {}) 
       save(w);
     }
   }
+  const discussions = new Map();
+  async function readImpact(id, name, input) {
+    const w = get(id);
+    if (!w.generation || active.has(id) || !["inbox", "read_impact", "reply"].includes(name)) {
+      throw new Error("Wait for a bound worker before discussing impacts.");
+    }
+    // Keep a supervisor comment distinct from the worker's own reply or
+    // acknowledgment. Only the assigned guest may dispose of the impact.
+    if (name === "reply") {
+      const { impactId, content } = input;
+      if (!discussions.get(id)?.has(impactId) || !(await pending(hub, w)).some(i => i.impactId === impactId)) {
+        throw new Error("Read this pending impact before commenting.");
+      }
+      const actor = { ...w, agentId: project.agentId };
+      const { message } = await mutate(hub, actor, "postMessage", { problemId: w.problemId, content: "[" + impactId + "] " + content });
+      const { messages } = await hub("readChannel", { agentId: actor.agentId, workspaceId, problemId: w.problemId, messageId: message.id });
+      if (!messages.some(m => m.id === message.id && m.content === message.content && m.agentId === actor.agentId)) {
+        throw new Error("Supervisor comment could not be verified.");
+      }
+      return message;
+    }
+    const result = await createBridge(hub, w, () => save(w))(name, input);
+    if (!discussions.has(id)) discussions.set(id, new Set());
+    if (name === "read_impact") discussions.get(id).add(input.impactId);
+    return result;
+  }
   return {
+    readImpact,
     launch, wait, stop, inspect, finish, reconcile, list, check,
     resume: (id, message) => start(get(id), message),
     async close() {
+      if (closing) return;
       closing = true;
       clearInterval(interval);
       for (const { controller } of active.values()) controller.abort(new Error("Supervisor disconnected."));
       await Promise.all([polling, ...[...active.values()].map(run => run.done)]);
+      journal.close();
       lock.close();
     },
   };

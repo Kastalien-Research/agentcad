@@ -76,6 +76,8 @@ services:
     volumes:
       - ./celld.workspace.wrangler.jsonc:/project/celld.workspace.wrangler.jsonc:ro
       - ./src/celld:/project/src/celld:ro
+      # Only the verifier is public. An unprovisioned deployment cannot close tasks.
+      - ${UNICOMPLEX_REVIEW_KEY_FILE:-./src/celld/worker/review-key.json}:/project/src/celld/worker/review-key.json:ro
       - ./node_modules:/project/node_modules:ro
     depends_on:
       mc-init:

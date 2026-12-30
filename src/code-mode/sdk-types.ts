@@ -149,7 +149,7 @@ interface TB {
     getProfilePrompt(args: { profile: HubProfile }): Promise<unknown>;
     createProblem(args: { workspaceId: string; title: string; description: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     claimProblem(args: { workspaceId: string; problemId: string; branchId?: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
-    /** intentGeneration is required when completing (resolved/closed) a problem you hold a work intent on (celld backend) — cite the current generation from declareWorkIntent, else WORK_INTENT_GENERATION_STALE. */
+    /** Use the host review and finish hooks for terminal status, output and resolution. Clients can only advance nonterminal status. */
     updateProblem(args: { workspaceId: string; problemId: string; status: "open" | "in-progress" | "resolved" | "closed"; resolution?: string; output?: Record<string, unknown>; intentGeneration?: number; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     listProblems(args: { workspaceId: string; agentId?: string; status?: "open" | "in-progress" | "resolved" | "closed"; assignedTo?: string }): Promise<unknown>;
     addDependency(args: { workspaceId: string; problemId: string; dependsOnProblemId: string; agentId?: string }): Promise<unknown>;
@@ -201,7 +201,7 @@ interface TB {
     /** Returns { impacts, count, coordination }. Set targetAgentId to scope the results to that recipient. Each impact includes its impactId, changeId, targetProblemId and targetIntentGeneration. */
     listImpacts(args: { workspaceId: string; agentId?: string; targetAgentId?: string; status?: "pending" | "acknowledged" }): Promise<unknown>;
     /** Durable; must precede completing a problem with a pending blocking impact against it. */
-    acknowledgeImpact(args: { workspaceId: string; impactId: string; disposition: "accepted" | "not_applicable"; note?: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
+    acknowledgeImpact(args: { workspaceId: string; impactId: string; disposition: "accepted" | "not_applicable" | "cleared"; note?: string; command?: CommandMetadataV1; agentId?: string }): Promise<unknown>;
     /** Returns { events, count, coordination } from the durable journal. Rows include eventId, sequence, type and data. Page forward with the last sequence; after defaults to 0, limit defaults to 100. */
     readWorkspaceEvents(args: { workspaceId: string; agentId?: string; after?: number; limit?: number }): Promise<unknown>;
   };

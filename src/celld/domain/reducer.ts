@@ -33,6 +33,9 @@ import {
 } from './state.js';
 
 export interface ReducerCommand {
+  /** Set by the cell after verifying the deployment signature, never copied from payload. */
+  verified?: boolean;
+  verificationError?: string;
   commandId: string;
   operation: string;
   workspaceId: string;
@@ -370,10 +373,24 @@ function updateProblem(state: CellWorkspaceState, command: ReducerCommand): Redu
     return { ok: false, rejection: rejection('VALIDATION_FAILED', `'output' must be an object`) };
   }
 
-  // Completion gates (RFC 0001): only when moving to a terminal status.
+  // A verified result cannot be overwritten by an ordinary status update.
+  if (TERMINAL_STATUSES.includes(problem.status)) {
+    return { ok: false, rejection: rejection('VALIDATION_FAILED', 'A completed problem is immutable. Create a follow-up.') };
+  }
+  if (status === undefined || !TERMINAL_STATUSES.includes(status)) {
+    if (resolution !== undefined || output !== undefined || command.payload.completion !== undefined) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Only a verified completion may record output or resolution.') };
+    }
+  }
   if (status !== undefined && TERMINAL_STATUSES.includes(status)) {
+    if (problem.assignedTo !== command.actorId) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Only the assigned owner may complete this problem.') };
+    }
     const intent = state.intents[intentKey(command.actorId, problemId)];
-    if (intent !== undefined) {
+    if (!intent || intent.teamRunId !== command.context.teamRunId || Date.parse(intent.leaseUntil) <= Date.parse(command.issuedAt)) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED', 'Completion requires the current owner and active work intent.') };
+    }
+    {
       const cited = command.payload.intentGeneration;
       if (typeof cited !== 'number' || cited !== intent.generation) {
         return {
@@ -408,8 +425,13 @@ function updateProblem(state: CellWorkspaceState, command: ReducerCommand): Redu
     }
   }
 
+  if (status && TERMINAL_STATUSES.includes(status) && (!command.verified || !output || !command.payload.completion)) {
+    return { ok: false, rejection: rejection('VALIDATION_FAILED',
+      'Completion held. Use the host verification hook for direct use and opposite-family adversarial review. ' + (command.verificationError ?? '')) };
+  }
   const next = structuredClone(state);
   const updated = next.problems[problemId] as CellProblem;
+  if (command.verified) updated.completion = command.payload.completion;
   if (status !== undefined) updated.status = status;
   if (resolution !== undefined) updated.resolution = resolution;
   if (output !== undefined) updated.output = output as Record<string, JsonValue>;
@@ -419,6 +441,7 @@ function updateProblem(state: CellWorkspaceState, command: ReducerCommand): Redu
   if (status !== undefined) data.status = status;
   if (resolution !== undefined) data.resolution = resolution;
   if (output !== undefined) data.output = output;
+  if (updated.completion) data.completion = updated.completion;
   return {
     ok: true,
     state: next,
@@ -642,6 +665,21 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
   if (impact === undefined) {
     return { ok: false, rejection: rejection('NOT_FOUND', `Impact not found: ${id}`, { impactId: id }) };
   }
+  if (command.payload.disposition === 'cleared') {
+    const source = state.changes[impact.changeId];
+    if (!source || source.agentId !== command.actorId || impact.targetAgentId === command.actorId ||
+        impact.severity !== 'blocking' || impact.status !== 'pending' || !impact.respondedAt) {
+      return { ok: false, rejection: rejection('VALIDATION_FAILED',
+        'Only the originating sender can clear a blocking impact after the recipient responds.') };
+    }
+    const note = str(command.payload, 'note');
+    if (isRejection(note)) return { ok: false, rejection: note };
+    const data = { impactId: id, targetAgentId: impact.targetAgentId,
+      clearedBy: source.agentId, clearanceNote: note, acknowledgedAt: command.issuedAt };
+    const event: CellEventDraft = { type: 'impact_acknowledged', data };
+    const next = apply(state, event)!;
+    return { ok: true, state: next, events: [event], result: { impact: next.impacts[id] as unknown as JsonValue } };
+  }
   if (impact.targetAgentId !== command.actorId) {
     return {
       ok: false,
@@ -652,7 +690,7 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
       ),
     };
   }
-  if (impact.status === 'acknowledged') {
+  if (impact.status === 'acknowledged' || impact.respondedAt) {
     return {
       ok: false,
       rejection: rejection('VALIDATION_FAILED', `Impact ${id} is already acknowledged`, { impactId: id }),
@@ -670,6 +708,14 @@ function acknowledgeImpact(state: CellWorkspaceState, command: ReducerCommand): 
   }
   const note = optStr(command.payload, 'note');
   if (isRejection(note)) return { ok: false, rejection: note };
+
+  if (impact.severity === 'blocking') {
+    const data: Record<string, JsonValue> = { impactId: id, disposition, respondedAt: command.issuedAt };
+    if (note !== undefined) data.note = note;
+    const event: CellEventDraft = { type: 'impact_responded', data };
+    const next = apply(state, event)!;
+    return { ok: true, state: next, events: [event], result: { impact: next.impacts[id] as unknown as JsonValue } };
+  }
 
   const next = structuredClone(state);
   const updated = next.impacts[id] as ImpactV1;
@@ -749,6 +795,7 @@ export function apply(state: CellWorkspaceState | null, event: AppliedCellEvent)
       if (event.data.status !== undefined) problem.status = event.data.status as CellProblemStatus;
       if (event.data.resolution !== undefined) problem.resolution = event.data.resolution as string;
       if (event.data.output !== undefined) problem.output = event.data.output as Record<string, JsonValue>;
+      if (event.data.completion !== undefined) problem.completion = event.data.completion;
       problem.updatedAt = event.data.updatedAt as string;
       return next;
     }
@@ -772,12 +819,21 @@ export function apply(state: CellWorkspaceState | null, event: AppliedCellEvent)
       next.impacts[impact.impactId] = structuredClone(impact);
       return next;
     }
+    case 'impact_responded':
     case 'impact_acknowledged': {
       const impact = next.impacts[event.data.impactId as string];
       if (impact === undefined) throw new Error(`impact_acknowledged for unknown impact ${String(event.data.impactId)}`);
-      impact.status = 'acknowledged';
-      impact.disposition = event.data.disposition as ImpactV1['disposition'];
-      impact.acknowledgedAt = event.data.acknowledgedAt as string;
+      if (event.type === 'impact_responded') {
+        impact.respondedAt = event.data.respondedAt as string;
+      } else {
+        impact.status = 'acknowledged';
+        impact.acknowledgedAt = event.data.acknowledgedAt as string;
+        if (event.data.clearedBy) {
+          impact.clearedBy = event.data.clearedBy as string;
+          impact.clearanceNote = event.data.clearanceNote as string;
+        }
+      }
+      if (event.data.disposition !== undefined) impact.disposition = event.data.disposition as ImpactV1['disposition'];
       if (event.data.note !== undefined) impact.note = event.data.note as string;
       return next;
     }

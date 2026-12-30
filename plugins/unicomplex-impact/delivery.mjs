@@ -105,8 +105,13 @@ export async function watch(db, client, scope, binding, cursor, teamRunId, emit)
       const wait = await queue.step(async ({ impactId }) => {
         // A synchronous hook may have already forced discussion and
         // acknowledgment while a queue failure was being retried.
-        const row = (await client.attention(scope)).find(r => r.impactId === impactId);
-        if (!row) return;
+        let row = (await client.attention(scope)).find(r => r.impactId === impactId);
+        if (!row) {
+          const result = await client.data("listImpacts", { ...scope, targetAgentId: scope.agentId, status: "acknowledged" });
+          row = result.impacts.find(r => r.impactId === impactId && r.targetAgentId === scope.agentId);
+          if (!row) throw new Error("Missing committed impact.");
+          if (!row.clearedBy || row.severity !== "blocking") return;
+        }
         try { await emit(impactId); }
         catch (error) {
           if (reported !== impactId) {

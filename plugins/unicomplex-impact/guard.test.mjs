@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { actionFor, publication, hold, pendingHold, requiresCompletion, protectsHooks } from "./guard.mjs";
+import { actionFor, publication, hold, pendingHold, requiresCompletion, protectsHooks, privateAccess, awaitingSender } from "./guard.mjs";
 import { legacyHost } from "./project.mjs";
 import { findHostCodex, notificationCodex } from "./host-codex.mjs";
 import { subscription } from "./delivery.mjs";
@@ -10,6 +10,7 @@ import { subscription } from "./delivery.mjs";
 test("publication in command position stays gated even with an Unverified explanation", () => {
   for (const [command, action] of [
     ["git commit", "commit"], ["git -C '/a b' commit -m 'Unverified: skipped'", "commit"],
+    ["if true; then git push origin HEAD; fi", "push"], ["gh api repos/a/b/pulls -f title=hello", "pr"],
     ["true && FOO=x git -c user.name=j commit --amend", "commit"],
     ["(git push)", "push"], ["git -C repo push origin main", "push"],
     ["git status; gh pr create", "pr"], ["gh -R org/repo pr ready", "pr"],
@@ -64,6 +65,31 @@ test("a legacy callback uses its session's exact stored host, never another sess
   assert.equal(legacyHost(db, "unknown"), undefined);
   db.exec("INSERT INTO sessions VALUES ('codex','one')");
   assert.throws(() => legacyHost(db, "one"), /ambiguous/i);
+});
+
+test("waiting for the sender permits ending a turn only after all blocking responses", () => {
+  const pending = { severity: "blocking", impactId: "one", status: "pending" };
+  const replied = { ...pending, respondedAt: "2026-12-30T12:00:00Z" };
+  assert.equal(awaitingSender([]), false);
+  assert.equal(awaitingSender([pending]), false);
+  assert.equal(awaitingSender([replied, pending]), false);
+  assert.equal(awaitingSender([replied]), true);
+  assert.match(pendingHold([replied]), /one/);
+});
+
+test("read tools protect host authority and direct-use records without treating ordinary reads as edits", () => {
+  const project = { state: "/private/fixture", file: "/private/fixture/xx/project.sqlite" };
+  const inspect = (tool_name, tool_input) => privateAccess({ tool_name, tool_input }, project);
+  for (const tool_name of ["Read", "Grep", "Glob"]) {
+    assert.equal(actionFor("pre-tool-use", { tool_name }), undefined);
+    assert.equal(inspect(tool_name, { path: "/private/fixture/verification" }), true);
+    assert.equal(inspect(tool_name, { file_path: project.file + "-wal" }), true);
+    assert.equal(inspect(tool_name, { path: "src/verification" }), false);
+  }
+  for (const command of ["cat /private/fixture/verification/host.pem", "ls /private/fixture/verification",
+    "sqlite3 /private/fixture/xx/project.sqlite 'select * from direct_use'", "cat $UNICOMPLEX_STATE_DIR/verification/host.pem"]) {
+    assert.equal(inspect("Bash", { command }), true, command);
+  }
 });
 
 test("agents cannot edit, delete, relocate or disable either host's guards", () => {

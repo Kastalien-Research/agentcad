@@ -340,6 +340,7 @@ describe('reducer — record_work_change impact matching', () => {
     const problemA = createProblem(cell, 'alice', 'PA');
     const problemB = createProblem(cell, 'alice', 'PB');
     for (const problemId of [problemA, problemB]) {
+      cell.accept(buildCommand({ operation: 'claim_problem', actorId: 'bob', payload: { problemId } }));
       cell.accept(
         buildCommand({
           operation: 'declare_work_intent',
@@ -361,7 +362,7 @@ describe('reducer — record_work_change impact matching', () => {
     for (const problemId of [problemA, problemB]) {
       const outcome = cell.reject(
         buildCommand({
-          operation: 'update_problem',
+          operation: 'update_problem', context: { teamRunId: 'run-1' },
           actorId: 'bob',
           payload: { problemId, status: 'resolved', resolution: 'r', intentGeneration: 1 },
         }),
@@ -507,7 +508,7 @@ describe('reducer — acknowledge_impact', () => {
     expect(outcome.rejection.code).toBe('VALIDATION_FAILED');
   });
 
-  it('succeeds for the target agent, setting disposition/acknowledgedAt and emitting impact_acknowledged', () => {
+  it('records the response separately and only lets the sender lift a blocking hold', () => {
     const cell = setupWorkspace();
     const impactIdValue = setupPendingImpact(cell);
     const command = buildCommand({
@@ -517,11 +518,15 @@ describe('reducer — acknowledge_impact', () => {
     });
     const outcome = cell.accept(command);
     const impact = outcome.state.impacts[impactIdValue] as ImpactV1;
-    expect(impact.status).toBe('acknowledged');
+    expect(impact.status).toBe('pending');
     expect(impact.disposition).toBe('accepted');
-    expect(impact.acknowledgedAt).toBe(command.issuedAt);
+    expect(impact.respondedAt).toBe(command.issuedAt);
     expect(impact.note).toBe('fine');
-    expect(outcome.events[0]?.type).toBe('impact_acknowledged');
+    expect(outcome.events[0]?.type).toBe('impact_responded');
+    const payload = { impactId: impactIdValue, disposition: 'cleared', note: 'Reviewed response' };
+    cell.reject(buildCommand({ operation: 'acknowledge_impact', actorId: 'bob', payload }));
+    const cleared = cell.accept(buildCommand({ operation: 'acknowledge_impact', actorId: 'alice', payload }));
+    expect(cleared.state.impacts[impactIdValue]).toMatchObject({ status: 'acknowledged', clearedBy: 'alice', note: 'fine' });
   });
 
   it('rejects a second acknowledgement of the same impact with VALIDATION_FAILED', () => {

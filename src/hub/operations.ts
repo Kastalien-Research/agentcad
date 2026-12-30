@@ -303,7 +303,7 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
   {
     name: "update_problem",
     title: "Update Problem",
-    description: "Update problem status or resolution. On celld, pass the caller's agentId, command.id and current intentGeneration when resolving assigned work. Use the problem's published output fields.",
+    description: "Update nonterminal status. Only the host verification hook can submit resolved or closed with the current intentGeneration, measured output and an independent review.",
     category: "problems",
     stage: 2,
     inputSchema: {
@@ -323,11 +323,9 @@ const PROBLEM_OPERATIONS: OperationDefinition[] = [
     example: {
       workspaceId: "ws-abc123",
       problemId: "prob-001",
-      status: "resolved",
-      resolution: "Operations catalog implemented and registered",
+      status: "in-progress",
       agentId: "agent-owner",
-      intentGeneration: 1,
-      command: { id: "resolve-operations-catalog" },
+      command: { id: "start-operations-catalog" },
     },
   },
   {
@@ -1035,7 +1033,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
   {
     name: "acknowledge_impact",
     title: "Acknowledge Impact",
-    description: "Requires a celld-backed workspace (RFC 0001, canary). Records a disposition on an impact — 'accepted' (the change affects this work; it will adapt) or 'not_applicable' (the match was a false positive). Acknowledgement is durable and must precede completing a problem with an unacknowledged blocking impact against it (update_problem to resolved/closed otherwise rejects with BLOCKING_IMPACT_UNACKNOWLEDGED). Rejected with OPERATION_REQUIRES_CELLD_BACKEND on a filesystem workspace.",
+    description: "The recipient responds with accepted or not_applicable. Blocking impacts stay pending until the original sender submits cleared with a note. Requires celld.",
     category: "coordination",
     stage: 2,
     inputSchema: {
@@ -1044,7 +1042,7 @@ const COORDINATION_OPERATIONS: OperationDefinition[] = [
         workspaceId: { type: "string", description: "Workspace ID — must be celld-backed" },
         impactId: { type: "string", description: "Impact to acknowledge, from list_impacts or read_workspace_events" },
         agentId: CALLER_AGENT_SCHEMA,
-        disposition: { type: "string", enum: ["accepted", "not_applicable"], description: "'accepted' if the change affects this work; 'not_applicable' if the match was a false positive" },
+        disposition: { type: "string", enum: ["accepted", "not_applicable", "cleared"], description: "'accepted' if the change affects this work; 'not_applicable' if the match was a false positive" },
         note: { type: "string", description: "Optional context for the reader" },
         command: COMMAND_METADATA_SCHEMA,
       },

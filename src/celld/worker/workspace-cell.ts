@@ -15,6 +15,7 @@ import { canonicalJson, commandPayloadHash, type JsonValue } from '../canonical-
 import { hubCommandV1Schema, COMMAND_SCHEMA_VERSION, type HubCommandV1 } from '../contracts.js';
 import { rejection, type CelldRejection } from '../errors.js';
 import { apply, reduce, type ReducerCommand } from '../domain/reducer.js';
+import { verifyCompletion } from './completion.js';
 import { query } from '../domain/queries.js';
 import type { CellWorkspaceState } from '../domain/state.js';
 import { decideDedup, type StoredReceipt } from './receipts.js';
@@ -124,12 +125,13 @@ export class WorkspaceCell {
       );
     }
 
-    const outcome = this.state.storage.transactionSync(() => this.executeCommand(command));
+    const verified = await verifyCompletion(command);
+    const outcome = this.state.storage.transactionSync(() => this.executeCommand(command, verified));
     return json(outcome, 200);
   }
 
   /** Runs entirely inside one storage transaction. No awaits, no clock, no randomness. */
-  private executeCommand(command: HubCommandV1): Record<string, JsonValue> {
+  private executeCommand(command: HubCommandV1, verified: boolean | string): Record<string, JsonValue> {
     const sql = this.state.storage.sql;
     for (const ddl of SCHEMA_SQL) sql.exec(ddl);
 
@@ -166,6 +168,8 @@ export class WorkspaceCell {
 
     const { state, revision } = this.readSnapshot(sql);
     const reducerCommand: ReducerCommand = {
+      verified: verified === true,
+      verificationError: typeof verified === 'string' ? verified : 'no valid receipt',
       commandId: command.commandId,
       operation: command.operation,
       workspaceId: command.workspaceId,
