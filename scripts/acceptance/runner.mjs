@@ -144,6 +144,7 @@ export function runner(project, workers) {
   }
   return {
     get pin() { return current.pin; }, get sourceId() { return current.sourceId; },
+    measurementPlan: () => current.measurementPlan(),
     propose, outcome: () => current.outcome(), ready: w => current.ready(w),
     measure: (w, review) => current.measure(w, review), evidence: w => current.evidence(w),
     rank: () => current.rank(), nominate: raw => current.nominate(raw),
@@ -325,6 +326,12 @@ function generation(project, workers, db, manifest, adapters, unchanged) {
     if (!equal(stored, receipt)) stale();
     return stored;
   }
-  return { pin, sourceId: manifest ? identity : null, ready, outcome, measure, evidence,
+  // This identifies inputs only. The second runner must rebuild the
+  // manifest from the source and base, then run the controls and candidate.
+  function measurementPlan() {
+    if (!current() || outcome().preflight !== "READY") stale();
+    return { manifestId: digest(manifest), ...(manifest.proposal && { checks: structuredClone(manifest.proposal) }) };
+  }
+  return { pin, sourceId: manifest ? identity : null, ready, outcome, measure, evidence, measurementPlan,
     locked: () => dispatched || issued.size > 0, rank, nominate, accept };
 }

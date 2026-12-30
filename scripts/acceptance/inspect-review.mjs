@@ -35,7 +35,9 @@ export function inspectReview(problem, record, source) {
       r.artifactSha256 === createHash("sha256").update(packet.artifact).digest("hex")));
     assert.deepEqual(reports.map(r => r.provider), claim.providers);
     if (!claim.familyPinned) assert.deepEqual(new Set(claim.providers), new Set(["claude", "codex"]));
-    const facts = packet.evidence.observations;
+    assert.equal(inspection.manifestId, packet.evidence.manifestId);
+    assert.equal(inspection.manifestId, record.evidence.manifestId);
+    const facts = packet.evidence.observations.filter(f => f.check);
     assert.ok(facts.length > 0);
     assert.equal(facts.length, record.evidence.observations.length);
     for (const fact of facts) {

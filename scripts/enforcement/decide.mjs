@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { z } from "zod/v4";
 import { connectHub } from "../../plugins/unicomplex-impact/hub.mjs";
 import { digest } from "../acceptance/files.mjs";
+import { proposal } from "../acceptance/proposals.mjs";
 import { verified } from "../../plugins/unicomplex-impact/verifier.mjs";
 import { commitId, currentMain, delta, oid, ownerBase, retainRevision, retainedRevision, snapshot } from "./snapshot.mjs";
 import { exercise, measureManaged } from "./observer.mjs";
@@ -20,6 +21,7 @@ const inspect = z.strictObject({
     z.strictObject({ kind: z.literal("commit") }),
     z.strictObject({ kind: z.literal("report") }),
     z.strictObject({ kind: z.literal("managed"), worker: z.string().uuid(), revision: oid,
+      plan: z.strictObject({ manifestId: z.string().regex(/^[0-9a-f]{64}$/), checks: proposal.shape.checks.optional() }),
       commit: z.string().max(90000), attempt: z.string().uuid(), pin: z.string().uuid(),
       answer: z.string().max(12000), supervisor: id, sourceId: z.string().regex(/^[0-9a-f]{64}$/) }),
   ]),
@@ -107,17 +109,18 @@ export function decisions(authority) {
     if (!await trustedBase(hub, q)) hold();
     const packet = snapshot({ ...policy, base: q.base }, q, fact.scopes, state => {
       if (managed && commitId(state.dir, c.commit, q.tree, q.base) !== c.revision) hold();
-      const observations = managed ? measureManaged(policy, state) : exercise(policy, state);
+      const observations = managed ? measureManaged(policy, state, c.plan) : exercise(policy, state);
       if (!observations.length || (c.kind === "report" && observations.length !== 1)) hold();
       const revision = managed ? c.revision : c.kind === "report" ? q.base : q.tree;
-      const evidence = { base: q.base, tree: q.tree, revision, observations };
+      const evidence = { base: q.base, tree: q.tree, revision, observations, ...(managed && { manifestId: c.plan.manifestId }) };
       const artifact = c.kind === "report" ? observations[0].stdout : state.artifact +
         (managed ? "\nWorker answer\n" + c.answer : "");
       const task = managed ? policy.managedSource + "\nAssignment\n" + fact.task : fact.task;
       return { revision, evidence, artifact, task };
     });
     const subject = { ...binding(q), tree: q.tree, base: q.base, kind: c.kind, assignment: digest(fact),
-      ...(managed && { worker: c.worker, answer: c.answer, attempt: c.attempt, pin: c.pin, supervisor: c.supervisor }),
+      ...(managed && { worker: c.worker, answer: c.answer, attempt: c.attempt, pin: c.pin, supervisor: c.supervisor,
+        manifestId: c.plan.manifestId }),
       ...(c.kind === "report" && { answer: packet.artifact }) };
     const { receipt, reports } = await request({ method: "inspect", subject, packet });
     authority.check();

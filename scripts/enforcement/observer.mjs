@@ -6,6 +6,7 @@ import { userInfo } from "node:os";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual as equal } from "node:util";
 import { runner } from "../acceptance/runner.mjs";
 import { readTree, digest } from "../acceptance/files.mjs";
 import { exportTree } from "./snapshot.mjs";
@@ -71,7 +72,7 @@ export function exercise(policy, snapshot) {
 // Repeat the real runner's complete measurement on a new database owned by
 // the verifier. Neither caller-supplied trials nor an uploaded policy can
 // establish eligibility. The independent run never ranks or accepts.
-export function measureManaged(policy, snapshot) {
+export function measureManaged(policy, snapshot, plan) {
   const state = mkdtempSync(join(policy.state, "qualification-"));
   let control;
   try {
@@ -80,7 +81,9 @@ export function measureManaged(policy, snapshot) {
     const workers = new Map();
     control = runner({ cwd: snapshot.dir, state, teamRunId: policy.teamRunId, workspaceId: policy.workspaceId,
       sourceArgs: ["--request", request, digest(policy.managedSource)] }, workers);
-    if (policy.managedChecks) control.propose({ pin: control.pin, checks: policy.managedChecks });
+    if (policy.managedChecks && !equal(policy.managedChecks, plan?.checks)) throw new Error("Operator controls differ.");
+    if (plan?.checks) control.propose({ pin: control.pin, checks: plan.checks });
+    if (!equal(control.measurementPlan(), plan)) throw new Error("Independent measurement plan differs.");
     const w = { id: randomUUID(), pin: control.pin, sourceId: control.sourceId, base: snapshot.base,
       reviewed: snapshot.tree, writeScopes: snapshot.changed };
     workers.set(w.id, w);

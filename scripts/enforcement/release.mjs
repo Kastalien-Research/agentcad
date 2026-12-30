@@ -27,7 +27,9 @@ export function releaseHook(project, gate, journal) {
     }
     const tree = execFileSync("git", ["--no-replace-objects", "rev-parse", "--verify", w.reviewed + "^{tree}"],
       { cwd: bundle.bundle ? dirname(bundle.bundle) : project.cwd, encoding: "utf8" }).trim();
-    const evidence = { session: w.session, client: w.client, guest: w.guest, hooks: seen, observations, tree };
+    const plan = gate.measurementPlan();
+    const evidence = { session: w.session, client: w.client, guest: w.guest, hooks: seen, observations, tree,
+      manifestId: plan.manifestId };
     const exact = digest(binding(w));
     const cwd = bundle.bundle ? dirname(bundle.bundle) : project.cwd;
     const { record: receipt, envelope } = await ask(await service.ready(), {
@@ -35,11 +37,11 @@ export function releaseHook(project, gate, journal) {
       generation: w.generation, problemId: w.problemId, host: w.client, session: w.session, base: w.base, tree,
       files: candidate(cwd, w.base, tree),
       candidate: { kind: "managed", worker: w.id, attempt: w.attempt, supervisor: project.agentId,
-        pin: w.pin, answer: w.answer ?? "", sourceId: w.sourceId,
+        pin: w.pin, answer: w.answer ?? "", sourceId: w.sourceId, plan,
         revision: w.reviewed, commit: commitBytes(cwd, w.reviewed) },
     });
     const { report } = receipt;
-    if (receipt.host !== w.client || receipt.agentId !== w.agentId || receipt.tree !== tree ||
+    if (receipt.manifestId !== plan.manifestId || receipt.host !== w.client || receipt.agentId !== w.agentId || receipt.tree !== tree ||
         receipt.session !== w.session || receipt.worker !== w.id || receipt.attempt !== w.attempt ||
         receipt.problemId !== w.problemId || receipt.generation !== w.generation || receipt.pin !== w.pin ||
         receipt.supervisor !== project.agentId || receipt.answer !== (w.answer ?? "") ||

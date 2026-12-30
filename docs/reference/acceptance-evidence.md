@@ -19,10 +19,20 @@ for the expected reasons. Neither run used a model or granted approval.
 
 Before using the live drivers, follow the isolated setup for the
 [verifier](enforcement.md#isolated-installation-and-upgrade). The verifier
-needs the exact original source as `managedSource`. If the run uses
-HTTP proposals, supply the independently approved proposal array as
-`managedChecks`. Its route, expected status and source coverage are
-independently resolved again. No client can supply a runner verdict.
+needs the exact original source as `managedSource` or `managedRequest`.
+The first runner sends the proposed contrast and the identity of the
+frozen manifest. No additional entry in `policy.json` is needed for this.
+The verifier independently resolves the route, expected status and source
+coverage from the original and trusted base. It recalibrates on a separate
+database and requires an identical manifest. If an operator supplies
+`managedChecks`, they are an additional constraint. No client can supply
+a runner verdict. The loopback run also refused a changed status in the
+proposal, a different manifest and a missing proposal.
+
+An approved application can provide additional direct observations. It
+cannot qualify a missing check. A free-form requirement without a supported
+independent observation remains held, even if an application prints output
+and a reviewer would approve it.
 
 ## Subsequent observations
 
