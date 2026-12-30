@@ -7,34 +7,19 @@ import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { openWiki } from "../../plugins/unicomplex-impact/wiki.mjs";
 import { setup } from "../../scripts/workers/host.mjs";
 import { manager } from "../../scripts/workers/manager.mjs";
 import { guestProgram, sandvault } from "../../scripts/workers/sandvault.mjs";
 import { announce, delivered, deliveryTrace, digest, seedWiki, target } from "./evidence.mjs";
+import { fixture } from "./fixture.mjs";
 
 const repo = resolve(import.meta.dirname, "../..");
 const guestEntry = join(import.meta.dirname, "guest.mjs");
 const deadline = 180_000;
 const abort = new AbortController();
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => abort.abort());
-
-function fixture(cwd, files) {
-  const git = (...args) => execFileSync("git", ["-c", "core.hooksPath=/dev/null",
-    "-c", "commit.gpgSign=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@unicomplex.invalid", ...args],
-    { cwd, encoding: "utf8", env: { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_AUTHOR_DATE: "2026-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2026-01-01T00:00:00Z" } }).trim();
-  git("init", "-q", "-b", "fixture");
-  for (const [path, contents] of Object.entries(files)) {
-    assert.ok([target, "README.md", "docs/decisions.json", "contracts/events.json", "contracts/metrics.json"].includes(path));
-    mkdirSync(dirname(join(cwd, path)), { recursive: true });
-    writeFileSync(join(cwd, path), contents, { flag: "wx" });
-  }
-  git("add", "--", ...Object.keys(files));
-  git("commit", "-qm", "Fixture");
-  return git("rev-parse", "HEAD");
-}
 
 async function isolate(tmp) {
   const server = createServer();
@@ -85,7 +70,8 @@ async function trial({ client, arm, files, instruction, review, publication }) {
   };
   try {
     mkdirSync(cwd);
-    const base = fixture(cwd, files);
+    const base = fixture(cwd, files, path =>
+      [target, "README.md", "docs/decisions.json", "contracts/events.json", "contracts/metrics.json"].includes(path));
     result.base = base;
     abort.signal.throwIfAborted();
     let project, trace;

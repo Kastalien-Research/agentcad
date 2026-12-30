@@ -1,4 +1,4 @@
-"""Run from this directory or the project root. Only 'live' runs native clients."""
+"""Run the pilot or use 'recovery --help' for the matched historical repair study."""
 
 import argparse
 import asyncio
@@ -152,4 +152,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["recovery"]:
+        from recovery.runner import main as recovery
+
+        recovery(sys.argv[2:])
+    else:
+        main()

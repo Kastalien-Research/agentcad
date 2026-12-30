@@ -62,7 +62,7 @@ export async function codexSession(child, cwd, config, job) {
     listed => checkHooks(config, listed, !!job));
 }
 
-export async function appServerSession(child, cwd, job, verifyConfig, verifyHooks) {
+export async function appServerSession(child, cwd, job, verifyConfig, verifyHooks, options = {}) {
   const lines = createInterface({ input: child.stdout });
   const send = (id, method, params) => child.stdin.write(JSON.stringify({ id, method, params }) + "\n");
   const result = { complete: false, tools: 0, modelTurns: 0 };
@@ -87,6 +87,7 @@ export async function appServerSession(child, cwd, job, verifyConfig, verifyHook
         }
         send(5, job.resume ? "thread/resume" : "thread/start", {
           cwd, approvalPolicy: "never", sandbox: "workspace-write", useSearchMcp: false,
+          ...(options.ephemeral ? { ephemeral: true } : {}),
           ...(job.resume ? { threadId: job.session, excludeTurns: true } : {}),
         });
       } else if (id === 4) {
@@ -98,7 +99,9 @@ export async function appServerSession(child, cwd, job, verifyConfig, verifyHook
         result.session = reply.thread.id;
         if (typeof reply.model === "string") result.model = reply.model;
         if (reply.cwd !== cwd || (job.resume && result.session !== job.session)) throw new Error("Codex worker binding changed.");
-        send(6, "turn/start", { threadId: result.session, sandboxPolicy, input: [{ type: "text", text: job.prompt }] });
+        options.onThread?.(result.session, result.model, reply.reasoningEffort);
+        send(6, "turn/start", { threadId: result.session, sandboxPolicy,
+          ...(options.effort ? { effort: options.effort } : {}), input: [{ type: "text", text: job.prompt }] });
       } else if (id === 6) {
         turnId = reply.turn.id;
       } else if (turnId && params?.threadId === result.session) {
@@ -106,6 +109,7 @@ export async function appServerSession(child, cwd, job, verifyConfig, verifyHook
           const { inputTokens, cachedInputTokens, outputTokens } = params.tokenUsage.total;
           if ([inputTokens, cachedInputTokens, outputTokens].every(n => Number.isSafeInteger(n) && n >= 0)) {
             result.usage = { input: inputTokens, cached: cachedInputTokens, output: outputTokens };
+            options.onUsage?.(result.usage, params.tokenUsage.last);
           }
         }
         if (method === "item/completed" && params.turnId === turnId) {

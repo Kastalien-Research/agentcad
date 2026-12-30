@@ -9,6 +9,10 @@ Harbor job per pair and reads the individual trial results back.
 See the [first pilot and trial data](../../evals/harbor/results/README.md)
 for outcomes and measured overhead on both clients.
 
+[Experiment 01](recovery.md) uses the same native execution boundary to
+measure the value of knowing which records a correction affects. It has a
+separate dataset, verifier, spending checkpoint and analysis.
+
 ## Run the controls
 
 Use Python 3.13, Node 22.13 or newer, pnpm and Docker Compose. Put the
