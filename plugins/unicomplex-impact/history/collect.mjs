@@ -77,12 +77,17 @@ function binding(project, db, cache) {
       if (cwd && digest(cwd) === legacy && matches(cwd)) folders.add(cwd.replace(/[^a-zA-Z0-9]/g, "-"));
     }
   }
+  // Claude encodes the launch directory, which may be below a worktree.
+  // Folder names are lossy. Only native metadata or a bound session can
+  // establish ownership, even for an exact folder match.
+  const prefixes = [...folders].map(folder => folder + "-");
   for (const host of ["codex", "claude"]) {
     for (const item of nativeLogs(host)) {
       const { session, child, file } = item;
       const root = streamKey(host, session);
       const stream = streamKey(host, session, child);
-      if (host === "claude" && !known.has(root) && !known.has(stream) && !folders.has(item.folder)) continue;
+      if (host === "claude" && !known.has(root) && !known.has(stream) && !folders.has(item.folder) &&
+          !prefixes.some(prefix => item.folder.startsWith(prefix))) continue;
       if (host === "codex" && !known.has(stream)) {
         const info = index.get(session);
         if (info && !info.parent && !matches(info.cwd)) continue;
@@ -98,7 +103,7 @@ function binding(project, db, cache) {
         }
       }
       if (host === "codex" && meta) index.set(session, meta);
-      if (!meta && !known.has(stream) && !known.has(root)) continue;
+      if (!meta && !child && !known.has(stream)) continue;
       const parent = child ? root : meta?.parent && streamKey(host, meta.parent);
       const match = { ...item, stream, parent, cwd: meta?.cwd };
       if (candidates.has(stream)) candidates.set(stream, { error: "ambiguous" });
@@ -106,8 +111,14 @@ function binding(project, db, cache) {
     }
   }
   function belongs(item) {
-    if (known.has(item.stream) || matches(item.cwd)) return true;
-    if (item.host === "claude") return known.has(item.parent);
+    if (known.has(item.stream)) return true;
+    // A Claude child can change directories. Its parent's enrollment takes
+    // precedence over the child's cwd, including in nested repositories.
+    if (item.host === "claude") {
+      if (item.child && candidates.has(item.parent)) return known.has(item.parent);
+      return known.has(item.parent) || matches(item.cwd);
+    }
+    if (matches(item.cwd)) return true;
     const seen = new Set();
     let parent = index.get(item.session)?.parent;
     while (parent && !seen.has(parent)) {

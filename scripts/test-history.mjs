@@ -154,6 +154,43 @@ test("compressed and renamed sessions and a parentless grandchild can be recover
   } finally { c.close(); }
 });
 
+test("discover unregistered Claude sessions under a worktree without importing lookalike paths or nested repositories", t => {
+  const { cwd, base, env, open, cleanup } = fixture(t);
+  const childDir = join(cwd, "src", "some module");
+  const sibling = join(base, "tree-src-some-module");
+  const nested = join(cwd, "other");
+  mkdirSync(childDir, { recursive: true });
+  mkdirSync(sibling);
+  execFileSync("git", ["init", "-q", nested]);
+  enableProject(nested);
+  function log(dir) {
+    const id = randomUUID();
+    const folder = join(env.CLAUDE_CONFIG_DIR, "projects", dir.replace(/[^a-zA-Z0-9]/g, "-"));
+    const file = put(join(folder, id + ".jsonl"), json({ type: "mode" }) +
+      json({ type: "user", cwd: dir, sessionId: id, message: { content: "historical" } }));
+    return { id, file, folder };
+  }
+  const root = log(cwd), child = log(childDir);
+  assert.equal(log(sibling).folder, child.folder);
+  const peer = log(nested);
+  const peerSide = put(join(peer.folder, peer.id, "subagents", "agent-peer.jsonl"),
+    json({ type: "assistant", sessionId: peer.id, agentId: "peer", cwd }));
+  const side = put(join(child.folder, child.id, "subagents", "agent-kid.jsonl"),
+    json({ type: "assistant", sessionId: child.id, agentId: "kid" }));
+  const c = open();
+  const coverage = c.sync({ verify: true });
+  assert.equal(coverage.length, 1);
+  assert.equal(coverage[0].streams, 3);
+  const run = reader(cwd);
+  assert.deepEqual(exact(run, "claude:" + root.id), readFileSync(root.file));
+  assert.deepEqual(exact(run, "claude:" + child.id), readFileSync(child.file));
+  assert.deepEqual(exact(run, "claude:" + child.id + ":kid"), readFileSync(side));
+  const other = collector(nested);
+  cleanup.push(() => other.close());
+  assert.equal(other.sync({ verify: true })[0].streams, 2);
+  assert.deepEqual(exact(reader(nested), "claude:" + peer.id + ":peer"), readFileSync(peerSide));
+});
+
 test("independent enrollments keep child logs out of the parent's project", t => {
   const { cwd, base, rollout, open, cleanup } = fixture(t);
   const other = join(base, "other");
